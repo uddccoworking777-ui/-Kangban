@@ -1,18 +1,18 @@
 <%# 首頁內建區塊（以 sid 指定），內容用 E（網站內容）編輯 %>
 <% const topCats = categories.filter(c => !c.parentId); %>
 
-<% if (sid === 'promos') { %>
+<% if (sid === 'promos') { const careCat = topCats.find(c => c.name === '居家照護用品'); %>
 <section class="container home-promos">
   <div class="hero-side">
-    <a href="<%- E.href('home.promo1.link', '/shopping-guide#ship') %>" class="promo promo-green cms-flow"<%- E.editing ? ' data-edit-link="home.promo1.link" data-link-textless' : '' %>>
-      <%- E.text('home.promo1.tag', '全館', 'span', 'promo-k') %>
-      <%- E.text('home.promo1.title', '滿 NT${{free_shipping_threshold}} 免運', 'b') %>
-      <%- E.text('home.promo1.text', '宅配、超商取貨都適用', 'span') %>
+    <a href="<%- E.href('home.promo1.link', '/order-lookup') %>" class="promo promo-green cms-flow"<%- E.editing ? ' data-edit-link="home.promo1.link" data-link-textless' : '' %>>
+      <%- E.text('home.promo1.tag', '免註冊也能買', 'span', 'promo-k') %>
+      <%- E.text('home.promo1.title', '不用加入會員\n也能直接下單', 'b') %>
+      <%- E.text('home.promo1.text', '訂單進度隨時查 ›', 'span') %>
     </a>
-    <a href="<%- E.href('home.promo2.link', '/about-us#values') %>" class="promo promo-img cms-flow" style="background-image:url('<%= E.src('home.promo2.image', '/img/02_quality-assurance.webp') %>')"<%- E.bgAttr('home.promo2.image') %><%- E.editing ? ' data-edit-link="home.promo2.link" data-link-textless' : '' %>>
-      <%- E.text('home.promo2.tag', '安心保證', 'span', 'promo-k') %>
-      <%- E.text('home.promo2.title', '醫療器材皆具\n衛福部許可證', 'b') %>
-      <%- E.text('home.promo2.text', '商品頁可查詢字號 ›', 'span') %>
+    <a href="<%- E.href('home.promo2.link', careCat ? catUrl(careCat) : '/shop') %>" class="promo promo-img cms-flow" style="background-image:url('<%= E.src('home.promo2.image', '/img/03_caring-support.webp') %>')"<%- E.bgAttr('home.promo2.image') %><%- E.editing ? ' data-edit-link="home.promo2.link" data-link-textless' : '' %>>
+      <%- E.text('home.promo2.tag', '照顧長輩', 'span', 'promo-k') %>
+      <%- E.text('home.promo2.title', '居家照護用品\n讓照顧更輕鬆', 'b') %>
+      <%- E.text('home.promo2.text', '逛逛居家照護 ›', 'span') %>
     </a>
   </div>
 </section>

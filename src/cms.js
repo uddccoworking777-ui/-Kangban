@@ -444,7 +444,7 @@ function migrateHome() {
       },
     });
   }
-  for (const id of ['cats', 'popular', 'explore', 'values']) if (!hidden.includes(id)) blocks.push({ type: 'sys', data: { id } });
+  for (const id of ['promos', 'cats', 'popular', 'explore', 'values']) if (!hidden.includes(id)) blocks.push({ type: 'sys', data: { id } });
   blocks.push(...custom);
   if (!hidden.includes('brands')) blocks.push({ type: 'sys', data: { id: 'brands' } });
   run("UPDATE pages SET blocks = ?, title = '首頁' WHERE slug = 'home'", JSON.stringify(blocks));
@@ -455,20 +455,42 @@ function migrateHome() {
 const OLD_ANNOUNCE = '全館單筆滿 NT$1,500 免運｜到貨享 7 天鑑賞期｜醫療器材皆具衛福部許可證';
 function dedupeHome() {
   if (content()['home.dedupe_v1']) return;
-  const home = getPage('home', true);
-  if (home) {
-    const blocks = home.blocks.filter((b) => !(b.type === 'sys' && b.data && b.data.id === 'promos'));
-    if (blocks.length !== home.blocks.length) run("UPDATE pages SET blocks = ? WHERE slug = 'home'", JSON.stringify(blocks));
-  }
   const a = get("SELECT value FROM settings WHERE key = 'announcement'");
   if (a && a.value === OLD_ANNOUNCE) saveSettings({ announcement: '全館單筆滿 NT$1,500 免運，宅配、超商取貨都適用' });
   saveContent({ 'home.dedupe_v1': '1' });
+}
+
+// 促銷卡片保留，但改成不和公告列、購物保障列重複的標語（只做一次）
+const OLD_PROMO = {
+  'home.promo1.tag': '全館', 'home.promo1.title': '滿 NT${{free_shipping_threshold}} 免運', 'home.promo1.text': '宅配、超商取貨都適用',
+  'home.promo2.tag': '安心保證', 'home.promo2.title': '醫療器材皆具\n衛福部許可證', 'home.promo2.text': '商品頁可查詢字號 ›',
+  'home.promo2.image': '/img/02_quality-assurance.webp',
+};
+function promosV2() {
+  const c = content();
+  if (c['home.promos_v2']) return;
+  // 舊版去重曾把促銷卡片拿掉：放回主視覺後面
+  const home = getPage('home', true);
+  if (home && c['home.dedupe_v1'] && !home.blocks.some((b) => b.type === 'sys' && b.data && b.data.id === 'promos')) {
+    let at = 0;
+    while (at < home.blocks.length && home.blocks[at].type === 'banner') at++;
+    home.blocks.splice(at, 0, { type: 'sys', data: { id: 'promos' } });
+    run("UPDATE pages SET blocks = ? WHERE slug = 'home'", JSON.stringify(home.blocks));
+  }
+  // 沒改過的舊標語 → 刪掉存檔，改用新的預設標語；店家自己改過的保留
+  for (const [k, v] of Object.entries(OLD_PROMO)) if (c[k] === v) run('DELETE FROM content WHERE key = ?', k);
+  for (const [k, href] of [['home.promo1.link', '/shopping-guide#ship'], ['home.promo2.link', '/about-us#values']]) {
+    if (c[k] && typeof c[k] === 'object' && c[k].href === href) run('DELETE FROM content WHERE key = ?', k);
+  }
+  contentCache = null;
+  saveContent({ 'home.promos_v2': '1' });
 }
 
 function init(viewsDir) {
   if (!get("SELECT id FROM pages WHERE slug = 'home'")) run("INSERT INTO pages (slug, title, blocks, system) VALUES ('home', '首頁', '[]', 1)");
   migrateHome();
   dedupeHome();
+  promosV2();
   seedMenus();
   seedBuiltinPages(viewsDir);
 }
