@@ -49,12 +49,7 @@
   <% } %>
 </section>
 
-<% } else if (sid === 'explore') {
-     const popShown = typeof homePage !== 'undefined' && homePage && homePage.blocks.some(b => b.type === 'sys' && b.data && b.data.id === 'popular' && !b.hidden);
-     const popIds = new Set(popShown ? popular.map(p => p.id) : []);
-     const fresh = newest.filter(p => !popIds.has(p.id));
-     const newestCats = topCats.filter(c => fresh.some(p => p.categoryIds.includes(c.id))); %>
-<% if (!fresh.length) { %><% if (E.editing) { %><div class="container"><p class="cms-hint">「探索健康生活好物」只顯示沒有出現在「最受歡迎」的商品；目前商品都已在上面出現，所以訪客暫時看不到這一區，商品變多後會自動出現。</p></div><% } %><% } else { %>
+<% } else if (sid === 'explore') { const newestCats = topCats.filter(c => newest.some(p => p.categoryIds.includes(c.id))); %>
 <section class="section section-soft">
   <div class="container">
     <div class="sec-head">
@@ -70,13 +65,12 @@
     <div class="rail" data-rail>
       <button class="rail-btn prev" data-rail-prev aria-label="上一組" hidden>‹</button>
       <div class="rail-track" data-rail-track>
-        <% fresh.forEach(p => { %><div class="rail-item" data-cats=",<%= p.categoryIds.join(',') %>,"><%- include('product-card', { p }) %></div><% }) %>
+        <% newest.forEach(p => { %><div class="rail-item" data-cats=",<%= p.categoryIds.join(',') %>,"><%- include('product-card', { p }) %></div><% }) %>
       </div>
       <button class="rail-btn next" data-rail-next aria-label="下一組">›</button>
     </div>
   </div>
 </section>
-<% } %>
 
 <% } else if (sid === 'values') { %>
 <section class="section container">
