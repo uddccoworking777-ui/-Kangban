@@ -82,7 +82,7 @@ function saveContent(changes) {
       if (!/^[\w.:-]{1,120}$/.test(k)) continue;
       run(
         "INSERT INTO content (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now','localtime')",
-        k, JSON.stringify(cleanValue(v))
+        k, JSON.stringify(cleanValue(v, k))
       );
     }
   });
@@ -92,8 +92,24 @@ function resetContent(keys) {
   for (const k of keys) run('DELETE FROM content WHERE key = ?', k);
   contentCache = null;
 }
-function cleanValue(v) {
-  if (v && typeof v === 'object' && 'href' in v) return { text: String(v.text || '').slice(0, 200), href: safeUrl(v.href), newTab: Boolean(v.newTab) };
+const ALIGNS = ['left', 'center', 'right'];
+function cleanValue(v, key = '') {
+  // 版面設定：__fs 字級（px）、__ord 順序、__al 對齊
+  if (key.endsWith('__fs')) {
+    const n = Math.round(Number(v));
+    return n >= 10 && n <= 96 ? String(n) : '';
+  }
+  if (key.endsWith('__ord')) {
+    const n = Math.round(Number(v));
+    return n >= 0 && n <= 99 ? String(n) : '';
+  }
+  if (key.endsWith('__al')) return ALIGNS.includes(v) ? v : '';
+  if (v && typeof v === 'object' && 'href' in v) {
+    return {
+      text: String(v.text || '').slice(0, 200), href: safeUrl(v.href), newTab: Boolean(v.newTab),
+      size: ['sm', 'md', 'lg'].includes(v.size) ? v.size : '', variant: ['primary', 'outline'].includes(v.variant) ? v.variant : '',
+    };
+  }
   if (v && typeof v === 'object' && 'html' in v) return { html: sanitizeHtml(v.html) };
   return String(v ?? '').slice(0, 5000);
 }
@@ -111,9 +127,27 @@ function editor(editing, store = content(), prefix = '') {
       return [];
     }
   };
+  // 每個元素的版面：順序（order）、對齊、字級
+  const layout = (key, kind) => {
+    const ord = val(key + '__ord', '');
+    const al = val(key + '__al', '');
+    const fs = val(key + '__fs', '');
+    const st = [];
+    const cls = [];
+    if (ord !== '') st.push(`order:${Number(ord)}`);
+    if (al) {
+      if (kind === 'btn') st.push(`justify-content:${al === 'left' ? 'flex-start' : al === 'right' ? 'flex-end' : 'center'}`);
+      else if (kind === 'img') st.push(`align-self:${al === 'left' ? 'flex-start' : al === 'right' ? 'flex-end' : 'center'}`);
+      else st.push(`text-align:${al}`);
+    }
+    if (fs) cls.push('has-fs'), st.push(`--fs:${Number(fs)}px`);
+    const flow = editing ? ` data-flow-item="${esc(prefix + key)}" data-flow-kind="${kind}"${fs ? ` data-fs="${Number(fs)}"` : ''}${al ? ` data-al="${al}"` : ''}` : '';
+    return { style: st.join(';'), cls: cls.join(' '), flow };
+  };
   return {
     editing,
     hiddenList,
+    layout,
     show: (id) => !hiddenList().includes(id),
     bar: (id, label) => (editing ? `<div class="cms-secbar" data-section="${esc(id)}"><span>${esc(label)}</span><button type="button" data-section-op="hide" data-label="${esc(label)}">刪除區塊</button></div>` : ''),
     stub: (id, label) =>
@@ -124,7 +158,9 @@ function editor(editing, store = content(), prefix = '') {
       const t = esc(typeof v === 'string' ? v : d);
       // 編輯模式：顯示實際的值；點進去編輯時才顯示 {{代碼}}，避免代碼被覆蓋掉
       const raw = editing && t.includes('{{') ? ` data-raw="${t.replace(/\n/g, '&#10;')}"` : '';
-      return `<${tag}${cls ? ` class="${cls}"` : ''}${attr('text', key)}${raw}>${renderTokens(t).replace(/\n/g, '<br>')}</${tag}>`;
+      const L = layout(key, 'text');
+      const c2 = [cls, L.cls].filter(Boolean).join(' ');
+      return `<${tag}${c2 ? ` class="${c2}"` : ''}${L.style ? ` style="${L.style}"` : ''}${attr('text', key)}${L.flow}${raw}>${renderTokens(t).replace(/\n/g, '<br>')}</${tag}>`;
     },
     raw(key, d) {
       const v = val(key, d);
@@ -134,7 +170,8 @@ function editor(editing, store = content(), prefix = '') {
     html(key, d, cls = '') {
       const v = val(key, null);
       const html = v && v.html !== undefined ? v.html : d;
-      return `<div class="rich${cls ? ' ' + cls : ''}"${attr('html', key)}>${editing ? html : renderTokens(html)}</div>`;
+      const L = layout(key, 'text');
+      return `<div class="rich${cls ? ' ' + cls : ''}${L.cls ? ' ' + L.cls : ''}"${L.style ? ` style="${L.style}"` : ''}${attr('html', key)}${L.flow}>${editing ? html : renderTokens(html)}</div>`;
     },
     // 按鈕／連結
     link(key, dText, dHref, cls = '', inner = null) {
@@ -142,7 +179,17 @@ function editor(editing, store = content(), prefix = '') {
       const text = v.text || dText;
       const href = v.href || dHref;
       const nt = v.newTab ? ' target="_blank" rel="noopener"' : '';
-      return `<a href="${esc(href)}"${cls ? ` class="${cls}"` : ''}${nt}${attr('link', key)}>${inner ? inner(esc(text)) : esc(text)}</a>`;
+      if (!/\bbtn\b/.test(cls)) {
+        const L = layout(key, 'img');
+        return `<a href="${esc(href)}"${cls ? ` class="${cls}"` : ''}${L.style ? ` style="${L.style}"` : ''}${nt}${attr('link', key)}${L.flow}>${inner ? inner(esc(text)) : esc(text)}</a>`;
+      }
+      // 按鈕：可調大小、樣式；外層包一列，讓按鈕可以拖拉、對齊
+      let c = cls;
+      if (v.variant) c = c.replace(/\bbtn-(primary|outline)\b/g, '').trim() + ' btn-' + v.variant;
+      if (v.size) c = c.replace(/\bbtn-(sm|lg)\b/g, '').trim() + (v.size === 'md' ? '' : ' btn-' + v.size);
+      const L = layout(key, 'btn');
+      const fsStyle = L.cls ? ` style="font-size:var(--fs)"` : '';
+      return `<div class="btn-row${L.cls ? ' ' + L.cls : ''}"${L.style ? ` style="${L.style}"` : ''}${L.flow}><a href="${esc(href)}" class="${c.replace(/\s+/g, ' ').trim()}"${fsStyle}${nt}${attr('link', key)}${editing ? ` data-btn-size="${v.size || ''}" data-btn-variant="${v.variant || ''}"` : ''}>${inner ? inner(esc(text)) : esc(text)}</a></div>`;
     },
     href(key, dHref) {
       const v = val(key, null);
@@ -154,7 +201,8 @@ function editor(editing, store = content(), prefix = '') {
       return esc(typeof v === 'string' ? v : d);
     },
     imgAttr(key) {
-      return attr('img', key);
+      const L = layout(key, 'img');
+      return attr('img', key) + (L.style ? ` style="${L.style}"` : '') + L.flow;
     },
     bgAttr(key) {
       return attr('bg', key);
@@ -291,7 +339,7 @@ function applyBlockChanges(changes) {
   const byPage = {};
   for (const [k, v] of Object.entries(changes)) {
     const m = /^pg:(\d+):(\d+):([\w.]+)$/.exec(k);
-    if (m) (byPage[m[1]] ||= []).push([Number(m[2]), m[3], cleanValue(v)]);
+    if (m) (byPage[m[1]] ||= []).push([Number(m[2]), m[3], cleanValue(v, k)]);
   }
   for (const [pid, list] of Object.entries(byPage)) {
     const p = getPageById(pid);

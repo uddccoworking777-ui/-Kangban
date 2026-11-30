@@ -22,6 +22,10 @@
         <select name="pick"><option value="">— 選擇 —</option></select>
       </label>
       <label class="cms-inline"><input type="checkbox" name="newTab"> 在新分頁開啟</label>
+      <div class="cms-btn-opts" data-btn-opts>
+        <label>按鈕大小<select name="size"><option value="">預設</option><option value="sm">小</option><option value="md">中</option><option value="lg">大</option></select></label>
+        <label>按鈕樣式<select name="variant"><option value="">預設</option><option value="primary">實心</option><option value="outline">外框</option></select></label>
+      </div>
       <div class="cms-dbtns"><button value="cancel" class="cms-tbtn">取消</button><button value="ok" class="cms-tbtn cms-primary">套用</button></div>
     </form>
   </dialog>
@@ -57,6 +61,11 @@
     <button data-cmd="h2" title="標題">H2</button>
     <button data-cmd="h3" title="小標題">H3</button>
     <button data-cmd="p" title="一般段落">¶</button>
+    <select data-fs-select title="選取文字後調整字級" aria-label="字級">
+      <option value="">字級</option>
+      <% [12, 14, 16, 18, 20, 24, 28, 32, 40].forEach(n => { %><option value="<%= n %>"><%= n %>px</option><% }) %>
+      <option value="0">清除字級</option>
+    </select>
     <button data-cmd="insertUnorderedList" title="項目清單">• 清單</button>
     <button data-cmd="createLink" title="加入連結">連結</button>
     <button data-cmd="unlink" title="移除連結">取消連結</button>

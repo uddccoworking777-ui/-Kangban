@@ -108,7 +108,28 @@
   document.addEventListener('focusin', (e) => {
     if (!e.target.closest('[data-edit-html]') && !e.target.closest('[data-rtb]')) rtb.hidden = true;
   });
-  rtb.addEventListener('mousedown', (e) => e.preventDefault());
+  rtb.addEventListener('mousedown', (e) => e.target.tagName !== 'SELECT' && e.preventDefault());
+  let savedRange = null;
+  document.addEventListener('selectionchange', () => {
+    const sel = getSelection();
+    if (sel.rangeCount && richEl && richEl.contains(sel.anchorNode)) savedRange = sel.getRangeAt(0).cloneRange();
+  });
+  rtb.querySelector('[data-fs-select]').addEventListener('change', (e) => {
+    const v = e.target.value;
+    e.target.value = '';
+    if (!richEl || !savedRange || savedRange.collapsed) return alert('請先在內容中選取要調整的文字');
+    const frag = savedRange.extractContents();
+    frag.querySelectorAll('[class^="fs-"]').forEach((x) => x.replaceWith(...x.childNodes));
+    if (v === '0') savedRange.insertNode(frag);
+    else {
+      const span = document.createElement('span');
+      span.className = 'fs-' + v;
+      span.append(frag);
+      savedRange.insertNode(span);
+    }
+    mark(richEl.dataset.editHtml, { html: richEl.innerHTML });
+    richEl.focus();
+  });
   rtb.addEventListener('click', (e) => {
     const b = e.target.closest('[data-cmd]');
     if (!b || !richEl) return;
@@ -135,22 +156,37 @@
       }
     });
   pick.addEventListener('change', () => pick.value && (linkDlg.querySelector('[name=href]').value = pick.value));
-  const linkState = (el) => changes[el.dataset.editLink] || { text: el.dataset.linkTextless !== undefined ? '' : el.innerText.trim(), href: el.getAttribute('href') || '', newTab: el.target === '_blank' };
+  const linkState = (el) => changes[el.dataset.editLink] || { text: el.dataset.linkTextless !== undefined ? '' : el.innerText.trim(), href: el.getAttribute('href') || '', newTab: el.target === '_blank', size: el.dataset.btnSize || '', variant: el.dataset.btnVariant || '' };
+  const applyBtnStyle = (el, v) => {
+    if (!el.classList.contains('btn')) return;
+    el.classList.remove('btn-sm', 'btn-lg', 'btn-primary', 'btn-outline');
+    if (v.size === 'sm') el.classList.add('btn-sm');
+    if (v.size === 'lg' || (!v.size && el.dataset.origSize === 'lg')) el.classList.add('btn-lg');
+    el.classList.add(v.variant ? 'btn-' + v.variant : el.dataset.origVariant || 'btn-primary');
+  };
+  $$('a.btn[data-edit-link]').forEach((el) => {
+    el.dataset.origSize = el.classList.contains('btn-lg') && !el.dataset.btnSize ? 'lg' : '';
+    el.dataset.origVariant = el.dataset.btnVariant ? '' : el.classList.contains('btn-outline') ? 'btn-outline' : 'btn-primary';
+  });
   const openLink = (el) => {
     const v = linkState(el);
     const f = linkDlg.querySelector('form');
     const textless = el.dataset.linkTextless !== undefined;
     linkDlg.querySelector('[data-link-text-row]').hidden = textless;
+    linkDlg.querySelector('[data-btn-opts]').hidden = !el.classList.contains('btn');
     f.text.value = v.text;
     f.href.value = v.href;
     f.newTab.checked = v.newTab;
+    f.size.value = v.size || '';
+    f.variant.value = v.variant || '';
     pick.value = '';
     linkDlg.returnValue = '';
     linkDlg.showModal();
     linkDlg.onclose = () => {
       if (linkDlg.returnValue !== 'ok') return;
-      const nv = { text: textless ? '' : f.text.value.trim(), href: f.href.value.trim(), newTab: f.newTab.checked };
+      const nv = { text: textless ? '' : f.text.value.trim(), href: f.href.value.trim(), newTab: f.newTab.checked, size: f.size.value, variant: f.variant.value };
       if (!textless) el.textContent = nv.text;
+      applyBtnStyle(el, nv);
       el.setAttribute('href', nv.href || '#');
       mark(el.dataset.editLink, nv);
     };
@@ -297,4 +333,206 @@
       }
     })
   );
+
+  // ===================== 元素工具列：拖曳、字級、對齊 =====================
+  const SIZES = [12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72];
+  const tb = document.createElement('div');
+  tb.className = 'cms-itb';
+  tb.innerHTML = `
+    <button class="cms-drag" draggable="true" title="按住拖曳，可以移到上面或下面、拖到左／中／右對齊">⠿ 拖曳</button>
+    <span class="cms-fs"><button data-fs="-1" title="字變小">A−</button><b data-fs-val>16</b><button data-fs="1" title="字變大">A＋</button></span>
+    <span class="cms-al"><button data-al="left" title="靠左">左</button><button data-al="center" title="置中">中</button><button data-al="right" title="靠右">右</button></span>
+    <button data-reset title="恢復預設的字級與對齊">重設</button>`;
+  tb.hidden = true;
+  document.body.append(tb);
+  let cur = null;
+  let hideTimer = null;
+  const itemOf = (el) => el && el.closest && el.closest('[data-flow-item]');
+  const place = () => {
+    if (!cur) return;
+    const r = cur.getBoundingClientRect();
+    tb.style.top = scrollY + r.top - tb.offsetHeight - 4 + 'px';
+    tb.style.left = Math.max(8, scrollX + r.left) + 'px';
+  };
+  const fsOf = (el) => Number(el.dataset.fs) || Math.round(parseFloat(getComputedStyle(el.dataset.flowKind === 'btn' ? el.querySelector('a') : el).fontSize));
+  const showFor = (el) => {
+    clearTimeout(hideTimer);
+    if (cur && cur !== el) cur.classList.remove('cms-item-on');
+    cur = el;
+    el.classList.add('cms-item-on');
+    const kind = el.dataset.flowKind;
+    tb.querySelector('.cms-fs').hidden = kind === 'img';
+    tb.querySelector('[data-fs-val]').textContent = fsOf(el) + 'px';
+    tb.querySelectorAll('[data-al]').forEach((b) => b.classList.toggle('on', b.dataset.al === (el.dataset.al || '')));
+    tb.hidden = false;
+    place();
+  };
+  const hideSoon = () => {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      if (dragging) return;
+      tb.hidden = true;
+      cur && cur.classList.remove('cms-item-on');
+      cur = null;
+    }, 350);
+  };
+  document.addEventListener('mouseover', (e) => {
+    if (e.target.closest('.cms-itb')) return clearTimeout(hideTimer);
+    const it = itemOf(e.target);
+    if (it && it.closest('.cms-flow')) showFor(it);
+    else if (cur) hideSoon();
+  });
+  document.addEventListener('focusin', (e) => {
+    const it = itemOf(e.target);
+    if (it) showFor(it);
+  });
+  addEventListener('scroll', place, { passive: true });
+  addEventListener('resize', place);
+
+  const setFs = (el, px) => {
+    const key = el.dataset.flowItem;
+    if (px) {
+      el.dataset.fs = px;
+      el.classList.add('has-fs');
+      el.style.setProperty('--fs', px + 'px');
+      if (el.dataset.flowKind === 'btn') el.querySelector('a').style.fontSize = 'var(--fs)';
+    } else {
+      delete el.dataset.fs;
+      el.classList.remove('has-fs');
+      el.style.removeProperty('--fs');
+      if (el.dataset.flowKind === 'btn') el.querySelector('a').style.fontSize = '';
+    }
+    mark(key + '__fs', px ? String(px) : '');
+  };
+  const setAl = (el, al) => {
+    const kind = el.dataset.flowKind;
+    const flex = al === 'left' ? 'flex-start' : al === 'right' ? 'flex-end' : al ? 'center' : '';
+    if (kind === 'btn') el.style.justifyContent = flex;
+    else if (kind === 'img') el.style.alignSelf = flex;
+    else el.style.textAlign = al || '';
+    if (al) el.dataset.al = al;
+    else delete el.dataset.al;
+    mark(el.dataset.flowItem + '__al', al || '');
+  };
+  tb.addEventListener('mousedown', (e) => e.target.closest('.cms-drag') || e.preventDefault());
+  tb.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !cur) return;
+    if (b.dataset.fs) {
+      const now = fsOf(cur);
+      const list = Number(b.dataset.fs) > 0 ? SIZES.filter((x) => x > now) : SIZES.filter((x) => x < now).reverse();
+      if (list[0]) setFs(cur, list[0]);
+    } else if (b.dataset.al) setAl(cur, b.dataset.al === cur.dataset.al ? '' : b.dataset.al);
+    else if (b.hasAttribute('data-reset')) setFs(cur, 0), setAl(cur, '');
+    showFor(cur);
+  });
+
+  // ===================== 拖曳元素：上下換位置、左／中／右對齊 =====================
+  let dragging = null;
+  const guide = document.createElement('div');
+  guide.className = 'cms-guide';
+  guide.hidden = true;
+  const zones = document.createElement('div');
+  zones.className = 'cms-zones';
+  zones.innerHTML = '<span>靠左</span><span>置中</span><span>靠右</span>';
+  zones.hidden = true;
+  document.body.append(guide, zones);
+  const itemsIn = (flow) => [...flow.children].filter((c) => c.dataset.flowItem && !c.hidden).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top || a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+  let dropAt = null;
+  tb.querySelector('.cms-drag').addEventListener('dragstart', (e) => {
+    if (!cur) return e.preventDefault();
+    dragging = { el: cur, flow: cur.parentElement };
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', 'cms-item');
+    try {
+      e.dataTransfer.setDragImage(cur, 10, 10);
+    } catch {}
+    cur.classList.add('cms-dragging');
+    const r = dragging.flow.getBoundingClientRect();
+    Object.assign(zones.style, { top: scrollY + r.top + 'px', left: scrollX + r.left + 'px', width: r.width + 'px', height: r.height + 'px' });
+    zones.hidden = false;
+  });
+  document.addEventListener('dragover', (e) => {
+    if (!dragging || blockDrag) return;
+    const flow = dragging.flow;
+    const fr = flow.getBoundingClientRect();
+    if (e.clientX < fr.left - 40 || e.clientX > fr.right + 40 || e.clientY < fr.top - 60 || e.clientY > fr.bottom + 60) {
+      guide.hidden = true;
+      dropAt = null;
+      return;
+    }
+    e.preventDefault();
+    const list = itemsIn(flow).filter((x) => x !== dragging.el);
+    let i = list.findIndex((x) => e.clientY < x.getBoundingClientRect().top + x.getBoundingClientRect().height / 2);
+    if (i < 0) i = list.length;
+    const third = (e.clientX - fr.left) / fr.width;
+    const al = third < 0.33 ? 'left' : third > 0.67 ? 'right' : 'center';
+    dropAt = { i, al, list };
+    const y = list.length ? (i < list.length ? list[i].getBoundingClientRect().top - 3 : list[list.length - 1].getBoundingClientRect().bottom + 2) : fr.top;
+    Object.assign(guide.style, { top: scrollY + y + 'px', left: scrollX + fr.left + 'px', width: fr.width + 'px' });
+    guide.hidden = false;
+    zones.querySelectorAll('span').forEach((z, k) => z.classList.toggle('on', ['left', 'center', 'right'][k] === al));
+  });
+  document.addEventListener('drop', (e) => {
+    if (!dragging || blockDrag || !dropAt) return;
+    e.preventDefault();
+    const { i, al, list } = dropAt;
+    list.splice(i, 0, dragging.el);
+    list.forEach((x, k) => {
+      x.style.order = k + 1;
+      mark(x.dataset.flowItem + '__ord', String(k + 1));
+    });
+    setAl(dragging.el, al);
+  });
+  document.addEventListener('dragend', () => {
+    if (dragging) dragging.el.classList.remove('cms-dragging');
+    dragging = null;
+    dropAt = null;
+    guide.hidden = true;
+    zones.hidden = true;
+    blockDrag = null;
+    $$('.cms-block-drop').forEach((x) => x.classList.remove('cms-block-drop', 'before', 'after'));
+    if (cur) showFor(cur);
+  });
+
+  // ===================== 拖曳區塊：調整區塊順序 =====================
+  let blockDrag = null;
+  $$('.cms-bar').forEach((bar) => {
+    const h = document.createElement('button');
+    h.type = 'button';
+    h.className = 'cms-bdrag';
+    h.draggable = true;
+    h.title = '按住拖曳，移到其他位置';
+    h.textContent = '⠿ 拖曳';
+    bar.prepend(h);
+    h.addEventListener('dragstart', (e) => {
+      const block = bar.closest('[data-block-index]');
+      blockDrag = { from: Number(block.dataset.blockIndex), pageId: block.closest('[data-page-id]').dataset.pageId, el: block };
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', 'cms-block');
+      block.classList.add('cms-dragging');
+    });
+  });
+  document.addEventListener('dragover', (e) => {
+    if (!blockDrag) return;
+    const block = e.target.closest && e.target.closest('[data-block-index]');
+    $$('.cms-block-drop').forEach((x) => x !== block && x.classList.remove('cms-block-drop', 'before', 'after'));
+    if (!block || block.closest('[data-page-id]').dataset.pageId !== blockDrag.pageId) return;
+    e.preventDefault();
+    const r = block.getBoundingClientRect();
+    const after = e.clientY > r.top + r.height / 2;
+    block.classList.add('cms-block-drop');
+    block.classList.toggle('after', after);
+    block.classList.toggle('before', !after);
+    blockDrag.target = Number(block.dataset.blockIndex) + (after ? 1 : 0);
+  });
+  document.addEventListener('drop', async (e) => {
+    if (!blockDrag || blockDrag.target === undefined) return;
+    e.preventDefault();
+    const { from, target, pageId } = blockDrag;
+    const to = target > from ? target - 1 : target;
+    blockDrag = null;
+    if (to === from) return;
+    await blockApi({ pageId, op: 'move', at: from, to });
+  });
 })();

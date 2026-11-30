@@ -79,3 +79,25 @@ body { padding-top: 48px; }
 .cms-sub { margin: 16px 0 8px; font-size: 14px; color: #555; }
 .cms-slide-bar { justify-content: flex-start; }
 .cms-slide-bar button { order: -1; }
+
+/* 元素工具列與拖曳 */
+.cms-itb { position: absolute; z-index: 1001; display: flex; gap: 4px; align-items: center; padding: 3px; background: #1f2a24; border-radius: 7px; box-shadow: 0 4px 14px rgba(0,0,0,.25); font-size: 12px; }
+.cms-itb button { height: 26px; min-width: 26px; padding: 0 7px; border: 0; border-radius: 5px; background: transparent; color: #fff; font: inherit; font-size: 12px; cursor: pointer; }
+.cms-itb button:hover { background: rgba(255,255,255,.12); }
+.cms-itb button.on { background: #e0a526; color: #1f2a24; }
+.cms-itb .cms-drag { cursor: grab; background: #2f6b55; }
+.cms-itb .cms-drag:active { cursor: grabbing; }
+.cms-itb b { color: #f3d48a; min-width: 38px; text-align: center; font-weight: 500; }
+.cms-itb > span { display: inline-flex; gap: 2px; align-items: center; padding-left: 4px; border-left: 1px solid #3c4a42; }
+.cms-item-on { outline: 2px solid #e0a526 !important; outline-offset: 3px; }
+.cms-dragging { opacity: .4; }
+.cms-guide { position: absolute; z-index: 1002; height: 4px; border-radius: 2px; background: #e0a526; box-shadow: 0 0 0 2px rgba(224,165,38,.3); pointer-events: none; }
+.cms-zones { position: absolute; z-index: 999; display: grid; grid-template-columns: 1fr 1fr 1fr; pointer-events: none; border: 2px dashed rgba(47,107,85,.5); border-radius: 6px; }
+.cms-zones span { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; font-size: 11px; color: #2f6b55; background: rgba(47,107,85,.04); }
+.cms-zones span + span { border-left: 1px dashed rgba(47,107,85,.35); }
+.cms-zones span.on { background: rgba(224,165,38,.16); color: #8a6a17; font-weight: 700; }
+.cms-bar .cms-bdrag { cursor: grab; background: #2f6b55; border-color: #2f6b55; }
+.cms-block-drop.before { box-shadow: 0 -4px 0 #e0a526; }
+.cms-block-drop.after { box-shadow: 0 4px 0 #e0a526; }
+.cms-btn-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.cms-rtb select { height: 30px; border: 1px solid #d8ddd9; border-radius: 5px; font: inherit; font-size: 13px; padding: 0 4px; width: auto; }

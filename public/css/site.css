@@ -593,3 +593,18 @@ legend { padding: 0 .4em; font-weight: 700; }
 .key-points li { margin: 2px 0; }
 .cat-intro { color: var(--muted); font-size: .94rem; margin: -4px 0 16px; max-width: 900px; }
 .shop-top-tools { border-bottom: 0; padding-bottom: 0; margin-top: -8px; justify-content: flex-end; }
+
+/* ===== 拖拉排版與字級 ===== */
+.cms-flow { display: flex; flex-direction: column; align-items: stretch; }
+.cms-flow > a:not(.btn) { align-self: flex-start; }
+.sec-head.center-head .cms-flow > a:not(.btn) { align-self: center; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.cms-cta .btn-row { justify-content: center; margin-top: 12px; }
+.cms-cta .btn-row + .btn-row { margin-top: 8px; }
+.cms-flow > .btn-row { margin-top: 4px; }
+.has-fs { font-size: var(--fs) !important; }
+@media (max-width: 600px) { .has-fs { font-size: calc(var(--fs) * .82) !important; } }
+.cms-fig-link { display: block; }
+.rich .fs-12 { font-size: 12px; } .rich .fs-14 { font-size: 14px; } .rich .fs-16 { font-size: 16px; } .rich .fs-18 { font-size: 18px; }
+.rich .fs-20 { font-size: 20px; } .rich .fs-24 { font-size: 24px; } .rich .fs-28 { font-size: 28px; } .rich .fs-32 { font-size: 32px; } .rich .fs-40 { font-size: 40px; }
+@media (max-width: 600px) { .rich .fs-28, .rich .fs-32, .rich .fs-40 { font-size: 24px; } }

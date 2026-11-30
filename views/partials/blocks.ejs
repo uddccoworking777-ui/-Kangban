@@ -26,7 +26,7 @@
     <% } %>
 
     <% if (b.type === 'pagehead') { %>
-      <section class="page-hero"><div class="container"><%- B.text('title', '頁面標題', 'h1') %><%- (d.text || ed) ? B.text('text', '', 'p') : '' %></div></section>
+      <section class="page-hero"><div class="container cms-flow"><%- B.text('title', '頁面標題', 'h1') %><%- (d.text || ed) ? B.text('text', '', 'p') : '' %></div></section>
 
     <% } else if (b.type === 'banner') {
          const multi = Array.isArray(d.slides);
@@ -40,7 +40,7 @@
             <div class="slide <%= k === 0 ? 'on' : '' %>" <%- slides.length > 1 && !ed ? `aria-roledescription="slide" aria-label="第 ${k + 1} 張，共 ${slides.length} 張"` : '' %> <%- k > 0 && !ed ? 'aria-hidden="true"' : '' %>>
               <% if (ed && slides.length > 1) { %><div class="cms-slide-bar" contenteditable="false">第 <%= k + 1 %> 張／共 <%= slides.length %> 張（顧客看到的是輪播）<button data-block-op="remove-slide" data-to="<%= k %>">刪除這張</button></div><% } %>
               <div class="hero-main cms-banner" style="background-image:url('<%= B.src(k0(k, 'image'), '/img/hero.jpg') %>')"<%- B.bgAttr(k0(k, 'image')) %>>
-                <div class="hero-copy"><%- B.text(k0(k, 'title'), '標題', isHome && k === 0 && i === 0 ? 'h1' : 'h2') %><%- B.text(k0(k, 'text'), '', 'p') %><% if ((sl.button && sl.button.text) || ed) { %><%- B.link(k0(k, 'button'), '立即選購', '/shop', 'btn btn-primary btn-lg') %><% } %></div>
+                <div class="hero-copy cms-flow"><%- B.text(k0(k, 'title'), '標題', isHome && k === 0 && i === 0 ? 'h1' : 'h2') %><%- B.text(k0(k, 'text'), '', 'p') %><% if ((sl.button && sl.button.text) || ed) { %><%- B.link(k0(k, 'button'), '立即選購', '/shop', 'btn btn-primary btn-lg') %><% } %></div>
               </div>
             </div>
           <% }) %>
@@ -57,7 +57,7 @@
       <%- include('home-sections', { sid: d.id }) %>
 
     <% } else if (b.type === 'richtext') { %>
-      <section class="container cms-pad cms-narrow"><%- B.text('title', '', 'h2') %><%- B.html('body', '') %></section>
+      <section class="container cms-pad cms-narrow cms-flow"><%- B.text('title', '', 'h2') %><%- B.html('body', '') %></section>
 
     <% } else if (b.type === 'html') { %>
       <div class="container page doc cms-pad"><%- B.html('html', '') %></div>
@@ -66,7 +66,7 @@
       <section class="container cms-pad">
         <div class="cms-it <%= d.reverse ? 'rev' : '' %>">
           <img src="<%= B.src('image', '/img/03_caring-support.webp') %>" alt="" loading="lazy"<%- B.imgAttr('image') %>>
-          <div><%- B.text('title', '', 'h2') %><%- B.html('body', '') %><% if ((d.button && d.button.text) || ed) { %><%- B.link('button', '了解更多', '/shop', 'btn btn-outline') %><% } %></div>
+          <div class="cms-flow"><%- B.text('title', '', 'h2') %><%- B.html('body', '') %><% if ((d.button && d.button.text) || ed) { %><%- B.link('button', '了解更多', '/shop', 'btn btn-outline') %><% } %></div>
         </div>
       </section>
 
@@ -78,26 +78,25 @@
             <div class="value cms-card">
               <% if (ed) { %><button class="cms-x" data-block-op="remove-item" data-to="<%= k %>" title="移除這張卡片" contenteditable="false">×</button><% } %>
               <img src="<%= B.src(`items.${k}.image`, '') %>" alt="" loading="lazy"<%- B.imgAttr(`items.${k}.image`) %>>
-              <div><%- B.text(`items.${k}.title`, '', 'h3') %><%- B.text(`items.${k}.text`, '', 'p') %><% if ((it.link && it.link.text) || ed) { %><%- B.link(`items.${k}.link`, '查看', '/shop', 'more') %><% } %></div>
+              <div class="cms-flow"><%- B.text(`items.${k}.title`, '', 'h3') %><%- B.text(`items.${k}.text`, '', 'p') %><% if ((it.link && it.link.text) || ed) { %><%- B.link(`items.${k}.link`, '查看', '/shop', 'more') %><% } %></div>
             </div>
           <% }) %>
         </div>
       </section>
 
     <% } else if (b.type === 'buttons') { %>
-      <section class="cms-cta"><div class="container center"><%- B.text('title', '', 'h2') %><%- B.text('text', '', 'p') %>
-        <div class="cms-btns"><%- B.link('button', '立即選購', '/shop', 'btn btn-primary btn-lg') %><% if ((d.button2 && d.button2.text) || ed) { %><%- B.link('button2', '聯絡我們', '/contactus', 'btn btn-outline btn-lg') %><% } %></div>
+      <section class="cms-cta"><div class="container center cms-flow"><%- B.text('title', '', 'h2') %><%- B.text('text', '', 'p') %>
+        <%- B.link('button', '立即選購', '/shop', 'btn btn-primary btn-lg') %><% if ((d.button2 && d.button2.text) || ed) { %><%- B.link('button2', '聯絡我們', '/contactus', 'btn btn-outline btn-lg') %><% } %>
       </div></section>
 
     <% } else if (b.type === 'image') { %>
       <section class="container cms-pad">
-        <figure class="cms-figure">
-          <% if (d.link && d.link.href && !ed) { %><a href="<%= d.link.href %>"><% } %>
-          <img src="<%= B.src('image', '/img/hero.jpg') %>" alt="<%= d.caption || '' %>" loading="lazy"<%- B.imgAttr('image') %>>
-          <% if (d.link && d.link.href && !ed) { %></a><% } %>
-          <% if (d.caption || ed) { %><figcaption><%- B.text('caption', '', 'span') %></figcaption><% } %>
-          <% if (ed) { %><p class="cms-hint">圖片連結：<%- B.link('link', '（點此設定，可留空）', '', 'small') %></p><% } %>
+        <figure class="cms-figure cms-flow">
+          <% if (d.link && d.link.href && !ed) { const L = B.layout('image', 'img'); %><a href="<%= d.link.href %>" class="cms-fig-link" style="<%= L.style %>"><img src="<%= B.src('image', '/img/hero.jpg') %>" alt="<%= d.caption || '' %>" loading="lazy"></a>
+          <% } else { %><img src="<%= B.src('image', '/img/hero.jpg') %>" alt="<%= d.caption || '' %>" loading="lazy"<%- B.imgAttr('image') %>><% } %>
+          <% if (d.caption || ed) { %><%- B.text('caption', '', 'figcaption') %><% } %>
         </figure>
+        <% if (ed) { %><p class="cms-hint">圖片連結：<%- B.link('link', '（點此設定，可留空）', '', 'small') %></p><% } %>
       </section>
 
     <% } else if (b.type === 'products') { %>
