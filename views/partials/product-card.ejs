@@ -8,7 +8,6 @@
     </span>
     <% if (p.licenseNo) { %><span class="tag-med">醫療器材</span><% } %>
   </a>
-  <button class="pcard-fav <%= wishlist.includes(p.id) ? 'on' : '' %>" data-wishlist="<%= p.id %>" aria-label="收藏 <%= p.name %>"><svg><use href="#<%= wishlist.includes(p.id) ? 'i-heart-fill' : 'i-heart' %>"/></svg></button>
   <div class="pcard-body">
     <% if (brandName) { %><span class="pcard-brand"><%= brandName %></span><% } %>
     <h3 class="pcard-name"><a href="<%= slug(p) %>"><%= p.name %></a></h3>

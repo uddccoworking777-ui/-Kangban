@@ -3,7 +3,7 @@
 <section class="service-strip" aria-label="購物保障">
   <%- E.bar('service', '購物保障列（每頁底部）') %>
   <div class="container service-grid">
-    <% [['i-tag','衛福部許可證商品','醫療器材皆可查詢許可證字號'],['i-truck','滿 NT${{free_shipping_threshold}} 免運','付款後 {{ship_days}} 個工作天出貨'],['i-return','7 天鑑賞期','未拆封商品安心退換'],['i-line','專人選購諮詢','尺寸、用法都可以問']].forEach(([ic, t, d], i) => { %>
+    <% [['i-tag','衛福部許可證商品','醫療器材皆可查詢許可證字號'],['i-truck','快速出貨','付款後 {{ship_days}} 個工作天出貨'],['i-return','7 天鑑賞期','未拆封商品安心退換'],['i-line','專人選購諮詢','尺寸、用法都可以問']].forEach(([ic, t, d], i) => { %>
       <div><svg><use href="#<%= ic %>"/></svg><%- E.text(`service.${i}.title`, t, 'b') %><%- E.text(`service.${i}.text`, d, 'span') %></div>
     <% }) %>
   </div>

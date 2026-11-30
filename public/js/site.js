@@ -150,7 +150,7 @@
     })
   );
 
-  // ---- 願望清單 / 比較 ----
+  // ---- 比較 ----
   function bindToggle(attr, url, badgeSel, onText, offText) {
     $$(`[${attr}]`).forEach((b) =>
       b.addEventListener('click', async (e) => {
@@ -161,14 +161,11 @@
         if (b.hasAttribute('data-reload')) return location.reload();
         $$(`[${attr}="${id}"]`).forEach((x) => {
           x.classList.toggle('on', r.active);
-          const use = x.querySelector('use');
-          if (use && attr === 'data-wishlist') use.setAttribute('href', r.active ? '#i-heart-fill' : '#i-heart');
         });
         toast(r.active ? onText : offText);
       })
     );
   }
-  bindToggle('data-wishlist', '/shop/wishlist/toggle', '[data-wishlist-count]', '已加入願望清單 <a href="/shop/wishlist">查看</a>', '已從願望清單移除');
   bindToggle('data-compare', '/shop/compare/toggle', null, '已加入比較（最多 4 項） <a href="/shop/compare">前往比較</a>', '已從比較移除');
 
   // ---- 商品圖庫 ----

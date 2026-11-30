@@ -150,7 +150,7 @@ const DEFAULT_SETTINGS = {
   refund_days: '7',
   bank_info: '銀行：【銀行名稱與代碼】\n帳號：【帳號】\n戶名：【戶名】',
   low_stock_threshold: '5',
-  announcement: '全館單筆滿 NT$1,500 免運｜到貨享 7 天鑑賞期｜醫療器材皆具衛福部許可證',
+  announcement: '全館單筆滿 NT$1,500 免運，宅配、超商取貨都適用',
   fda_lookup_url: 'https://info.fda.gov.tw/MLMS/H0001.aspx',
   hot_keywords: '護膝,護腰,助眠,運動襪,護腕',
   google_api_key: '',

@@ -4,7 +4,7 @@
 //  - menus：頁首／頁尾選單
 const path = require('path');
 const ejs = require('ejs');
-const { db, all, get, run, tx, settings } = require('./db');
+const { db, all, get, run, tx, settings, saveSettings } = require('./db');
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS content (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
@@ -444,16 +444,31 @@ function migrateHome() {
       },
     });
   }
-  for (const id of ['promos', 'cats', 'popular', 'explore', 'values']) if (!hidden.includes(id)) blocks.push({ type: 'sys', data: { id } });
+  for (const id of ['cats', 'popular', 'explore', 'values']) if (!hidden.includes(id)) blocks.push({ type: 'sys', data: { id } });
   blocks.push(...custom);
   if (!hidden.includes('brands')) blocks.push({ type: 'sys', data: { id: 'brands' } });
   run("UPDATE pages SET blocks = ?, title = '首頁' WHERE slug = 'home'", JSON.stringify(blocks));
   saveContent({ 'home.layout_v2': '1', 'layout.hidden': JSON.stringify(hidden.filter((h) => h === 'service')) });
 }
 
+// 去除首頁重複資訊（只做一次；之後店家可以從「＋新增區塊 → 加回首頁內建區塊」把促銷卡片加回來）
+const OLD_ANNOUNCE = '全館單筆滿 NT$1,500 免運｜到貨享 7 天鑑賞期｜醫療器材皆具衛福部許可證';
+function dedupeHome() {
+  if (content()['home.dedupe_v1']) return;
+  const home = getPage('home', true);
+  if (home) {
+    const blocks = home.blocks.filter((b) => !(b.type === 'sys' && b.data && b.data.id === 'promos'));
+    if (blocks.length !== home.blocks.length) run("UPDATE pages SET blocks = ? WHERE slug = 'home'", JSON.stringify(blocks));
+  }
+  const a = get("SELECT value FROM settings WHERE key = 'announcement'");
+  if (a && a.value === OLD_ANNOUNCE) saveSettings({ announcement: '全館單筆滿 NT$1,500 免運，宅配、超商取貨都適用' });
+  saveContent({ 'home.dedupe_v1': '1' });
+}
+
 function init(viewsDir) {
   if (!get("SELECT id FROM pages WHERE slug = 'home'")) run("INSERT INTO pages (slug, title, blocks, system) VALUES ('home', '首頁', '[]', 1)");
   migrateHome();
+  dedupeHome();
   seedMenus();
   seedBuiltinPages(viewsDir);
 }

@@ -28,7 +28,6 @@
     </div>
 
     <div class="header-actions">
-      <a href="/shop/wishlist" class="act" aria-label="收藏清單"><span class="act-ico"><svg><use href="#i-heart"/></svg><span class="badge" data-wishlist-count <%= wishlistCount ? '' : 'hidden' %>><%= wishlistCount %></span></span><span class="act-txt">收藏</span></a>
       <a href="/shop/cart" class="act" aria-label="購物車"><span class="act-ico"><svg><use href="#i-cart"/></svg><span class="badge" data-cart-count <%= cartCount ? '' : 'hidden' %>><%= cartCount %></span></span><span class="act-txt">購物車</span></a>
       <% if (user || adminUser) { %>
         <div class="dropdown dropdown-right">

@@ -196,9 +196,6 @@ p { margin: 0 0 1em; }
 .tag-sale { background: var(--price); color: #fff; }
 .tag-out { background: #6b726e; color: #fff; }
 .tag-med { position: absolute; left: 8px; bottom: 8px; background: var(--brand-l); color: var(--brand-d); border: 1px solid #cfe2d8; font-weight: 500; }
-.pcard-fav { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255, 255, 255, .95); color: var(--muted); display: grid; place-items: center; cursor: pointer; z-index: 2; }
-.pcard-fav svg { width: 17px; height: 17px; }
-.pcard-fav:hover, .pcard-fav.on { color: var(--price); border-color: #f1c9c0; }
 .pcard-body { display: flex; flex-direction: column; flex: 1; padding: 10px 12px 12px; }
 .pcard-brand { font-size: .76rem; color: var(--faint); }
 .pcard-name { font-size: .95rem; font-weight: 500; line-height: 1.45; margin: 2px 0 6px; height: 2.9em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

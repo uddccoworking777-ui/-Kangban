@@ -100,7 +100,7 @@ router.post('/login', (req, res) => {
   }
   attempts.delete(key);
   run("UPDATE admins SET last_login = datetime('now','localtime') WHERE id = ?", u.id);
-  const keep = { cart: req.session.cart, wishlist: req.session.wishlist, compare: req.session.compare, user: req.session.user };
+  const keep = { cart: req.session.cart, compare: req.session.compare, user: req.session.user };
   req.session.regenerate(() => {
     Object.assign(req.session, keep, { admin: { id: u.id, name: u.name, role: u.role } });
     log(req, '登入後台');

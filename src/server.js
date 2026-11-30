@@ -94,7 +94,6 @@ app.use('/admin', require('./admin'));
 app.use(async (req, res, next) => {
   const s = req.session;
   s.cart ||= {};
-  s.wishlist ||= [];
   s.compare ||= [];
   Object.assign(res.locals, {
     categories: await store.categories(),
@@ -111,8 +110,6 @@ app.use(async (req, res, next) => {
     blockEditor: cms.blockEditor,
     menus: { header: cms.menu('header'), util: cms.menu('util'), footer1: cms.menu('footer1'), footer2: cms.menu('footer2') },
     cartCount: Object.values(s.cart).reduce((a, b) => a + b, 0),
-    wishlistCount: s.wishlist.length,
-    wishlist: s.wishlist,
     compare: s.compare,
     flash: s.flash || null,
     slug,
@@ -247,7 +244,7 @@ app.post(
   })
 );
 
-// ---------- 願望清單 / 比較 ----------
+// ---------- 比較 ----------
 function toggleList(key, max) {
   return ah(async (req, res) => {
     const id = Number(req.body.product_id);
@@ -265,12 +262,9 @@ function toggleList(key, max) {
     res.redirect(req.get('referer') || '/shop');
   });
 }
-app.post('/shop/wishlist/toggle', toggleList('wishlist'));
 app.post('/shop/compare/toggle', toggleList('compare', 4));
-app.get(
-  '/shop/wishlist',
-  ah(async (req, res) => res.render('pages/wishlist', { title: '願望清單', products: await store.getProducts(req.session.wishlist) }))
-);
+// 舊的收藏網址導回商品列表
+app.get('/shop/wishlist', (req, res) => res.redirect(301, '/shop'));
 app.get(
   '/shop/compare',
   ah(async (req, res) => {
@@ -384,10 +378,10 @@ app.post(
       return fail('帳號或密碼錯誤');
     }
     loginTries.delete(key);
-    const { cart, wishlist, compare } = req.session;
+    const { cart, compare } = req.session;
     req.session.regenerate((err) => {
       if (err) return res.redirect('/web/login');
-      Object.assign(req.session, { cart, wishlist, compare });
+      Object.assign(req.session, { cart, compare });
       if (user) req.session.user = user;
       if (admin) {
         req.session.admin = admin;
@@ -415,9 +409,9 @@ app.post(
     } catch (e) {
       return render(e.message);
     }
-    const { cart, wishlist, compare } = req.session;
+    const { cart, compare } = req.session;
     req.session.regenerate(() => {
-      Object.assign(req.session, { user, cart, wishlist, compare });
+      Object.assign(req.session, { user, cart, compare });
       flash(req, 'success', '註冊成功，歡迎加入！');
       res.redirect(safeRedirect(req.body.redirect));
     });

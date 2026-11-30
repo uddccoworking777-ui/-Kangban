@@ -57,7 +57,6 @@
       </form>
       <% if (product.soldOut) { %><p class="small"><a href="/contactus">聯絡我們</a>詢問到貨時間</p><% } %>
       <div class="buy-links">
-        <button class="link-btn <%= wishlist.includes(product.id) ? 'on' : '' %>" data-wishlist="<%= product.id %>"><svg><use href="#<%= wishlist.includes(product.id) ? 'i-heart-fill' : 'i-heart' %>"/></svg> 加入願望清單</button>
         <button class="link-btn <%= compare.includes(product.id) ? 'on' : '' %>" data-compare="<%= product.id %>"><svg><use href="#i-compare"/></svg> 加入比較</button>
         <a class="link-btn" href="<%= settings.line_url || '/contactus' %>">諮詢客服</a>
       </div>
