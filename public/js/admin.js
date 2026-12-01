@@ -105,9 +105,10 @@
     if (!res.ok) return alert('產生失敗');
     const sug = await res.json();
     const form = btn.closest('form');
-    const filled = ['meta_description', 'summary', 'faq'].filter((k) => form[k].value.trim());
+    const keys = ['meta_description', 'summary', 'faq'].filter((k) => form[k]);
+    const filled = keys.filter((k) => form[k].value.trim());
     const overwrite = filled.length ? confirm('有些欄位已經有內容。\n按「確定」全部換成建議內容；按「取消」只填入空白的欄位。') : true;
-    for (const k of ['meta_description', 'summary', 'faq']) if (overwrite || !form[k].value.trim()) form[k].value = sug[k];
+    for (const k of keys) if (overwrite || !form[k].value.trim()) form[k].value = sug[k];
     btn.textContent = '已填入，記得儲存';
   });
   document.querySelectorAll('[data-count]').forEach((t) => {

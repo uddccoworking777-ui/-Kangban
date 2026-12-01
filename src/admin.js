@@ -917,6 +917,77 @@ router.post('/geo/settings', ownerOnly, (req, res) => {
   flash(req, 'success', `${geo.CATS[cat].name} 設定已儲存`);
   res.redirect('/admin/geo?tab=' + cat + '#settings');
 });
+// ---------- 各類專屬編輯：GEO／AEO／AIO 只顯示、只儲存自己負責的欄位 ----------
+const GEO_EDIT = {
+  product: { geo: ['description', 'spec', 'medical', 'categories'], aeo: ['summary', 'faq'], aio: ['meta_description'] },
+  category: { geo: ['cat_description', 'seo_intro'] },
+  page: { aio: ['page_meta'] },
+};
+function geoEditTarget(req) {
+  const kind = req.params.kind;
+  const cat = req.query.cat || req.body.cat;
+  const fields = GEO_EDIT[kind] && GEO_EDIT[kind][cat];
+  if (!fields) return null;
+  const table = { product: 'products', category: 'categories', page: 'pages' }[kind];
+  const row = get(`SELECT * FROM ${table} WHERE id = ?`, Number(req.params.id));
+  return row ? { kind, cat, fields, row } : null;
+}
+function geoEditView(res, t, form = {}, errors = {}) {
+  const r = t.row;
+  const v = {
+    description: r.description, spec: r.spec, is_medical: r.is_medical || (r.license_no ? 1 : 0), license_no: r.license_no, license_holder: r.license_holder, manufacturer: r.manufacturer,
+    summary: r.summary, faq: t.kind === 'product' ? geo.faqToText(geo.parseFaq(r.faq)) : '', meta_description: r.meta_description, seo_intro: r.seo_intro,
+    categoryIds: t.kind === 'product' ? all('SELECT category_id FROM product_categories WHERE product_id = ?', r.id).map((x) => x.category_id) : [],
+    ...form,
+  };
+  const audit = geo.audit().cats[t.cat];
+  const item = audit.items.find((i) => i.kind === t.kind && i.id === r.id);
+  res.render('admin/geo-edit', {
+    title: 'AI 搜尋優化', tab: t.cat, t, v, errors, item, catInfo: geo.CATS[t.cat],
+    cats: t.fields.includes('categories') ? all('SELECT * FROM categories ORDER BY sequence, id') : [],
+    name: r.name || r.title, publicUrl: item ? item.url : '#',
+  });
+}
+router.get('/geo/edit/:kind/:id', (req, res, next) => {
+  const t = geoEditTarget(req);
+  if (!t) return next();
+  geoEditView(res, t);
+});
+router.post('/geo/edit/:kind/:id', (req, res, next) => {
+  const t = geoEditTarget(req);
+  if (!t) return next();
+  const b = req.body;
+  const has = (f) => t.fields.includes(f);
+  const set = {};
+  const errors = {};
+  if (has('description')) set.description = String(b.description || '');
+  if (has('spec')) set.spec = String(b.spec || '');
+  if (has('medical')) {
+    Object.assign(set, { is_medical: b.is_medical ? 1 : 0, license_no: String(b.license_no || '').trim(), license_holder: String(b.license_holder || ''), manufacturer: String(b.manufacturer || '') });
+    if (set.is_medical && !set.license_no) errors.license_no = '醫療器材必須填寫許可證字號（依法須在商品頁揭露）';
+  }
+  if (has('summary')) set.summary = String(b.summary || '').trim();
+  if (has('faq')) set.faq = JSON.stringify(geo.faqFromText(b.faq));
+  if (has('meta_description') || has('page_meta')) set.meta_description = String(b.meta_description || '').trim().slice(0, 300);
+  if (has('cat_description')) set.description = String(b.description || '');
+  if (has('seo_intro')) set.seo_intro = String(b.seo_intro || '').trim();
+  const categoryIds = has('categories') ? [].concat(b.categories || []).map(Number).filter(Boolean) : null;
+  if (Object.keys(errors).length) return geoEditView(res.status(400), t, { ...set, faq: b.faq || '', categoryIds: categoryIds || [] }, errors);
+  const table = { product: 'products', category: 'categories', page: 'pages' }[t.kind];
+  const stamp = t.kind === 'category' ? '' : ", updated_at = datetime('now','localtime')";
+  tx(() => {
+    const cols = Object.keys(set);
+    if (cols.length) run(`UPDATE ${table} SET ${cols.map((c) => c + ' = ?').join(', ')}${stamp} WHERE id = ?`, ...Object.values(set), t.row.id);
+    if (categoryIds) {
+      run('DELETE FROM product_categories WHERE product_id = ?', t.row.id);
+      for (const c of categoryIds) run('INSERT OR IGNORE INTO product_categories (product_id, category_id) VALUES (?, ?)', t.row.id, c);
+    }
+  });
+  const name = t.row.name || t.row.title;
+  log(req, `AI 搜尋優化：編輯 ${geo.CATS[t.cat].name}`, name);
+  flash(req, 'success', `「${name}」的 ${geo.CATS[t.cat].name} 內容已儲存`);
+  res.redirect(b.next === 'list' ? `/admin/geo?tab=${t.cat}` : `/admin/geo/edit/${t.kind}/${t.row.id}?cat=${t.cat}`);
+});
 router.get('/geo/suggest/:id', (req, res) => {
   const sug = geo.suggestForProduct(Number(req.params.id));
   if (!sug) return res.status(404).json({ error: '找不到商品' });

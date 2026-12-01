@@ -50,9 +50,9 @@
     <div class="card" id="geo">
       <div class="card-head"><h2>AI 搜尋優化（GEO／AEO／AIO）</h2><% if (p.id) { %><button type="button" class="btn btn-sm" data-geo-suggest="<%= p.id %>">自動產生建議</button><% } %></div>
       <p class="hint" style="margin:-6px 0 12px">這三欄會讓 ChatGPT、Gemini、Google AI 摘要等 AI 搜尋更容易正確介紹這個商品。<% if (settings.geo_auto === '1') { %>留空的話，儲存時會自動產生。<% } %></p>
-      <label>搜尋描述<span class="hint">Google 與 AI 搜尋結果顯示的說明，建議 70–150 字</span><textarea name="meta_description" rows="2" maxlength="300" data-count><%= p.meta_description || '' %></textarea></label>
-      <label>重點摘要<span class="hint">每行一點，顯示在商品頁價格下方，也是 AI 最常直接引用的段落</span><textarea name="summary" rows="4"><%= p.summary || '' %></textarea></label>
-      <label>商品常見問答<span class="hint">格式：「Q: 問題」換行「A: 回答」，每題之間空一行。顯示在商品頁「常見問答」分頁</span><textarea name="faq" rows="7" class="mono" placeholder="Q: 這個商品適合誰？&#10;A: ……"><%= p.faq || '' %></textarea></label>
+      <label><span class="geo-tag">AIO</span> 搜尋描述<span class="hint">Google 與 AI 搜尋結果顯示的說明，建議 70–150 字</span><textarea name="meta_description" rows="2" maxlength="300" data-count><%= p.meta_description || '' %></textarea></label>
+      <label><span class="geo-tag">AEO</span> 重點摘要<span class="hint">每行一點，顯示在商品頁價格下方，也是 AI 最常直接引用的段落</span><textarea name="summary" rows="4"><%= p.summary || '' %></textarea></label>
+      <label><span class="geo-tag">AEO</span> 商品常見問答<span class="hint">格式：「Q: 問題」換行「A: 回答」，每題之間空一行。顯示在商品頁「常見問答」分頁</span><textarea name="faq" rows="7" class="mono" placeholder="Q: 這個商品適合誰？&#10;A: ……"><%= p.faq || '' %></textarea></label>
     </div>
     <div class="card">
       <h2>規格、尺寸與注意事項</h2>

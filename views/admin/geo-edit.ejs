@@ -1,0 +1,79 @@
+<%- include('_top') %>
+<%- include('_geo-tabs') %>
+<% const has = (f) => t.fields.includes(f);
+   const err = (k) => errors[k] ? `<span class="err">${errors[k]}</span>` : '';
+   const kindName = { product: '商品', category: '分類', page: '頁面' }[t.kind];
+   const tone = (n) => n >= 85 ? 'st-completed' : n >= 60 ? 'st-pending' : 'st-cancelled'; %>
+
+<p class="small" style="margin:0 0 10px"><a href="/admin/geo?tab=<%= t.cat %>">‹ 回到 <%= catInfo.name %> 內容健檢</a></p>
+
+<form method="post" action="/admin/geo/edit/<%= t.kind %>/<%= t.row.id %>" class="cols cols-wide">
+  <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="cat" value="<%= t.cat %>">
+  <div>
+    <div class="card">
+      <div class="card-head">
+        <h2><span class="geo-tag"><%= catInfo.name %></span> <%= kindName %>：<%= name %></h2>
+        <% if (t.kind === 'product' && t.cat !== 'geo') { %><button type="button" class="btn btn-sm" data-geo-suggest="<%= t.row.id %>">自動產生建議</button><% } %>
+      </div>
+      <p class="hint" style="margin:-6px 0 14px">這裡只顯示 <b><%= catInfo.name %></b> 負責的欄位，存檔也只會改這些欄位。</p>
+
+      <% if (has('description')) { %>
+        <label>簡短說明<span class="hint">寫清楚用途、適合對象，建議 60 字以上。AI 介紹商品時最常讀這一段</span><textarea name="description" rows="5"><%= v.description || '' %></textarea></label>
+      <% } %>
+      <% if (has('spec')) { %>
+        <label>規格<span class="hint">每行一項，格式「名稱：內容」，例如「材質：彈性布料」</span><textarea name="spec" rows="4"><%= v.spec || '' %></textarea></label>
+      <% } %>
+      <% if (has('medical')) { %>
+        <label class="inline check-line"><input type="checkbox" name="is_medical" value="1" <%= v.is_medical ? 'checked' : '' %>> 這是醫療器材</label>
+        <label>許可證字號<input name="license_no" value="<%= v.license_no || '' %>" placeholder="例：衛部醫器製壹字第000000號"><%- err('license_no') %></label>
+        <div class="grid2">
+          <label>許可證所有人<input name="license_holder" value="<%= v.license_holder || '' %>"></label>
+          <label>製造業者<input name="manufacturer" value="<%= v.manufacturer || '' %>"></label>
+        </div>
+      <% } %>
+      <% if (has('categories')) { %>
+        <label>分類<span class="hint">商品要放進正確的分類，AI 才知道它是什麼</span></label>
+        <div class="check-list">
+          <% cats.forEach(c => { %><label class="inline <%= c.parent_id ? 'indent' : '' %>"><input type="checkbox" name="categories" value="<%= c.id %>" <%= v.categoryIds.includes(c.id) ? 'checked' : '' %>> <%= c.name %></label><% }) %>
+        </div>
+      <% } %>
+
+      <% if (has('summary')) { %>
+        <label>重點摘要<span class="hint">每行一點，顯示在商品頁價格下方，也是 AI 最常直接引用的段落</span><textarea name="summary" rows="5"><%= v.summary || '' %></textarea></label>
+      <% } %>
+      <% if (has('faq')) { %>
+        <label>商品常見問答<span class="hint">格式：「Q: 問題」換行「A: 回答」，每題之間空一行。建議把客人真的問過的問題加進來</span><textarea name="faq" rows="12" class="mono" placeholder="Q: 這個商品適合誰？&#10;A: ……"><%= v.faq || '' %></textarea></label>
+      <% } %>
+
+      <% if (has('meta_description') || has('page_meta')) { %>
+        <label>搜尋描述<span class="hint">Google 與 AI 搜尋結果顯示的說明，建議 70–150 字</span><textarea name="meta_description" rows="3" maxlength="300" data-count><%= v.meta_description || '' %></textarea></label>
+      <% } %>
+
+      <% if (has('cat_description')) { %>
+        <label>分類說明<span class="hint">一句話，顯示在首頁分類卡片</span><input name="description" value="<%= v.description || '' %>"></label>
+      <% } %>
+      <% if (has('seo_intro')) { %>
+        <label>分類介紹段落<span class="hint">顯示在分類頁上方，建議 40 字以上，說明這一類商品是什麼、適合誰</span><textarea name="seo_intro" rows="5"><%= v.seo_intro || '' %></textarea></label>
+      <% } %>
+
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button class="btn btn-primary">儲存</button>
+        <button class="btn" name="next" value="list">儲存並回到清單</button>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2><%= catInfo.name %> 健檢</h2>
+      <% if (!item) { %><p class="muted small">沒有資料</p><% } else { %>
+        <p style="margin:0 0 8px">分數 <span class="st <%= tone(item.score) %> num"><%= item.score %></span></p>
+        <% if (!item.issues.length) { %><p class="small muted" style="margin:0">這一項的 <%= catInfo.name %> 都達標了</p>
+        <% } else { %><ul class="geo-issues small"><% item.issues.forEach(m => { %><li><%= m %></li><% }) %></ul><% } %>
+        <% if (item.issues.includes('缺少商品圖片')) { %><p class="faint small">商品圖片請到「商品」頁上傳。</p><% } %>
+      <% } %>
+      <p class="small" style="margin:10px 0 0"><a href="<%= publicUrl %>" target="_blank" rel="noopener">在前台查看 ›</a></p>
+    </div>
+  </div>
+</form>
+<%- include('_bottom') %>

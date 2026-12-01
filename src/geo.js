@@ -195,12 +195,13 @@ function audit() {
     if (!checks.length) return;
     const total = checks.reduce((a, c) => a + c.w, 0);
     const got = checks.filter((c) => c.ok).reduce((a, c) => a + c.w, 0);
-    out[cat].items.push({ ...base, score: Math.round((got / total) * 100), issues: checks.filter((c) => !c.ok).map((c) => c.msg), auto: checks.filter((c) => !c.ok && c.auto).length });
+    const edit = base.kind ? `/admin/geo/edit/${base.kind}/${base.id}?cat=${cat}` : base.edit;
+    out[cat].items.push({ ...base, edit, score: Math.round((got / total) * 100), issues: checks.filter((c) => !c.ok).map((c) => c.msg), auto: checks.filter((c) => !c.ok && c.auto).length });
   };
   const metaCheck = (v, w) => ({ w, ok: (v || '').length >= 50, msg: (v || '').trim() ? '搜尋描述太短（建議 70 字以上）' : '缺少搜尋描述', auto: !(v || '').trim() });
 
   for (const p of all('SELECT * FROM products WHERE published = 1 ORDER BY sequence, id')) {
-    const base = { type: '商品', name: p.name, url: prodUrl(p), edit: '/admin/products/' + p.id + '#geo' };
+    const base = { type: '商品', kind: 'product', id: p.id, name: p.name, url: prodUrl(p) };
     const faq = parseFaq(p.faq);
     const imgs = JSON.parse(p.images || '[]');
     push('geo', base, [
@@ -216,7 +217,7 @@ function audit() {
     push('aio', base, [metaCheck(p.meta_description, 3), { w: 1, ok: !!(p.image || imgs.length), msg: '缺少商品圖片' }]);
   }
   for (const c of all('SELECT * FROM categories WHERE published = 1 ORDER BY sequence, id')) {
-    const base = { type: '分類', name: c.name, url: `/shop/category/${encodeURIComponent(c.name)}-${c.id}`, edit: '/admin/categories?edit=' + c.id };
+    const base = { type: '分類', kind: 'category', id: c.id, name: c.name, url: `/shop/category/${encodeURIComponent(c.name)}-${c.id}` };
     push('geo', base, [
       { w: 1, ok: !!(c.description || '').trim(), msg: '缺少分類說明' },
       { w: 2, ok: (c.seo_intro || '').length >= 40, msg: (c.seo_intro || '').trim() ? '分類介紹太短（建議 40 字以上）' : '缺少分類介紹段落', auto: !(c.seo_intro || '').trim() },
@@ -228,7 +229,7 @@ function audit() {
     try {
       blocks = JSON.parse(pg.blocks);
     } catch {}
-    const base = { type: '頁面', name: pg.title, url: pageUrl(pg), edit: '/admin/pages' };
+    const base = { type: '頁面', kind: 'page', id: pg.id, name: pg.title, url: pageUrl(pg) };
     const text = blocks.map((b) => strip(JSON.stringify(b.data))).join(' ');
     push('aio', base, [
       metaCheck(pg.meta_description, 2),
