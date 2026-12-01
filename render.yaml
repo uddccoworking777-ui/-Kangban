@@ -1,0 +1,27 @@
+# Render 一鍵部署設定（Blueprint）
+# 在 Render 選 New → Blueprint，連到這個 GitHub 倉庫就會照這裡建立網站。
+# 免費方案：閒置 15 分鐘會休眠；重新啟動或更新後，資料庫與上傳圖片會回到初始狀態，只適合預覽。
+services:
+  - type: web
+    name: kangban
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: NOINDEX
+        value: "true"
+      # 建立時 Render 會請你填：後台登入用的 Email 和密碼（至少 8 個字元）
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

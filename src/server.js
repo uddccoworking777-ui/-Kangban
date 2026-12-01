@@ -43,6 +43,14 @@ app.set('views', path.join(__dirname, '..', 'views'));
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(compression());
+// 預覽站（NOINDEX=true）：不讓搜尋引擎和 AI 收錄，避免和正式網站重複
+if (process.env.NOINDEX === 'true') {
+  app.use((req, res, next) => {
+    res.set('X-Robots-Tag', 'noindex, nofollow');
+    if (req.path === '/robots.txt') return res.type('text/plain').send('User-agent: *\nDisallow: /\n');
+    next();
+  });
+}
 app.use(
   express.static(PUBLIC, {
     setHeaders(res, file) {

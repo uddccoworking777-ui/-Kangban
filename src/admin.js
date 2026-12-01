@@ -63,6 +63,16 @@ router.use((req, res, next) => {
 // ---------- 首次設定 / 登入 ----------
 const hasAdmins = () => get('SELECT COUNT(*) AS n FROM admins').n > 0;
 
+// 放在公開主機時：用環境變數自動建立老闆帳號，避免資料重置後被陌生人搶先建立管理員
+(function seedOwnerFromEnv() {
+  const email = String(process.env.ADMIN_EMAIL || '').trim();
+  const password = String(process.env.ADMIN_PASSWORD || '');
+  if (!email || hasAdmins()) return;
+  if (password.length < 8) return console.warn('ADMIN_PASSWORD 至少要 8 個字元，未自動建立管理員帳號');
+  run("INSERT INTO admins (name, email, password, role) VALUES (?, ?, ?, 'owner')", String(process.env.ADMIN_NAME || '老闆').trim(), email, hashPassword(password));
+  console.log(`已依環境變數建立管理員帳號：${email}`);
+})();
+
 router.get('/setup', (req, res) => {
   if (hasAdmins()) return res.redirect('/admin/login');
   res.render('admin/login', { title: '建立管理員帳號', mode: 'setup', error: null, form: {} });
