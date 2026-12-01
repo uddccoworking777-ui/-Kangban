@@ -3,7 +3,7 @@
 # 免費方案：閒置 15 分鐘會休眠；重新啟動或更新後，資料庫與上傳圖片會回到初始狀態，只適合預覽。
 services:
   - type: web
-    name: kangban
+    name: kangban-preview
     runtime: node
     plan: free
     region: singapore
