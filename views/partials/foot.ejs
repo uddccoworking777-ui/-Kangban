@@ -16,7 +16,7 @@
       <%- E.text('footer.slogan', '讓健康，成為生活的日常', 'p', 'footer-slogan') %>
       <p class="small">客服專線 <a href="tel:<%= settings.phone.replace(/[^0-9+]/g, '') %>"><%= settings.phone %></a><br><%= settings.service_hours %><br>Email <a href="mailto:<%= settings.email %>"><%= settings.email %></a></p>
       <div class="social">
-        <a href="<%= settings.line_url || '/contactus' %>" aria-label="LINE 官方帳號" target="_blank" rel="noopener"<%- settings.line_url ? ' data-line' : '' %>><svg><use href="#i-line"/></svg></a>
+        <a href="<%= settings.line_url || '/contactus' %>" aria-label="LINE 官方帳號" target="_blank" rel="noopener"><svg><use href="#i-line"/></svg></a>
         <% if (settings.facebook_url) { %><a href="<%= settings.facebook_url %>" aria-label="Facebook" target="_blank" rel="noopener"><svg><use href="#i-fb"/></svg></a><% } %>
         <% if (settings.instagram_url) { %><a href="<%= settings.instagram_url %>" aria-label="Instagram" target="_blank" rel="noopener"><svg><use href="#i-ig"/></svg></a><% } %>
       </div>
@@ -50,20 +50,9 @@
 </footer>
 <div class="toast" role="status" aria-live="polite" hidden></div>
 <div class="floaters">
-  <a href="<%= settings.line_url || '/contactus' %>" class="float-line" <%= settings.line_url ? 'target=_blank rel=noopener' : '' %><%- settings.line_url ? ' data-line' : '' %> aria-label="LINE 客服"><svg><use href="#i-line"/></svg><span>LINE 客服</span></a>
+  <a href="<%= settings.line_url || '/contactus' %>" class="float-line" <%= settings.line_url ? 'target=_blank rel=noopener' : '' %> aria-label="LINE 客服"><svg><use href="#i-line"/></svg><span>LINE 客服</span></a>
   <button class="float-top" data-to-top aria-label="回到頂端" hidden>↑</button>
 </div>
-<% if (settings.line_url) { const lineId = /【.*】/.test(settings.line_id || '') ? '' : String(settings.line_id || '').trim(); %>
-<%# 電腦上點 LINE：LINE 只能在手機 App 加好友，所以在網站內顯示 QR Code，不跳離網站 %>
-<dialog class="line-dlg" data-line-dlg aria-labelledby="line-dlg-title">
-  <button type="button" class="line-dlg-x" data-line-close aria-label="關閉">×</button>
-  <div class="line-dlg-head"><svg><use href="#i-line"/></svg><h3 id="line-dlg-title">加入 LINE 好友</h3></div>
-  <div class="line-qr" data-line-qr data-url="<%= settings.line_url %>"></div>
-  <p class="line-dlg-step">打開手機 LINE → <b>加入好友</b> → <b>行動條碼</b>，掃描上方 QR Code</p>
-  <% if (lineId) { %><p class="line-dlg-id">或在 LINE 搜尋 ID：<b><%= lineId %></b> <button type="button" class="btn btn-sm" data-copy-line="<%= lineId %>">複製</button></p><% } %>
-  <p class="line-dlg-alt"><a href="<%= settings.line_url %>" target="_blank" rel="noopener">在 LINE 網頁開啟 ›</a></p>
-</dialog>
-<% } %>
 <script src="<%= asset('js/site.js') %>" defer></script>
 <%- include('cms-toolbar') %>
 </body>
