@@ -1007,9 +1007,26 @@ router.post('/cms/save', (req, res) => {
   if (!changes) return res.status(400).json({ error: '沒有要儲存的內容' });
   const contentChanges = {};
   const blockChanges = {};
-  for (const [k, v] of Object.entries(changes)) (k.startsWith('pg:') ? blockChanges : contentChanges)[k] = v;
+  const settingChanges = {};
+  const menuChanges = [];
+  for (const [k, v] of Object.entries(changes)) {
+    if (k.startsWith('pg:')) blockChanges[k] = v;
+    // 頂部公告列：直接存回「商店設定 → 網站公告」，兩邊永遠一致
+    else if (k === 'set:announcement') settingChanges.announcement = String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    // 選單連結（例如頂部服務列）：直接改選單資料，和「選單」管理頁一致
+    else if (/^menu:\d+$/.test(k)) menuChanges.push([Number(k.slice(5)), v]);
+    else contentChanges[k] = v;
+  }
   cms.saveContent(contentChanges);
   cms.applyBlockChanges(blockChanges);
+  if (Object.keys(settingChanges).length) saveSettings(settingChanges);
+  for (const [id, v] of menuChanges) {
+    if (!v || typeof v !== 'object') continue;
+    const label = String(v.text || '').trim().slice(0, 60);
+    const url = cms.safeUrl(v.href);
+    const blocked = url === '#' && String(v.href || '').trim() !== '#'; // 不安全的網址：保留原本的連結
+    if (label && url && !blocked) run('UPDATE menus SET label = ?, url = ?, new_tab = ? WHERE id = ?', label, url, v.newTab ? 1 : 0, id);
+  }
   log(req, '編輯網站內容', `${Object.keys(changes).length} 項：${Object.keys(changes).slice(0, 5).join('、')}`);
   res.json({ ok: true });
 });

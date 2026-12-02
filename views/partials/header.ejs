@@ -4,9 +4,10 @@
 <header class="site-header">
   <div class="util-bar">
     <div class="container util-inner">
-      <span class="util-msg"><%= settings.announcement %></span>
+      <span class="util-msg"<%- editing ? ' data-edit-text="set:announcement" data-placeholder="點這裡輸入公告（留空就不顯示）"' : '' %>><%= settings.announcement %></span>
       <nav class="util-links" aria-label="服務連結">
-        <% menus.util.forEach(m => { %><a href="<%= m.url %>" <%- m.new_tab ? 'target="_blank" rel="noopener"' : '' %>><%= m.label %></a><% }) %>
+        <% menus.util.forEach(m => { %><a href="<%= m.url %>" <%- m.new_tab ? 'target="_blank" rel="noopener"' : '' %><%- editing ? ` data-edit-link="menu:${m.id}"` : '' %>><%= m.label %></a><% }) %>
+        <% if (editing) { %><a href="/admin/menus#util" class="util-manage" title="新增、刪除或調整順序">＋ 管理連結</a><% } %>
         <% if (!settings.phone.startsWith('【')) { %><a href="tel:<%= settings.phone.replace(/[^0-9+]/g, '') %>">客服專線 <%= settings.phone %></a><% } %>
       </nav>
     </div>

@@ -101,3 +101,9 @@ body { padding-top: 48px; }
 .cms-block-drop.after { box-shadow: 0 4px 0 #e0a526; }
 .cms-btn-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
 .cms-rtb select { height: 30px; border: 1px solid #d8ddd9; border-radius: 5px; font: inherit; font-size: 13px; padding: 0 4px; width: auto; }
+
+/* 編輯模式：頂部公告列 */
+.cms-editing .util-msg[data-edit-text], .util-msg[data-edit-text] { min-width: 120px; outline: 1px dashed rgba(255,255,255,.45); outline-offset: 3px; border-radius: 2px; cursor: text; }
+.util-msg[data-edit-text]:empty::before { content: attr(data-placeholder); opacity: .7; }
+.util-links a[data-edit-link] { outline: 1px dashed rgba(255,255,255,.45); outline-offset: 2px; border-radius: 2px; }
+.util-links .util-manage { background: rgba(255,255,255,.16); padding: 1px 8px; border-radius: 10px; font-size: 12px; }
