@@ -609,3 +609,18 @@ legend { padding: 0 .4em; font-weight: 700; }
 .rich .fs-12 { font-size: 12px; } .rich .fs-14 { font-size: 14px; } .rich .fs-16 { font-size: 16px; } .rich .fs-18 { font-size: 18px; }
 .rich .fs-20 { font-size: 20px; } .rich .fs-24 { font-size: 24px; } .rich .fs-28 { font-size: 28px; } .rich .fs-32 { font-size: 32px; } .rich .fs-40 { font-size: 40px; }
 @media (max-width: 600px) { .rich .fs-28, .rich .fs-32, .rich .fs-40 { font-size: 24px; } }
+
+/* LINE 加好友視窗（電腦版） */
+.line-dlg { border: 0; border-radius: 14px; padding: 26px 28px 20px; width: min(360px, calc(100vw - 32px)); text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.25); color: var(--text); }
+.line-dlg::backdrop { background: rgba(20, 30, 25, .45); }
+.line-dlg-x { position: absolute; top: 8px; right: 10px; width: 34px; height: 34px; border: 0; background: none; font-size: 24px; line-height: 1; color: var(--muted); cursor: pointer; border-radius: 50%; }
+.line-dlg-x:hover { background: #f2f2f2; }
+.line-dlg-head { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 14px; }
+.line-dlg-head svg { width: 26px; height: 26px; color: #06c755; }
+.line-dlg-head h3 { margin: 0; font-size: 1.15rem; }
+.line-qr { width: 200px; height: 200px; margin: 0 auto 14px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; display: grid; place-items: center; font-size: 13px; color: var(--muted); }
+.line-qr svg { width: 100%; height: 100%; display: block; }
+.line-dlg-step { font-size: .9rem; margin: 0 0 8px; }
+.line-dlg-id { font-size: .9rem; margin: 0 0 8px; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.line-dlg-alt { font-size: .82rem; margin: 6px 0 0; }
+.line-dlg-alt a { color: var(--muted); }

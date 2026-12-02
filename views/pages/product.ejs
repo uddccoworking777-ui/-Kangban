@@ -58,7 +58,7 @@
       <% if (product.soldOut) { %><p class="small"><a href="/contactus">聯絡我們</a>詢問到貨時間</p><% } %>
       <div class="buy-links">
         <button class="link-btn <%= compare.includes(product.id) ? 'on' : '' %>" data-compare="<%= product.id %>"><svg><use href="#i-compare"/></svg> 加入比較</button>
-        <a class="link-btn" href="<%= settings.line_url || '/contactus' %>"<%- settings.line_url ? ' target="_blank" rel="noopener"' : '' %>>諮詢客服</a>
+        <a class="link-btn" href="<%= settings.line_url || '/contactus' %>"<%- settings.line_url ? ' target="_blank" rel="noopener" data-line' : '' %>>諮詢客服</a>
       </div>
       <ul class="assure">
         <li><svg><use href="#i-truck"/></svg><span><b>滿 <%= money(freeShip) %> 免運</b>宅配 <%= money(ship.home.fee) %>・超商取貨 <%= money(ship.cvs.fee) %></span></li>
