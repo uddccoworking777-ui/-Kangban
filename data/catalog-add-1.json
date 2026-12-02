@@ -1,0 +1,133 @@
+{
+ "brands": [
+  {
+   "name": "BIO EPOCH Pt nano",
+   "logo": "/img/brands/bio-epoch-pt-nano.webp"
+  },
+  {
+   "name": "臻品植萃 FineHerbs",
+   "logo": "/img/brands/fineherbs.webp"
+  }
+ ],
+ "products": [
+  {
+   "sku": "HANDS-10946485",
+   "name": "日本製Pt白金萬毛舌苔刷",
+   "brand": "BIO EPOCH Pt nano",
+   "category": "個人照護用品",
+   "price": 429,
+   "compare_price": 500,
+   "description": "大面積刷毛設計，便於清潔；特殊加工處理的極細密集刷毛。",
+   "spec": "顏色：藍、紅\n產地：日本",
+   "origin": "日本",
+   "images": [
+    "/img/products/pt-tongue-brush-1.webp",
+    "/img/products/pt-tongue-brush-2.webp",
+    "/img/products/pt-tongue-brush-3.webp"
+   ],
+   "source": "https://shopping.hands.com.tw/SalePage/Index/10946485"
+  },
+  {
+   "sku": "HANDS-11628955",
+   "name": "日本Pt nano新音波電動萬毛牙刷-電池式-PT 557",
+   "brand": "BIO EPOCH Pt nano",
+   "category": "個人照護用品",
+   "price": 1580,
+   "compare_price": 1980,
+   "description": "極細刷毛深入清潔、符合人體工學設計、易握、防水、止滑。",
+   "spec": "供電：電池式\n型號：PT 557\n產地：日本",
+   "origin": "日本",
+   "images": [
+    "/img/products/pt-sonic-toothbrush-pt557-1.webp"
+   ],
+   "source": "https://shopping.hands.com.tw/SalePage/Index/11628955"
+  },
+  {
+   "sku": "HANDS-11579131",
+   "name": "日本製Pt白金萬毛牙刷-新款(舌苔刷)",
+   "brand": "BIO EPOCH Pt nano",
+   "category": "個人照護用品",
+   "price": 490,
+   "compare_price": null,
+   "description": "日本製 Pt 白金萬毛牙刷新款，背面可直接當舌苔刷使用。",
+   "spec": "產地：日本",
+   "origin": "日本",
+   "images": [
+    "/img/products/pt-toothbrush-tongue-new-1.webp",
+    "/img/products/pt-toothbrush-tongue-new-2.webp",
+    "/img/products/pt-toothbrush-tongue-new-3.webp",
+    "/img/products/pt-toothbrush-tongue-new-4.webp",
+    "/img/products/pt-toothbrush-tongue-new-5.webp"
+   ],
+   "source": "https://shopping.hands.com.tw/SalePage/Index/11579131"
+  },
+  {
+   "sku": "FH-184665a0",
+   "name": "冠軍養生茶禮盒｜國立歷史博物館官方常玉聯名禮盒",
+   "brand": "臻品植萃 FineHerbs",
+   "category": "養生茶飲",
+   "price": 1480,
+   "compare_price": null,
+   "description": "以畫，致意；以茶，傳情。臻品植萃與國立歷史博物館攜手，禮盒設計取自藝術家常玉《萬物靜觀皆自得》，展現東方哲思與西方油彩融合的藝術美感。將文化美學融入經典養生茶，傳遞一份兼具品味與健康的祝福。禮盒內含四款榮獲 iTQi 風味獎的養生花草茶，皆由中醫博士親自調配，無添加香料與防腐劑，適合每日飲用，安心無負擔。",
+   "spec": "內容物：四款養生花草茶\n包裝：國立歷史博物館常玉聯名禮盒",
+   "origin": "",
+   "precautions": "",
+   "images": [
+    "/img/products/fineherbs-changyu-gift-box-1.webp",
+    "/img/products/fineherbs-changyu-gift-box-2.webp",
+    "/img/products/fineherbs-changyu-gift-box-3.webp",
+    "/img/products/fineherbs-changyu-gift-box-4.webp",
+    "/img/products/fineherbs-changyu-gift-box-5.webp",
+    "/img/products/fineherbs-changyu-gift-box-6.webp"
+   ],
+   "source": "https://shop.fineherbs.com.tw/products/changyu-gift-box"
+  },
+  {
+   "sku": "FH-3d619c66",
+   "name": "餐後舒暢組｜博士消化茶2gx2包、博士康福茶3gx2包",
+   "brand": "臻品植萃 FineHerbs",
+   "category": "養生茶飲",
+   "price": 150,
+   "compare_price": null,
+   "description": "飯後好消化，日常更舒暢。\n餐後舒暢組以幫助消化的博士消化茶，搭配調節生理機能的博士康福茶，兼顧餐後與平時的養生需求。\n博士消化茶融合薑黃、乾薑、茴香與洋甘菊等7種花草，帶有清新的草本香氣與溫潤尾韻，適合正餐後飲用；博士康福茶則適合於工作空檔、午後休息等時段飲用，讓日常補水多一份草本風味。\n本組合由博士中醫師30年經驗調配，全系列通過SGS檢驗，無香料、無添加防腐劑。臻品植萃累積37項國際大獎肯定，兼顧養生需求與風味品質，推薦給經常外食及重視餐後保養的族群。",
+   "spec": "適合對象：幫助消化、調節生理機能\n內容物：博士消化茶2g×2包＋博士康福茶3g×2包\n保存期限：二年\n保存方式：請置於陰涼處保存",
+   "origin": "",
+   "precautions": "",
+   "images": [
+    "/img/products/fineherbs-digestive-tea-set-1.webp",
+    "/img/products/fineherbs-digestive-tea-set-2.webp",
+    "/img/products/fineherbs-digestive-tea-set-3.webp",
+    "/img/products/fineherbs-digestive-tea-set-4.webp",
+    "/img/products/fineherbs-digestive-tea-set-5.webp"
+   ],
+   "source": "https://shop.fineherbs.com.tw/products/digestive-herbal-tea"
+  },
+  {
+   "sku": "FH-0ecc3eb8",
+   "name": "滋潤肌膚【經典手工皂】130g",
+   "brand": "臻品植萃 FineHerbs",
+   "category": "個人照護用品",
+   "price": 540,
+   "compare_price": null,
+   "description": "博士醫生配方，熟成冷製皂製法（國家專利 I532836），橄欖油與花草精華無防腐劑添加。溫和清潔滋潤，舒緩乾燥肌膚。",
+   "spec": "成分：柿鞣酸、椰子油、甜杏仁油、棕櫚油、可可脂、乳油木果脂、金盞花油、橄欖油、荷荷芭油、維他命E油、礦物泥、乳香精油、檸檬精油、尤加利精油\n容量：130g",
+   "origin": "",
+   "precautions": "加水搓揉起泡，用於肌膚清潔。\n肌膚若過敏請停止使用。由於花草萃取因素，產品顏色與味道會略有差異，開封後請儘速使用，並置於陰涼處。",
+   "images": [
+    "/img/products/fineherbs-botanical-soap-130g-1.webp",
+    "/img/products/fineherbs-botanical-soap-130g-2.webp",
+    "/img/products/fineherbs-botanical-soap-130g-3.webp",
+    "/img/products/fineherbs-botanical-soap-130g-4.webp",
+    "/img/products/fineherbs-botanical-soap-130g-5.webp"
+   ],
+   "source": "https://shop.fineherbs.com.tw/products/doctors-botanical-soap-130g"
+  }
+ ],
+ "categories": [
+  {
+   "name": "養生茶飲",
+   "icon": "/img/08_herbal-tea.webp",
+   "description": "草本好茶，日常養生"
+  }
+ ]
+}

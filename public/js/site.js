@@ -322,3 +322,18 @@
     play();
   });
 })();
+
+// 分類列：放不下時右邊淡出，提示可以左右滑；捲到底或放得下就不淡出
+(() => {
+  const el = document.querySelector('.cat-links');
+  if (!el) return;
+  const upd = () => {
+    el.classList.toggle('no-overflow', el.scrollWidth <= el.clientWidth + 1);
+    el.classList.toggle('at-end', el.scrollLeft + el.clientWidth >= el.scrollWidth - 2);
+  };
+  el.addEventListener('scroll', upd, { passive: true });
+  addEventListener('resize', upd);
+  upd();
+  const on = el.querySelector('a.on');
+  if (on && on.offsetLeft + on.offsetWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - 40;
+})();

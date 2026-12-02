@@ -209,4 +209,37 @@ const CATEGORY_DESC = {
 };
 for (const [name, d] of Object.entries(CATEGORY_DESC)) db.prepare("UPDATE categories SET description = ? WHERE name = ? AND (description IS NULL OR description = '')").run(d, name);
 
+// 新增商品批次（data/catalog-add-*.json）：每個檔案只套用一次；已存在的貨號、品牌、分類不重複建立，也不覆蓋店家改過的內容
+function applyCatalogAdds() {
+  const dir = path.join(__dirname, '..', 'data');
+  for (const file of fs.readdirSync(dir).filter((f) => /^catalog-add-\d+\.json$/.test(f)).sort()) {
+    const flag = 'catalog_applied_' + file.replace(/\.json$/, '');
+    if (get('SELECT 1 FROM settings WHERE key = ?', flag)) continue;
+    const add = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+    let n = 0;
+    tx(() => {
+      for (const b of add.brands || []) run('INSERT OR IGNORE INTO brands (name, logo, sequence) VALUES (?, ?, (SELECT COALESCE(MAX(sequence), 0) + 1 FROM brands))', b.name, b.logo || null);
+      for (const c of add.categories || []) {
+        run('INSERT OR IGNORE INTO categories (name, icon, description, sequence) VALUES (?, ?, ?, (SELECT COALESCE(MAX(sequence), 0) + 1 FROM categories))', c.name, c.icon || null, c.description || '');
+      }
+      for (const p of add.products || []) {
+        if (get('SELECT 1 FROM products WHERE sku = ?', p.sku)) continue;
+        const brand = get('SELECT id FROM brands WHERE name = ?', p.brand);
+        const r = run(
+          `INSERT INTO products (sku, name, price, compare_price, stock, track_stock, brand_id, description, image, images, origin, spec, precautions, published)
+           VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          p.sku, p.name, p.price, p.compare_price || null, brand ? brand.id : null, p.description || '', p.images[0] || null, JSON.stringify(p.images || []),
+          p.origin || '', p.spec || '', p.precautions || ''
+        );
+        const cat = get('SELECT id FROM categories WHERE name = ?', p.category);
+        if (cat) run('INSERT OR IGNORE INTO product_categories (product_id, category_id) VALUES (?, ?)', Number(r.lastInsertRowid), cat.id);
+        n++;
+      }
+      run('INSERT INTO settings (key, value) VALUES (?, ?)', flag, new Date().toISOString());
+    });
+    if (n) console.log(`已新增 ${n} 項商品（${file}）`);
+  }
+}
+applyCatalogAdds();
+
 module.exports = { db, all, get, run, tx, hashPassword, checkPassword, settings, saveSettings, DATA_DIR };
