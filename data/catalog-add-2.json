@@ -1,0 +1,71 @@
+{
+ "products": [
+  {
+   "sku": "FH-3206bc54",
+   "name": "新希望禮盒｜11項國際大獎",
+   "brand": "臻品植萃 FineHerbs",
+   "category": "養生茶飲",
+   "price": 300,
+   "compare_price": null,
+   "description": "一杯茶，傳遞一份溫暖祝福。禮盒以再生紙漿製成，融合心形意象，盒底藏有百日菊種子，象徵祝福延續。使用甘蔗渣等天然材質，可自然分解回歸土地，榮獲 10 項設計大獎，是兼具溫度與永續的體面好禮。",
+   "spec": "內容物：熱銷養生茶 5 款各 1 包（2g／包）\n茶款：粉光元氣茶、植萃博士茶、茉莉氣巡茶、枸杞覺明茶、薰衣草香茶\n包裝：再生紙漿禮盒，盒底附百日菊種子",
+   "origin": "",
+   "precautions": "",
+   "images": [
+    "/img/products/fineherbs-new-hope-gift-box-1.webp",
+    "/img/products/fineherbs-new-hope-gift-box-2.webp",
+    "/img/products/fineherbs-new-hope-gift-box-3.webp",
+    "/img/products/fineherbs-new-hope-gift-box-4.webp",
+    "/img/products/fineherbs-new-hope-gift-box-5.webp",
+    "/img/products/fineherbs-new-hope-gift-box-6.webp",
+    "/img/products/fineherbs-new-hope-gift-box-7.webp",
+    "/img/products/fineherbs-new-hope-gift-box-8.webp"
+   ],
+   "source": "https://shop.fineherbs.com.tw/products/new-hope-seed-gift-box-teasoap"
+  },
+  {
+   "sku": "FH-180d7837",
+   "name": "金牌養生茶禮盒B｜ESG友善｜美國IDA設計大獎",
+   "brand": "臻品植萃 FineHerbs",
+   "category": "養生茶飲",
+   "price": 700,
+   "compare_price": null,
+   "description": "採用零膠合卡榫設計、無塑包材，自備手提把，外盒輕便好提、環保有型。無論交換禮物、節日好禮，或關心永續的送禮心意，都是話題與實用兼具的選擇。檢驗合格原料，無添加香料與防腐劑；博士中醫師 30 年經驗親調；榮獲世界 iTQi 風味獎章。適合交換禮物、企業 CSR 與 ESG 主題採購。",
+   "spec": "內容物：博士纖美茶 3g×4 包、博士養甘茶 2g×4 包、博士消化茶 2g×4 包、博士順暢茶 3g×4 包\n保存期限：二年\n包裝：禮盒本體有環保提把，不另附紙袋\n獎項：美國 IDA 設計大獎",
+   "origin": "",
+   "precautions": "",
+   "images": [
+    "/img/products/fineherbs-esg-gift-box-b-1.webp",
+    "/img/products/fineherbs-esg-gift-box-b-2.webp",
+    "/img/products/fineherbs-esg-gift-box-b-3.webp",
+    "/img/products/fineherbs-esg-gift-box-b-4.webp",
+    "/img/products/fineherbs-esg-gift-box-b-5.webp",
+    "/img/products/fineherbs-esg-gift-box-b-6.webp",
+    "/img/products/fineherbs-esg-gift-box-b-7.webp",
+    "/img/products/fineherbs-esg-gift-box-b-8.webp"
+   ],
+   "source": "https://shop.fineherbs.com.tw/products/esg-gift-box-b"
+  },
+  {
+   "sku": "FH-b6dde445",
+   "name": "【澎湖典醬家 x 臻品植萃】仙掌美妍茶 清涼解渴 3gx5入獨立包裝",
+   "brand": "臻品植萃 FineHerbs",
+   "category": "養生茶飲",
+   "price": 320,
+   "compare_price": null,
+   "description": "仙掌美妍茶由臻品植萃攜手澎湖典醬家共同研發，結合澎湖在地仙人掌特色與 30 年經驗中醫博士「君臣佐使」調配技術，嚴選仙人掌、洛神、洋甘菊、甘草等 7 種天然草本，清涼解渴，適合日常飲用。茶湯融合洛神自然酸香與紅棗甘甜，酸甜清爽、無咖啡因，冷泡熱飲皆宜。產品原料通過 SGS 檢驗合格。",
+   "spec": "草本成分：仙人掌、迷迭香、七葉膽、甘草、洛神、紅棗、洋甘菊\n規格：3g × 5 入獨立包裝\n咖啡因：無\n保存期限：二年\n保存方式：請置於陰涼處保存，勿陽光直射\n有效日期：詳見包裝",
+   "origin": "",
+   "precautions": "",
+   "images": [
+    "/img/products/fineherbs-cactus-tea-1.webp",
+    "/img/products/fineherbs-cactus-tea-2.webp",
+    "/img/products/fineherbs-cactus-tea-3.webp",
+    "/img/products/fineherbs-cactus-tea-4.webp",
+    "/img/products/fineherbs-cactus-tea-5.webp",
+    "/img/products/fineherbs-cactus-tea-6.webp"
+   ],
+   "source": "https://shop.fineherbs.com.tw/products/cactus-hydrating-herbal-tea"
+  }
+ ]
+}
