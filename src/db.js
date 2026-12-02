@@ -135,7 +135,7 @@ const DEFAULT_SETTINGS = {
   phone: '【電話】',
   email: '【Email】',
   line_id: '【@LINE ID】',
-  line_url: '',
+  line_url: 'https://lin.ee/6QdsF4D',
   facebook_url: '',
   instagram_url: '',
   service_hours: '週一至週五 上午 9:00–下午 6:00',
@@ -150,7 +150,7 @@ const DEFAULT_SETTINGS = {
   refund_days: '7',
   bank_info: '銀行：【銀行名稱與代碼】\n帳號：【帳號】\n戶名：【戶名】',
   low_stock_threshold: '5',
-  announcement: '全館單筆滿 NT$1,500 免運，宅配、超商取貨都適用',
+  announcement: '此網站目前為測試版本，商品資訊與內容僅供參考，正式上線後將以最新公告為準。',
   fda_lookup_url: 'https://info.fda.gov.tw/MLMS/H0001.aspx',
   hot_keywords: '護膝,護腰,助眠,運動襪,護腕',
   google_api_key: '',
@@ -241,5 +241,15 @@ function applyCatalogAdds() {
   }
 }
 applyCatalogAdds();
+
+// 一次性更新：LINE 官方帳號連結、測試版公告（店家要求；之後在後台修改不會再被改回）
+if (!get("SELECT 1 FROM settings WHERE key = 'update_line_testnotice_1'")) {
+  tx(() => {
+    run("INSERT INTO settings (key, value) VALUES ('line_url', 'https://lin.ee/6QdsF4D') ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+    run("INSERT INTO settings (key, value) VALUES ('announcement', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", '此網站目前為測試版本，商品資訊與內容僅供參考，正式上線後將以最新公告為準。');
+    run("INSERT INTO settings (key, value) VALUES ('update_line_testnotice_1', ?)", new Date().toISOString());
+  });
+  settingsCache = null;
+}
 
 module.exports = { db, all, get, run, tx, hashPassword, checkPassword, settings, saveSettings, DATA_DIR };

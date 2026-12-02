@@ -456,7 +456,7 @@ const OLD_ANNOUNCE = '全館單筆滿 NT$1,500 免運｜到貨享 7 天鑑賞期
 function dedupeHome() {
   if (content()['home.dedupe_v1']) return;
   const a = get("SELECT value FROM settings WHERE key = 'announcement'");
-  if (a && a.value === OLD_ANNOUNCE) saveSettings({ announcement: '全館單筆滿 NT$1,500 免運，宅配、超商取貨都適用' });
+  if (a && a.value === OLD_ANNOUNCE) saveSettings({ announcement: '此網站目前為測試版本，商品資訊與內容僅供參考，正式上線後將以最新公告為準。' });
   saveContent({ 'home.dedupe_v1': '1' });
 }
 

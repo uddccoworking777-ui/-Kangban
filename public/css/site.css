@@ -453,8 +453,11 @@ legend { padding: 0 .4em; font-weight: 700; }
   .values, .features { grid-template-columns: repeat(2, 1fr); }
   .service-grid { grid-template-columns: repeat(2, 1fr); }
   .rail-btn { display: none !important; }
-  .util-msg { display: none; }
-  .util-inner { justify-content: center; }
+  /* 手機：有公告就顯示公告（連結在側邊選單裡都有）；沒有公告才顯示連結 */
+  .util-inner { justify-content: center; height: auto; min-height: 34px; padding-top: 6px; padding-bottom: 6px; }
+  .util-msg { white-space: normal; text-align: center; line-height: 1.45; font-size: .76rem; }
+  .util-msg:not(:empty) + .util-links { display: none; }
+  .util-msg:empty { display: none; }
 }
 @media (max-width: 600px) {
   body { font-size: 14.5px; }
