@@ -120,3 +120,96 @@
     upd();
   });
 })();
+
+// 商品圖片：一次加入多張（拖曳、多選、貼上），加入後立即上傳並顯示；可拖曳排序
+(() => {
+  const drop = document.querySelector('[data-img-drop]');
+  const grid = document.querySelector('[data-img-grid]');
+  if (!drop || !grid) return;
+  const input = drop.querySelector('[data-img-input]');
+  const status = drop.querySelector('[data-img-status]');
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
+  const OK = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const markMain = () => grid.querySelectorAll('.img-item').forEach((it) => it.classList.toggle('is-main', !!it.querySelector('input[type=radio]:checked')));
+  grid.addEventListener('change', (e) => e.target.name === 'main_image' && markMain());
+
+  let total = 0, done = 0, failed = [];
+  const show = () => {
+    status.hidden = false;
+    status.classList.toggle('has-err', failed.length > 0);
+    status.textContent = done < total ? `上傳中… ${done}／${total}` : `已加入 ${total - failed.length} 張，記得按「儲存」` + (failed.length ? `；${failed.length} 張失敗：${failed.join('、')}` : '');
+  };
+  async function uploadOne(file) {
+    const item = document.createElement('div');
+    item.className = 'img-item is-uploading';
+    item.innerHTML = `<img src="${URL.createObjectURL(file)}" alt=""><span class="faint">上傳中…</span>`;
+    grid.append(item);
+    try {
+      if (!OK.includes(file.type)) throw new Error('格式不支援');
+      if (file.size > 5 * 1024 * 1024) throw new Error('超過 5MB');
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/admin/cms/upload', { method: 'POST', headers: { 'X-CSRF-Token': csrf }, body: fd });
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok || !r.url) throw new Error(r.error || '上傳失敗');
+      const first = !grid.querySelector('input[name=main_image]:checked');
+      item.className = 'img-item';
+      item.draggable = true;
+      item.title = '可拖曳調整順序';
+      item.innerHTML = `<img src="${esc(r.url)}" alt=""><input type="hidden" name="images" value="${esc(r.url)}">` +
+        `<label class="inline"><input type="radio" name="main_image" value="${esc(r.url)}"${first ? ' checked' : ''}> 主圖</label>` +
+        `<label class="inline"><input type="checkbox" name="remove_images" value="${esc(r.url)}"> 移除</label>`;
+      markMain();
+    } catch (e) {
+      item.remove();
+      failed.push(`${file.name || '圖片'}（${e.message}）`);
+    }
+    done++;
+    show();
+  }
+  async function addFiles(list) {
+    const files = [...list].filter((f) => f && f.type && f.type.startsWith('image/'));
+    if (!files.length) return;
+    if (done >= total) (total = 0), (done = 0), (failed = []);
+    total += files.length;
+    show();
+    const queue = files.slice();
+    const worker = async () => { while (queue.length) await uploadOne(queue.shift()); };
+    await Promise.all([worker(), worker(), worker()]); // 同時上傳 3 張
+  }
+  drop.querySelector('[data-img-pick]').addEventListener('click', () => input.click());
+  input.addEventListener('change', () => { addFiles(input.files); input.value = ''; });
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(), drop.classList.add('is-over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('is-over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+  // 檔案拖到頁面其他地方時，不要讓瀏覽器直接打開圖片
+  window.addEventListener('dragover', (e) => e.dataTransfer.types.includes('Files') && e.preventDefault());
+  window.addEventListener('drop', (e) => e.dataTransfer.types.includes('Files') && !drop.contains(e.target) && (e.preventDefault(), addFiles(e.dataTransfer.files)));
+  // 貼上（游標不在文字欄位時）
+  document.addEventListener('paste', (e) => {
+    if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]')) return;
+    const files = [...(e.clipboardData?.files || [])];
+    if (files.length) e.preventDefault(), addFiles(files);
+  });
+
+  // 拖曳排序
+  let dragging = null;
+  grid.addEventListener('dragstart', (e) => {
+    dragging = e.target.closest('.img-item');
+    if (!dragging) return;
+    dragging.classList.add('is-dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', '');
+  });
+  grid.addEventListener('dragover', (e) => {
+    if (!dragging) return;
+    e.preventDefault();
+    const over = e.target.closest('.img-item');
+    if (!over || over === dragging) return;
+    const r = over.getBoundingClientRect();
+    over[e.clientX > r.left + r.width / 2 ? 'after' : 'before'](dragging);
+  });
+  grid.addEventListener('dragend', () => { dragging?.classList.remove('is-dragging'); dragging = null; });
+  grid.addEventListener('drop', (e) => dragging && e.preventDefault());
+})();

@@ -10,19 +10,24 @@
     </div>
     <div class="card">
       <h2>圖片</h2>
-      <% if (p.images.length) { %>
-      <div class="img-grid">
+      <div class="img-grid" data-img-grid>
         <% p.images.forEach((u, i) => { %>
-          <div class="img-item <%= i === 0 ? 'is-main' : '' %>">
+          <div class="img-item <%= i === 0 ? 'is-main' : '' %>" draggable="true" title="可拖曳調整順序">
             <img src="<%= u %>" alt="">
             <input type="hidden" name="images" value="<%= u %>">
             <label class="inline"><input type="radio" name="main_image" value="<%= u %>" <%= i === 0 ? 'checked' : '' %>> 主圖</label>
             <label class="inline"><input type="checkbox" name="remove_images" value="<%= u %>"> 移除</label>
           </div>
         <% }) %>
-      </div><% } %>
-      <label>上傳圖片<span class="hint">可多選，每張 5MB 內，JPG／PNG／WebP，建議正方形 1000×1000</span><input type="file" name="image_files" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
-      <label>或貼上圖片網址<span class="hint">每行一個，支援 Google 雲端硬碟分享連結</span><textarea name="image_urls" rows="2" class="mono" placeholder="https://"></textarea></label>
+      </div>
+      <div class="img-drop" data-img-drop tabindex="0">
+        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden data-img-input>
+        <b>一次加入多張圖片</b>
+        <span>把圖片拖到這裡，或 <button type="button" class="btn btn-sm" data-img-pick>選擇圖片</button>（可一次選很多張）</span>
+        <small>也可以複製圖片後按 Ctrl＋V 貼上。每張 5MB 內，JPG／PNG／WebP，建議正方形 1000×1000。加入後可拖曳圖片調整順序</small>
+        <div class="img-progress" data-img-status hidden></div>
+      </div>
+      <label>或貼上圖片網址<span class="hint">每行一個，可一次貼很多行，支援 Google 雲端硬碟分享連結，儲存後加入</span><textarea name="image_urls" rows="2" class="mono" placeholder="https://"></textarea></label>
     </div>
     <div class="card">
       <h2>價格與庫存</h2>

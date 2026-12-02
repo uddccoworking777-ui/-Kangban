@@ -311,3 +311,17 @@ details.more summary { cursor: pointer; color: var(--link); font-size: 13px; mar
 .geo-h { font-size: 15px; margin: 8px 0 10px; }
 .geo-compare td { font-size: 13px; }
 @media (max-width: 900px) { .geo-explain-grid { grid-template-columns: 1fr; } }
+
+/* 一次加入多張圖片 */
+.img-drop { border: 1.5px dashed #c9d3cd; border-radius: var(--r); padding: 18px 14px; text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; background: #fafbfa; margin-bottom: 14px; transition: background .15s, border-color .15s; }
+.img-drop b { font-size: 14px; }
+.img-drop span { font-size: 13px; color: var(--muted); }
+.img-drop small { font-size: 12px; color: var(--faint, #999); max-width: 520px; }
+.img-drop.is-over { background: #eef4f0; border-color: var(--accent); }
+.img-progress { font-size: 12.5px; color: var(--accent); }
+.img-progress.has-err { color: var(--red); }
+.img-item[draggable="true"] { cursor: grab; }
+.img-item.is-dragging { opacity: .4; }
+.img-item.is-uploading { opacity: .55; }
+.img-item.is-uploading img { filter: grayscale(.6); }
+.img-grid:empty { display: none; }
