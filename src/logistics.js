@@ -25,9 +25,15 @@ const lgMode = () => (settings().lg_mode === 'live' ? 'live' : 'simulate');
 const isSimulate = () => lgMode() === 'simulate';
 const cvsType = () => (settings().lg_cvs_type === 'B2C' ? 'B2C' : 'C2C');
 
+// 綠界正式帳號的金流、物流是同一組特店編號與金鑰；勾「和金流同一組」就直接用付款設定裡的帳號
+const sameAccount = (s = settings()) => s.lg_same_account === '1';
+function account(s = settings()) {
+  const p = sameAccount(s) ? 'ecpay_' : 'lg_';
+  return { merchantId: (s[p + 'merchant_id'] || '').trim(), hashKey: (s[p + 'hash_key'] || '').trim(), hashIV: (s[p + 'hash_iv'] || '').trim() };
+}
+const hasAccount = (s) => { const c = account(s); return Boolean(c.merchantId && c.hashKey && c.hashIV); };
 function config() {
-  const s = settings();
-  const c = { merchantId: (s.lg_merchant_id || '').trim(), hashKey: (s.lg_hash_key || '').trim(), hashIV: (s.lg_hash_iv || '').trim() };
+  const c = account();
   if (lgMode() !== 'live' || !c.merchantId || !c.hashKey || !c.hashIV) return null;
   const stage = TEST_IDS.has(c.merchantId);
   return { ...c, stage, base: stage ? 'https://logistics-stage.ecpay.com.tw' : 'https://logistics.ecpay.com.tw' };
@@ -378,6 +384,9 @@ module.exports = {
   storeLabel,
   BRANDS,
   TEST_ACCOUNTS,
+  account,
+  hasAccount,
+  sameAccount,
   TCAT_SPEC,
   TCAT_TEMP,
   STATE_LABEL,

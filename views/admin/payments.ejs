@@ -2,7 +2,7 @@
 <% const LABEL = { card: '信用卡', ecpay_atm: 'ATM 虛擬帳號', atm: '銀行匯款', cod: '超商取貨付款' };
    const NOTE = { card: '綠界・自動入帳', ecpay_atm: '綠界・自動對帳', atm: '自己對帳・顧客回報後五碼', cod: '取貨時付現・需選超商取貨' };
    const hasKeys = s.ecpay_merchant_id && s.ecpay_hash_key && s.ecpay_hash_iv; %>
-<% const lgHasKeys = s.lg_merchant_id && s.lg_hash_key && s.lg_hash_iv; const CVS = [['lg_unimart', '7-ELEVEN'], ['lg_fami', '全家'], ['lg_hilife', '萊爾富'], ['lg_okmart', 'OK超商（只有店到店）']]; %>
+<% const lgSame = s.lg_same_account === '1'; const lgHasKeys = lgSame ? hasKeys : s.lg_merchant_id && s.lg_hash_key && s.lg_hash_iv; const CVS = [['lg_unimart', '7-ELEVEN'], ['lg_fami', '全家'], ['lg_hilife', '萊爾富'], ['lg_okmart', 'OK超商（只有店到店）']]; %>
 <nav class="seg sec-tabs"><a href="#payments">付款</a><a href="#logistics">物流</a></nav>
 <form method="post" class="pay-admin">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -67,7 +67,7 @@
         <span class="switch-lbl">啟用</span>
       </label>
     </div>
-    <% if (!lgHasKeys) { %><p class="small hint-warn" data-live-warn <%= lgMode === 'live' ? '' : 'hidden' %>>要「啟用」前，請先在下方填好綠界物流的特店編號與金鑰。</p><% } %>
+    <% if (!lgHasKeys) { %><p class="small hint-warn" data-live-warn <%= lgMode === 'live' ? '' : 'hidden' %>>要「啟用」前，請先填好綠界的特店編號與金鑰（和金流同一組的話，填在付款區塊）。</p><% } %>
   </div>
 
   <div class="card">
@@ -109,14 +109,15 @@
   </div>
 
   <details class="card" <%= lgMode === 'live' && !lgHasKeys ? 'open' : '' %>>
-    <summary><h2 style="display:inline">綠界物流帳號</h2> <span class="small <%= lgHasKeys ? 'ok' : 'muted' %>"><%= lgHasKeys ? (lgStage ? '已設定（綠界測試帳號）' : '已設定') : '尚未設定（啟用時才需要）' %></span></summary>
-    <p class="small muted">申請綠界物流服務通過後，在綠界廠商後台「系統開發管理 → 系統介接設定」複製這三個值。物流的金鑰可能跟金流不同，請以綠界給的為準。</p>
-    <div class="grid2">
+    <summary><h2 style="display:inline">綠界物流帳號</h2> <span class="small <%= lgHasKeys ? 'ok' : 'muted' %>"><%= lgHasKeys ? (lgStage ? '已設定（綠界測試帳號）' : lgSame ? '和金流同一組' : '已設定') : '尚未設定（啟用時才需要）' %></span></summary>
+    <label class="pay-item" style="margin-top:10px"><input type="checkbox" name="lg_same_account" value="1" <%= lgSame ? 'checked' : '' %> data-lg-same><span><b>和金流用同一組帳號（建議）</b><small class="muted">直接使用上方付款區塊填的綠界特店編號與金鑰</small></span></label>
+    <p class="small muted">綠界一個商家只有一組特店編號、HashKey、HashIV，金流和物流共用。只要在綠界廠商後台把物流服務也申請開通，這裡勾著就好，不用再填一次。</p>
+    <div class="grid2" data-lg-own <%= lgSame ? 'hidden' : '' %>>
       <label>特店編號 MerchantID<input name="lg_merchant_id" value="<%= s.lg_merchant_id %>" autocomplete="off" data-lg-id></label>
       <label>HashKey<input type="password" name="lg_hash_key" value="<%= s.lg_hash_key ? '__KEEP__' : '' %>" autocomplete="off" data-lg-key></label>
       <label>HashIV<input type="password" name="lg_hash_iv" value="<%= s.lg_hash_iv ? '__KEEP__' : '' %>" autocomplete="off" data-lg-iv></label>
     </div>
-    <p class="small" style="margin-top:8px">還沒申請？可以先 <button type="button" class="btn btn-sm" data-lg-test>填入綠界測試帳號</button>，再切到「啟用」試用綠界真正的門市地圖和託運單（綠界測試環境，不會真的出貨）。</p>
+    <p class="small" style="margin-top:8px">還沒申請？可以先 <button type="button" class="btn btn-sm" data-lg-test>填入綠界測試帳號</button>，再切到「啟用」試用綠界真正的門市地圖和託運單（綠界測試環境，不會真的出貨）。測試環境的金流、物流帳號是分開的，按了會自動取消上面的勾選。</p>
   </details>
 
   <div class="card">
@@ -153,7 +154,12 @@
       if (sw.checked && !wasLive && !skip && !confirm(card.dataset.confirmOn)) return e.preventDefault();
     }
   });
+  const same = document.querySelector('[data-lg-same]');
+  same?.addEventListener('change', () => (document.querySelector('[data-lg-own]').hidden = same.checked));
   document.querySelector('[data-lg-test]')?.addEventListener('click', () => {
+    // 綠界的測試帳號金流、物流是分開的兩組，所以要取消「同一組」
+    same.checked = false;
+    document.querySelector('[data-lg-own]').hidden = false;
     document.querySelector('[data-lg-id]').value = '<%= TEST.C2C.merchantId %>';
     document.querySelector('[data-lg-key]').value = '<%= TEST.C2C.hashKey %>';
     document.querySelector('[data-lg-iv]').value = '<%= TEST.C2C.hashIV %>';

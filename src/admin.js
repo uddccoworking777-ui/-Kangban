@@ -1057,7 +1057,7 @@ router.post('/members', ownerOnly, (req, res) => {
 
 // ---------- 付款與物流（同一頁，各自有模擬／啟用開關） ----------
 const PAY_METHODS = ['card', 'ecpay_atm', 'atm', 'cod'];
-const LG_FLAGS = ['lg_unimart', 'lg_fami', 'lg_hilife', 'lg_okmart', 'lg_tcat'];
+const LG_FLAGS = ['lg_unimart', 'lg_fami', 'lg_hilife', 'lg_okmart', 'lg_tcat', 'lg_same_account'];
 router.get('/payments', ownerOnly, (req, res) => {
   const counts = Object.fromEntries(all("SELECT payment_method AS m, COUNT(*) AS n FROM orders WHERE status != 'cancelled' GROUP BY payment_method").map((r) => [r.m, r.n]));
   const lgCounts = Object.fromEntries(all("SELECT cvs_brand AS b, COUNT(*) AS n FROM orders WHERE cvs_brand IS NOT NULL GROUP BY cvs_brand").map((r) => ['lg_' + String(r.b).toLowerCase(), r.n]));
@@ -1113,7 +1113,7 @@ function saveLogistics(req, b) {
   const next = { ...settings(), ...vals };
   const problems = [];
   if (vals.lg_mode === 'live') {
-    if (!(next.lg_merchant_id && next.lg_hash_key && next.lg_hash_iv)) problems.push('還沒填綠界物流的特店編號、HashKey、HashIV');
+    if (!logistics.hasAccount(next)) problems.push(logistics.sameAccount(next) ? '勾了「和金流同一組帳號」，但付款區塊還沒填綠界特店編號、HashKey、HashIV' : '還沒填綠界物流的特店編號、HashKey、HashIV');
     if (!/^([一-鿿]{2,5}|[A-Za-z][A-Za-z ]{3,9})$/.test(next.lg_sender_name)) problems.push('寄件人姓名要是 2–5 個中文字或 4–10 個英文字母');
     if (!/^09\d{8}$/.test(next.lg_sender_phone)) problems.push('寄件人手機要是 09 開頭的 10 碼');
     if (next.lg_tcat === '1' && (!/^\d{3,5}$/.test(next.lg_sender_zip) || next.lg_sender_address.length < 6)) problems.push('開啟黑貓宅配要填寄件人郵遞區號與地址');

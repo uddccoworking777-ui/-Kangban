@@ -198,6 +198,7 @@ const DEFAULT_SETTINGS = {
   lg_hilife: '1',
   lg_okmart: '1',
   lg_tcat: '1',
+  lg_same_account: '1',
   lg_merchant_id: '',
   lg_hash_key: '',
   lg_hash_iv: '',
