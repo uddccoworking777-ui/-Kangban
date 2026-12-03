@@ -712,3 +712,19 @@ legend { padding: 0 .4em; font-weight: 700; }
 @keyframes demoIn { from { opacity: 0; transform: translateY(-4px); } }
 .ship-received.ready .btn { animation: pulseBtn 1.6s ease 3; }
 @keyframes pulseBtn { 50% { box-shadow: 0 0 0 6px rgba(15, 122, 61, .25); } }
+
+/* 取消訂單 */
+.cancel-box h3 { color: #b3261e; }
+.cancel-open { padding-top: 12px; padding-bottom: 12px; }
+.cancel-open > summary { cursor: pointer; color: var(--muted); font-size: .92rem; }
+.cancel-open[open] > summary { margin-bottom: 10px; }
+.cancel-form { display: grid; gap: 10px; }
+.cancel-form label { display: grid; gap: 4px; font-size: .9rem; }
+.cancel-form input, .cancel-form select { height: 40px; border: 1px solid #d8d8d8; border-radius: 8px; padding: 0 10px; font: inherit; background: #fff; }
+.refund-acct { border: 1px solid #eee; border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; margin: 0; }
+.refund-acct legend { font-size: .85rem; padding: 0 4px; }
+.btn-danger-outline { border: 1px solid #d9a19c; color: #b3261e; background: #fff; justify-self: start; }
+.btn-danger-outline:hover { background: #fdf1f0; }
+.refund-state { margin: 8px 0; }
+.lbl { display: inline-block; font-size: .75rem; padding: 1px 8px; border-radius: 99px; border: 1px solid #ddd; }
+.lbl-warn { border-color: #f1d9ad; background: #fff4e0; color: #9a5b00; }

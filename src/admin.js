@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const express = require('express');
 const multer = require('multer');
 const { all, get, run, tx, hashPassword, checkPassword, settings, saveSettings } = require('./db');
-const { ORDER_STATUS, PAYMENT_STATUS, toProduct, PRODUCT_SQL } = require('./store');
+const { ORDER_STATUS, PAYMENT_STATUS, toProduct, PRODUCT_SQL, restoreOrder } = require('./store');
 const { PAYMENTS, INVOICES, SHIPPING } = require('./constants');
 const google = require('./google');
 const geo = require('./geo');
@@ -191,6 +191,7 @@ router.get('/', (req, res) => {
   const todo = {
     awaitingPayment: get("SELECT COUNT(*) AS n FROM orders WHERE status = 'pending' AND payment_status = 'unpaid' AND payment_method != 'cod'").n,
     toShip: get("SELECT COUNT(*) AS n FROM orders WHERE status = 'paid' OR (status = 'pending' AND payment_method = 'cod')").n,
+    toRefund: get("SELECT COUNT(*) AS n FROM orders WHERE (status = 'cancelled' AND payment_status = 'paid')").n,
     messages: get("SELECT COUNT(*) AS n FROM messages WHERE status = 'new'").n,
     lowStock: get('SELECT COUNT(*) AS n FROM products WHERE track_stock = 1 AND published = 1 AND stock <= ?', threshold).n,
   };
@@ -241,6 +242,7 @@ function orderFilter(q) {
   const where = [];
   const params = [];
   if (q.todo === 'ship') where.push("(status = 'paid' OR (status = 'pending' AND payment_method = 'cod'))");
+  else if (q.todo === 'refund') where.push("(status = 'cancelled' AND payment_status = 'paid')");
   else if (q.todo === 'payment') where.push("status = 'pending' AND payment_status = 'unpaid' AND payment_method != 'cod'");
   else if (q.status) where.push('status = ?'), params.push(q.status);
   if (q.payment) where.push('payment_status = ?'), params.push(q.payment);
@@ -286,12 +288,12 @@ router.get('/orders/:id', (req, res, next) => {
   res.render('admin/order', { title: '訂單 ' + o.name, o, history });
 });
 // 變更訂單狀態（處理庫存、時間戳記、操作紀錄）
-function changeOrder(req, o, { status = o.status, payment = o.payment_status, tracking, carrier, adminNote }) {
+function changeOrder(req, o, { status = o.status, payment = o.payment_status, tracking, carrier, adminNote, cancelReason }) {
   const changes = [];
   tx(() => {
     if (status === 'cancelled' && o.status !== 'cancelled') {
-      for (const i of all('SELECT product_id, qty FROM order_items WHERE order_id = ?', o.id)) run('UPDATE products SET stock = stock + CASE WHEN track_stock = 1 THEN ? ELSE 0 END, sold_count = MAX(0, sold_count - ?) WHERE id = ?', i.qty, i.qty, i.product_id);
-      coupons.release(o.coupon_code);
+      restoreOrder(o.id, o.coupon_code);
+      run("UPDATE orders SET cancelled_at = datetime('now','localtime'), cancelled_by = 'admin', cancel_reason = ? WHERE id = ?", cancelReason || '商家取消', o.id);
     } else if (o.status === 'cancelled' && status !== 'cancelled') {
       for (const i of all('SELECT product_id, qty FROM order_items WHERE order_id = ?', o.id)) run('UPDATE products SET stock = stock - CASE WHEN track_stock = 1 THEN ? ELSE 0 END, sold_count = sold_count + ? WHERE id = ?', i.qty, i.qty, i.product_id);
       coupons.reuse(o.coupon_code);
@@ -300,8 +302,9 @@ function changeOrder(req, o, { status = o.status, payment = o.payment_status, tr
       `UPDATE orders SET status = ?, payment_status = ?, tracking_number = ?, carrier = ?, admin_note = ?,
         paid_at = CASE WHEN ? = 'paid' AND paid_at IS NULL THEN datetime('now','localtime') ELSE paid_at END,
         shipped_at = CASE WHEN ? IN ('shipped','completed') AND shipped_at IS NULL THEN datetime('now','localtime') ELSE shipped_at END,
+        refunded_at = CASE WHEN ? = 'refunded' AND refunded_at IS NULL THEN datetime('now','localtime') ELSE refunded_at END,
         updated_at = datetime('now','localtime') WHERE id = ?`,
-      status, payment, tracking ?? o.tracking_number, carrier !== undefined && (carrier === '' || shipping.CARRIERS[carrier]) ? carrier || null : o.carrier, adminNote ?? o.admin_note, payment, status, o.id
+      status, payment, tracking ?? o.tracking_number, carrier !== undefined && (carrier === '' || shipping.CARRIERS[carrier]) ? carrier || null : o.carrier, adminNote ?? o.admin_note, payment, status, payment, o.id
     );
   });
   if (status !== o.status) changes.push(`狀態：${ORDER_STATUS[o.status]} → ${ORDER_STATUS[status]}`);
@@ -316,7 +319,8 @@ const ACTIONS = {
   confirm_payment: (o) => ({ payment: 'paid', status: o.status === 'pending' ? 'paid' : o.status }),
   ship: (o, b) => ({ status: 'shipped', tracking: b.tracking_number ?? o.tracking_number, carrier: b.carrier ?? undefined }),
   complete: (o) => ({ status: 'completed', payment: o.payment_method === 'cod' ? 'paid' : o.payment_status }),
-  cancel: () => ({ status: 'cancelled' }),
+  cancel: (o, b) => ({ status: 'cancelled', cancelReason: String(b.cancel_reason || '').trim().slice(0, 200) }),
+  refund: (o) => (o.status === 'cancelled' && o.payment_status === 'paid' ? { payment: 'refunded' } : {}),
 };
 router.post('/orders/bulk', (req, res) => {
   const ids = [].concat(req.body.ids || []).map(Number).filter(Boolean);
@@ -350,7 +354,7 @@ router.post('/orders/:id/action', (req, res, next) => {
     return res.redirect('/admin/orders/' + o.id);
   }
   changeOrder(req, o, fn(o, req.body));
-  flash(req, 'success', { confirm_payment: '已確認收款', ship: '已標記出貨', complete: '訂單已完成', cancel: '訂單已取消，庫存已加回' }[req.body.action]);
+  flash(req, 'success', { confirm_payment: '已確認收款', ship: '已標記出貨', complete: '訂單已完成', cancel: '訂單已取消，庫存已加回', refund: '已標記退款完成' }[req.body.action]);
   res.redirect('/admin/orders/' + o.id);
 });
 router.post('/orders/:id', (req, res, next) => {
@@ -926,7 +930,8 @@ const SETTING_GROUPS = [
   ['運費與出貨', [
     ['shipping_home', '宅配運費（元）', 'number'], ['shipping_cvs', '超商取貨運費（元）', 'number'], ['free_shipping_threshold', '免運門檻（元）', 'number'],
     ['ship_days', '付款後出貨天數（例：1–3）'], ['auto_complete_days', '出貨後幾天自動完成訂單（顧客沒按「已收到」時；0 = 不自動）', 'number'],
-    ['ship_demo', '顧客端貨運模擬演示（出貨後約 1 分鐘跑完貨態；正式營運請關閉）', 'onoff'], ['delivery_days', '宅配到貨天數（例：1–2）'], ['low_stock_threshold', '低庫存提醒數量', 'number'],
+    ['ship_demo', '顧客端貨運模擬演示（出貨後約 1 分鐘跑完貨態；正式營運請關閉）', 'onoff'],
+    ['customer_cancel', '顧客可自行取消訂單（出貨前）', 'onoff'], ['refund_days', '退款處理天數（工作天；退換貨政策頁也會用）', 'number'], ['delivery_days', '宅配到貨天數（例：1–2）'], ['low_stock_threshold', '低庫存提醒數量', 'number'],
   ]],
   ['Google 匯入', [
     ['google_api_key', 'Google API 金鑰（公開試算表用）', 'password'],

@@ -156,7 +156,7 @@ label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0; f
 .bulk-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #f4f6f4; border-bottom: 1px solid var(--line); font-size: 13px; }
 
 /* ---------- 總覽 ---------- */
-.todo { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); margin-bottom: 16px; }
+.todo { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); margin-bottom: 16px; }
 .todo a { padding: 12px 16px; border-right: 1px solid var(--line-soft); color: var(--text); display: flex; flex-direction: column; text-decoration: none; }
 .todo a:last-child { border-right: 0; }
 .todo a:hover { background: #fafaf8; }
@@ -365,3 +365,14 @@ details.card > summary::-webkit-details-marker { display: none; }
 .narrow-card { max-width: 760px; }
 .pw-row { display: flex; gap: 6px; }
 .pw-row input { flex: 1; min-width: 0; font-family: ui-monospace, Consolas, monospace; }
+
+/* 取消／退款 */
+.cancel-dd { display: inline-block; margin-top: 8px; }
+.cancel-dd > summary { list-style: none; cursor: pointer; }
+.cancel-dd > summary::-webkit-details-marker { display: none; }
+.cancel-dd[open] > summary { opacity: .6; }
+.cancel-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.cancel-form input { flex: 1 1 240px; }
+.cancel-form p { flex-basis: 100%; margin: 0; }
+.next-step.next-done { background: #f7f7f7; border-color: #e5e5e5; }
+.todo a.todo-alert b { color: var(--amber); }

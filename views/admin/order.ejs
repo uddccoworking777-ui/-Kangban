@@ -2,6 +2,19 @@
 <% const flow = ['pending', 'paid', 'shipped', 'completed']; const idx = flow.indexOf(o.status); const cod = o.payment_method === 'cod'; const pinfo = payInfo(o); const rep = (() => { try { return JSON.parse(o.transfer_report || 'null') } catch { return null } })(); %>
 <div class="cols cols-wide">
   <div>
+    <% if (o.status === 'cancelled') { const ri = (() => { try { return JSON.parse(o.refund_info || 'null') } catch { return null } })(); %>
+      <div class="next-step <%= o.payment_status === 'paid' ? '' : 'next-done' %>">
+        <h2><%= o.payment_status === 'paid' ? '下一步：退款' : '訂單已取消' %></h2>
+        <p class="small muted"><%= o.cancelled_by === 'customer' ? '顧客自行取消' : '後台取消' %><%= o.cancelled_at ? '・' + o.cancelled_at : '' %><%= o.cancel_reason ? '・原因：' + o.cancel_reason : '' %>。庫存已加回<%= o.coupon_code ? '，折價券已退回' : '' %>。</p>
+        <% if (o.payment_status === 'paid') { %>
+          <p class="small">顧客已付 <b><%= money(o.total) %></b>（<%= PAYMENTS[o.payment_method] %>），請退款給顧客。<% if (o.payment_method === 'card') { %>信用卡請到綠界廠商後台「信用卡收單 → 交易查詢」按「退刷」。<% } %></p>
+          <% if (ri) { %><div class="note-box"><b>顧客退款帳戶：</b><%= ri.bank %>・<%= ri.account %>・戶名 <%= ri.holder %></div>
+          <% } else if (['atm', 'ecpay_atm'].includes(o.payment_method)) { %><p class="small danger">顧客沒有留退款帳戶，請聯絡顧客（<%= o.phone %>／<%= o.email %>）。</p><% } %>
+          <form method="post" action="/admin/orders/<%= o.id %>/action"><input type="hidden" name="_csrf" value="<%= csrf %>"><button name="action" value="refund" class="btn btn-primary" data-confirm="確認已經退款給顧客？">已完成退款</button></form>
+        <% } else if (o.payment_status === 'refunded') { %><p class="small"><span class="lbl lbl-ok">已退款</span> <%= o.refunded_at || '' %></p>
+        <% } else if (o.transfer_report) { %><p class="small danger">顧客取消前有回報匯款，請確認是否有收到款項；有的話先按下方「手動修改狀態」把付款改成已付款，再退款。</p><% } %>
+      </div>
+    <% } %>
     <% if (o.status !== 'cancelled' && o.status !== 'completed') { %>
       <div class="next-step">
         <% if (o.status === 'pending' && !cod && o.payment_status !== 'paid') { %>
@@ -12,12 +25,24 @@
             <p class="small muted">顧客選擇「<%= PAYMENTS[o.payment_method] %>」，應付 <b><%= money(o.total) %></b>。確認款項入帳後按下方按鈕。</p>
             <% if (rep) { %><div class="note-box"><b>顧客已回報匯款：</b>帳號後五碼 <b><%= rep.last5 %></b>・金額 <%= money(rep.amount) %><%= rep.amount !== Math.round(o.total) ? '（與應付金額不同，請留意）' : '' %><%= rep.date ? '・' + rep.date : '' %><%= rep.note ? '・' + rep.note : '' %></div><% } else if (o.payment_method === 'atm') { %><p class="small faint">顧客尚未回報匯款。</p><% } %>
           <% } %>
-          <form method="post" action="/admin/orders/<%= o.id %>/action"><input type="hidden" name="_csrf" value="<%= csrf %>"><button name="action" value="confirm_payment" class="btn btn-primary">確認已收款</button><button name="action" value="cancel" class="btn btn-ghost danger" data-confirm="確定取消這筆訂單？庫存會自動加回。">取消訂單</button></form>
+          <form method="post" action="/admin/orders/<%= o.id %>/action"><input type="hidden" name="_csrf" value="<%= csrf %>"><button name="action" value="confirm_payment" class="btn btn-primary">確認已收款</button></form>
+          <details class="cancel-dd"><summary class="btn btn-ghost danger">取消訂單</summary>
+            <form method="post" action="/admin/orders/<%= o.id %>/action" class="cancel-form"><input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input name="cancel_reason" placeholder="取消原因（顧客會看到，選填）" maxlength="200">
+              <button name="action" value="cancel" class="btn btn-danger" data-confirm="確定取消這筆訂單？庫存會自動加回。">確定取消</button>
+              <% if (o.payment_status === 'paid') { %><p class="small muted">這筆已付款，取消後會列入「待退款」。</p><% } %>
+            </form></details>
         <% } else if (o.status === 'paid' || (o.status === 'pending' && (cod || o.payment_status === 'paid'))) { %>
           <h2>下一步：出貨</h2>
           <p class="small muted"><%= SHIPPING[o.shipping_method] %><%= o.cvs_store ? '・' + o.cvs_store : '' %>。填寫物流單號後標記出貨，顧客可在「訂單查詢」看到單號。</p>
           <form method="post" action="/admin/orders/<%= o.id %>/action"><input type="hidden" name="_csrf" value="<%= csrf %>"><select name="carrier" aria-label="貨運公司" required><option value="">選擇貨運公司</option><% Object.entries(CARRIERS).forEach(([k, c]) => { %><option value="<%= k %>" <%= (o.carrier || (o.shipping_method === 'home' ? 'tcat' : '')) === k ? 'selected' : '' %>><%= c.name %></option><% }) %></select><input name="tracking_number" value="<%= o.tracking_number || '' %>" placeholder="物流單號" required><button name="action" value="ship" class="btn btn-primary">標記已出貨</button></form>
           <p class="small faint" style="margin-top:6px">出貨後顧客在訂單頁可以看到貨運公司、單號和「查詢貨態」按鈕。</p>
+          <details class="cancel-dd"><summary class="btn btn-ghost danger">取消訂單</summary>
+            <form method="post" action="/admin/orders/<%= o.id %>/action" class="cancel-form"><input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input name="cancel_reason" placeholder="取消原因（顧客會看到，選填）" maxlength="200">
+              <button name="action" value="cancel" class="btn btn-danger" data-confirm="確定取消這筆訂單？庫存會自動加回。">確定取消</button>
+              <% if (o.payment_status === 'paid') { %><p class="small muted">這筆已付款，取消後會列入「待退款」。</p><% } %>
+            </form></details>
         <% } else if (o.status === 'shipped') { %>
           <h2>下一步：完成訂單</h2>
           <% const tk = trackInfo(o); const autoAt = autoCompleteAt(o); const ds = demoStatus(o); %>

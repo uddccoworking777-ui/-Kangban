@@ -103,6 +103,9 @@ app.use((req, res, next) => {
   res.locals.trackInfo = shipping.trackInfo;
   res.locals.autoCompleteAt = shipping.autoCompleteAt;
   res.locals.shipDemo = shipping.demo;
+  res.locals.canCancel = store.canCustomerCancel;
+  res.locals.needsRefundAccount = store.needsRefundAccount;
+  res.locals.CANCEL_REASONS = store.CANCEL_REASONS;
   res.locals.isEcpay = payments.isEcpay;
   res.locals.couponText = coupons.describe;
   next();
@@ -420,6 +423,31 @@ app.get('/pay/back/:id', (req, res) => {
   if (req.session.user && req.session.user.customerId === order.customer_id) return res.redirect(`/my/orders/${order.id}`);
   flash(req, 'success', `訂單 ${order.name} 已回到商店，請輸入訂單編號與 Email 查看付款狀態`);
   res.redirect('/order-lookup');
+});
+
+// ---------- 顧客取消訂單 ----------
+app.post('/orders/:id/cancel', (req, res, next) => {
+  const order = store.getOrder(req.params.id);
+  if (!canViewOrder(req, order)) return next();
+  const back = req.get('referer') || '/order-lookup';
+  if (!store.canCustomerCancel(order)) {
+    flash(req, 'error', '這筆訂單已出貨或已處理，無法線上取消，請聯絡客服。');
+    return res.redirect(back);
+  }
+  const b = req.body;
+  let refund = null;
+  if (store.needsRefundAccount(order)) {
+    refund = { bank: String(b.refund_bank || '').trim().slice(0, 40), account: String(b.refund_account || '').replace(/[\s-]/g, '').slice(0, 20), holder: String(b.refund_holder || '').trim().slice(0, 40) };
+    if (!refund.bank || !/^\d{6,16}$/.test(refund.account) || !refund.holder) {
+      flash(req, 'error', '請填寫完整的退款帳戶（銀行、帳號、戶名），我們才能把款項退給您。');
+      return res.redirect(back);
+    }
+  }
+  if (store.cancelByCustomer(order, { reason: b.reason, note: b.note, refund })) {
+    const paid = order.payment_status === 'paid';
+    flash(req, 'success', paid ? `訂單已取消。我們會在 ${settings().refund_days || '7'} 個工作天內完成退款。` : '訂單已取消。');
+  }
+  res.redirect(back);
 });
 
 // ---------- 顧客確認收貨 ----------

@@ -256,12 +256,58 @@ function saveTransferReport(order, report) {
   run("INSERT INTO logs (admin_id, admin_name, action, detail) VALUES (NULL, '顧客', '匯款回報', ?)", `${order.name} 顧客回報匯款：後五碼 ${report.last5}，金額 ${report.amount}${report.date ? '，日期 ' + report.date : ''}`);
 }
 
+// ---------------- 取消訂單 ----------------
+const CANCEL_REASONS = ['不想買了', '重複下單', '想更改商品或數量', '想更改付款或配送方式', '找到更合適的商品', '其他'];
+
+// 退款到帳戶的付款方式（信用卡會刷退，不用帳號）
+const needsRefundAccount = (o) => ['atm', 'ecpay_atm'].includes(o.payment_method) && (o.payment_status === 'paid' || Boolean(o.transfer_report));
+
+// 顧客可以自己取消：還沒出貨、後台有開放
+function canCustomerCancel(o) {
+  return Boolean(o) && settings().customer_cancel !== '0' && ['pending', 'paid'].includes(o.status) && !o.shipped_at;
+}
+
+// 加回庫存、釋放折價券（後台取消也用這支）
+function restoreOrder(orderId, couponCode) {
+  for (const i of all('SELECT product_id, qty FROM order_items WHERE order_id = ?', orderId))
+    run('UPDATE products SET stock = stock + CASE WHEN track_stock = 1 THEN ? ELSE 0 END, sold_count = MAX(0, sold_count - ?) WHERE id = ?', i.qty, i.qty, i.product_id);
+  coupons.release(couponCode);
+}
+
+function cancelByCustomer(order, { reason, note, refund }) {
+  if (!canCustomerCancel(order)) return false;
+  const r = CANCEL_REASONS.includes(reason) ? reason : '其他';
+  const text = [r, String(note || '').trim().slice(0, 200)].filter(Boolean).join('：');
+  let done = false;
+  tx(() => {
+    // 用 status 條件避免和後台同時操作時重複加回庫存
+    const res = run(
+      `UPDATE orders SET status = 'cancelled', cancelled_at = datetime('now','localtime'), cancelled_by = 'customer', cancel_reason = ?, refund_info = ?,
+         updated_at = datetime('now','localtime') WHERE id = ? AND status IN ('pending','paid') AND shipped_at IS NULL`,
+      text, refund ? JSON.stringify(refund) : null, order.id
+    );
+    if (!res.changes) return;
+    restoreOrder(order.id, order.coupon_code);
+    done = true;
+  });
+  if (done) {
+    const paid = order.payment_status === 'paid';
+    run("INSERT INTO logs (admin_id, admin_name, action, detail) VALUES (NULL, '顧客', '取消訂單', ?)", `${order.name} 顧客取消訂單（${text}）${paid ? '，已付款，需要退款' : ''}`);
+  }
+  return done;
+}
+
 // ---------------- 聯絡表單 ----------------
 async function createContact({ name, email, phone, orderRef, message }) {
   run('INSERT INTO messages (name, email, phone, order_ref, message) VALUES (?, ?, ?, ?, ?)', name, email, phone || '', orderRef || '', message);
 }
 
 module.exports = {
+  CANCEL_REASONS,
+  needsRefundAccount,
+  canCustomerCancel,
+  restoreOrder,
+  cancelByCustomer,
   SORTS,
   ORDER_STATUS,
   PAYMENT_STATUS,

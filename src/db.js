@@ -105,6 +105,11 @@ addColumn('orders', 'shipped_at', 'TEXT');
 addColumn('orders', 'discount', 'REAL NOT NULL DEFAULT 0');
 addColumn('orders', 'carrier', 'TEXT'); // 貨運公司代碼（shipping.js CARRIERS）
 addColumn('orders', 'received_at', 'TEXT'); // 顧客按「我已收到商品」的時間
+addColumn('orders', 'cancelled_at', 'TEXT');
+addColumn('orders', 'cancelled_by', 'TEXT'); // customer / admin
+addColumn('orders', 'cancel_reason', 'TEXT');
+addColumn('orders', 'refund_info', 'TEXT'); // 顧客填的退款帳號
+addColumn('orders', 'refunded_at', 'TEXT');
 addColumn('orders', 'member_discount', 'REAL NOT NULL DEFAULT 0'); // 會員等級折扣
 addColumn('orders', 'member_level', 'TEXT'); // 下單當時的會員等級名稱
 addColumn('customers', 'level_override', 'INTEGER'); // 後台手動指定的保底等級（0–3）
@@ -169,6 +174,7 @@ const DEFAULT_SETTINGS = {
   ship_days: '1–3',
   auto_complete_days: '7',
   ship_demo: '1',
+  customer_cancel: '1',
   delivery_days: '1–2',
   payment_deadline_days: '3',
   refund_days: '7',

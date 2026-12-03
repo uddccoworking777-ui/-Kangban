@@ -41,6 +41,39 @@
   <% } else if (order.received_at) { %><p class="small ok-text">✓ 您已於 <%= order.received_at.slice(0, 16) %> 確認收到商品</p><% } %>
 </div>
 <% } %>
+<% if (order.status === 'cancelled') { const refundDays = settings.refund_days || '7'; %>
+<div class="box cancel-box">
+  <h3>訂單已取消</h3>
+  <p class="small muted"><%= order.cancelled_by === 'customer' ? '您' : '商家' %>於 <%= (order.cancelled_at || order.updated_at || '').slice(0, 16) %> 取消<%= order.cancel_reason ? '・原因：' + order.cancel_reason : '' %></p>
+  <% if (order.payment_status === 'paid') { %>
+    <p class="refund-state"><span class="lbl lbl-warn">退款處理中</span> 我們會在 <%= refundDays %> 個工作天內退款 <b><%= money(order.total) %></b><%= order.payment_method === 'card' ? '，信用卡刷退後依發卡銀行作業，約 1–2 期帳單內退回' : '到您提供的帳戶' %>。</p>
+  <% } else if (order.payment_status === 'refunded') { %>
+    <p class="refund-state"><span class="lbl lbl-ok">已退款</span> <%= money(order.total) %> 已於 <%= (order.refunded_at || '').slice(0, 10) %> 退回。</p>
+  <% } %>
+  <p class="small">有任何問題歡迎<a href="/contact">聯絡我們</a>。</p>
+</div>
+<% } else if (canCancel(order)) { const needAcct = needsRefundAccount(order); %>
+<details class="box cancel-box cancel-open">
+  <summary>需要取消訂單？</summary>
+  <form method="post" action="/orders/<%= order.id %>/cancel" class="cancel-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <p class="small muted">商品出貨前都可以直接取消<%= order.payment_status === 'paid' ? `，已付款的金額會在 ${settings.refund_days || '7'} 個工作天內退款` : '' %>。</p>
+    <label>取消原因
+      <select name="reason" required><% CANCEL_REASONS.forEach((r) => { %><option><%= r %></option><% }) %></select>
+    </label>
+    <label>補充說明（選填）<input name="note" maxlength="200"></label>
+    <% if (needAcct) { %>
+      <fieldset class="refund-acct">
+        <legend>退款帳戶<%= order.payment_status === 'paid' ? '' : '（您已回報匯款，若款項已入帳會退到這個帳戶）' %></legend>
+        <label>銀行名稱／代碼<input name="refund_bank" required placeholder="例：台灣銀行 004"></label>
+        <label>帳號<input name="refund_account" required inputmode="numeric" placeholder="只填數字"></label>
+        <label>戶名<input name="refund_holder" required></label>
+      </fieldset>
+    <% } %>
+    <button class="btn btn-danger-outline" data-confirm="確定要取消這筆訂單嗎？取消後無法復原。">確定取消訂單</button>
+  </form>
+</details>
+<% } %>
 <% if (open && isEcpay(order.payment_method)) { %>
   <div class="box pay-box">
     <% if (order.payment_method === 'ecpay_atm' && pinfo.v_account) { %>
