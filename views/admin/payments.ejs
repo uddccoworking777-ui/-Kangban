@@ -91,10 +91,11 @@
     <h2>宅配</h2>
     <label class="pay-item"><input type="checkbox" name="lg_tcat" value="1" <%= s.lg_tcat !== '0' ? 'checked' : '' %>><span><b>黑貓宅急便（透過綠界）</b><small class="muted">出貨時自動取得黑貓託運單號、可列印託運單</small></span><span class="faint small"><%= lgCounts.lg_tcat || 0 %> 筆訂單</span></label>
     <div class="grid2" style="margin-top:10px">
-      <label>包裹尺寸<select name="lg_tcat_spec"><% Object.entries(TCAT_SPEC).forEach(([k, l]) => { %><option value="<%= k %>" <%= s.lg_tcat_spec === k ? 'selected' : '' %>><%= l %></option><% }) %></select></label>
+      <label>預設包裹尺寸<select name="lg_tcat_spec"><% Object.entries(TCAT_SPEC).forEach(([k, l]) => { %><option value="<%= k %>" <%= s.lg_tcat_spec === k ? 'selected' : '' %>><%= l %></option><% }) %></select></label>
       <label>溫層<select name="lg_tcat_temp"><% Object.entries(TCAT_TEMP).forEach(([k, l]) => { %><option value="<%= k %>" <%= s.lg_tcat_temp === k ? 'selected' : '' %>><%= l %></option><% }) %></select></label>
     </div>
-    <p class="small muted">不勾的話，宅配訂單出貨時改成自己填物流單號（可選其他貨運公司）。</p>
+    <p class="small muted">包裹尺寸是長＋寬＋高合計。每個商品可以在商品頁設定自己的尺寸，出貨時系統會依訂單裡最大的商品建議尺寸，出貨前還能再改；商品沒設定才用這裡的預設。</p>
+    <p class="small muted">不勾「黑貓宅急便」的話，宅配訂單出貨時改成自己填物流單號（可選其他貨運公司）。</p>
   </div>
 
   <div class="card">

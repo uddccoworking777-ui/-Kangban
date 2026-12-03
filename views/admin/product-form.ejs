@@ -38,6 +38,7 @@
         <label>貨號 SKU<span class="hint">匯入時用來比對同一商品</span><input name="sku" value="<%= p.sku || '' %>"><%- err('sku') %></label>
         <label>庫存<input type="number" name="stock" value="<%= p.stock %>" step="1"></label>
         <label class="inline check-line" style="align-self:end"><input type="checkbox" name="track_stock" value="1" <%= p.track_stock ? 'checked' : '' %>> 追蹤庫存</label>
+        <label>宅配包裹尺寸<span class="hint">長＋寬＋高合計，出貨時用來建議黑貓箱子大小</span><select name="ship_size"><option value="">用預設（<%= TCAT_SPEC[settings.lg_tcat_spec] || '60 公分' %>）</option><% Object.entries(TCAT_SPEC).forEach(([k, l]) => { %><option value="<%= k %>" <%= p.ship_size === k ? 'selected' : '' %>><%= l %></option><% }) %></select></label>
       </div>
       <% if (p.id) { %><p class="hint">累計售出 <%= p.sales || 0 %> 件（不含已取消訂單）</p><% } %>
     </div>

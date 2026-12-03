@@ -43,6 +43,8 @@
               <% if (lgNeeds === 'home') { %>
                 <label>郵遞區號<input name="receiver_zip" value="<%= sf.zip ?? o.zip ?? '' %>" required inputmode="numeric" size="5"></label>
                 <label class="lg-addr">地址<input name="receiver_address" value="<%= sf.address ?? ((o.city || '') + (o.street || '')) %>" required></label>
+                <label>包裹尺寸<select name="tcat_spec"><% Object.entries(TCAT_SPEC).forEach(([k, l]) => { %><option value="<%= k %>" <%= (sf.spec || lgSpec.spec) === k ? 'selected' : '' %>><%= l %><%= k === lgSpec.spec ? '（建議）' : '' %></option><% }) %></select></label>
+                <p class="small muted lg-spec-hint">長＋寬＋高合計。<%= lgSpec.from ? `依商品設定建議 ${TCAT_SPEC[lgSpec.spec]}（${lgSpec.from}）` : `商品都沒設定尺寸，先用預設 ${TCAT_SPEC[lgSpec.spec]}` %>，請依實際裝箱調整；尺寸愈大運費愈高。</p>
               <% } %>
               <button class="btn btn-primary" data-lg-ship>建立託運單並出貨</button>
             </form>
@@ -64,7 +66,7 @@
           <% const tk = trackInfo(o); const autoAt = autoCompleteAt(o); const ds = demoStatus(o); %>
           <% if (o.logistics_id) { %>
             <div class="lg-box">
-              <div><span class="lbl <%= o.logistics_state === 'problem' ? 'lbl-warn' : 'lbl-ok' %>"><%= LG_STATE[o.logistics_state] || '處理中' %></span> <b><%= o.logistics_status || '' %></b><%= o.logistics_mode === 'simulate' ? '（模擬）' : o.logistics_mode === 'stage' ? '（綠界測試環境）' : '' %></div>
+              <div><span class="lbl <%= o.logistics_state === 'problem' ? 'lbl-warn' : 'lbl-ok' %>"><%= LG_STATE[o.logistics_state] || '處理中' %></span> <b><%= o.logistics_status || '' %></b><%= o.logistics_mode === 'simulate' ? '（模擬）' : o.logistics_mode === 'stage' ? '（綠界測試環境）' : '' %><% if (o.logistics_spec && TCAT_SPEC[o.logistics_spec]) { %> <span class="small muted">・包裹 <%= TCAT_SPEC[o.logistics_spec] %></span><% } %></div>
               <p class="small muted"><%= lgHint %></p>
               <a class="btn btn-sm" href="/admin/orders/<%= o.id %>/label" target="_blank" rel="noopener">列印託運單</a>
             </div>

@@ -107,6 +107,8 @@ addColumn('products', 'spec', 'TEXT');
 addColumn('products', 'size_chart', 'TEXT');
 addColumn('products', 'precautions', 'TEXT');
 addColumn('products', 'sold_count', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('products', 'ship_size', 'TEXT'); // 宅配包裹尺寸（logistics.js TCAT_SPEC；空白 = 用預設）
+addColumn('orders', 'logistics_spec', 'TEXT'); // 實際送給黑貓的包裹尺寸
 addColumn('orders', 'paid_at', 'TEXT');
 addColumn('orders', 'shipped_at', 'TEXT');
 addColumn('orders', 'discount', 'REAL NOT NULL DEFAULT 0');

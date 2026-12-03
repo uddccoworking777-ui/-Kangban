@@ -37,6 +37,17 @@ function config() {
   const stage = TEST_IDS.has(c.merchantId);
   return { ...c, stage, base: stage ? 'https://logistics-stage.ecpay.com.tw' : 'https://logistics.ecpay.com.tw' };
 }
+// 建議的黑貓包裹尺寸：訂單裡最大的商品尺寸（商品沒設定就用後台的預設尺寸）
+function suggestSpec(order) {
+  const def = TCAT_SPEC[settings().lg_tcat_spec] ? settings().lg_tcat_spec : '0001';
+  let best = { spec: def, from: '' };
+  for (const i of order.items || all('SELECT * FROM order_items WHERE order_id = ?', order.id)) {
+    const p = get('SELECT ship_size FROM products WHERE id = ?', i.product_id);
+    const spec = TCAT_SPEC[p && p.ship_size] ? p.ship_size : def;
+    if (spec > best.spec || (spec === best.spec && !best.from && p && TCAT_SPEC[p.ship_size])) best = { spec, from: i.name || '' };
+  }
+  return best;
+}
 // 黑貓測試：綠界的 C2C 測試帳號不能建宅配單，改用 B2C 測試帳號
 function homeConfig() {
   const c = config();
@@ -169,6 +180,8 @@ async function createShipment(order, input, baseUrl) {
   if (errs.length) return { error: errs.join('；'), receiver: r };
 
   const cod = order.payment_method === 'cod' && order.payment_status !== 'paid';
+  // 黑貓包裹尺寸：出貨時選的，沒選就用建議值
+  const spec = kind === 'home' ? (TCAT_SPEC[input.tcat_spec] ? input.tcat_spec : suggestSpec(order).spec) : null;
   const tradeNo = (order.name + 'L' + Date.now().toString(36).toUpperCase()).replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
   const sub = kind === 'cvs' ? subType(order.cvs_brand) : 'TCAT';
   let res;
@@ -216,7 +229,7 @@ async function createShipment(order, input, baseUrl) {
         ReceiverAddress: r.address,
         Temperature: TCAT_TEMP[s.lg_tcat_temp] ? s.lg_tcat_temp : '0001',
         Distance: distance(sender.address, r.address),
-        Specification: TCAT_SPEC[s.lg_tcat_spec] ? s.lg_tcat_spec : '0001',
+        Specification: spec,
         ScheduledPickupTime: '4',
         ScheduledDeliveryTime: '4',
       });
@@ -238,9 +251,9 @@ async function createShipment(order, input, baseUrl) {
     kind === 'home' ? res.BookingNote || res.AllPayLogisticsID : `${res.CVSPaymentNo || ''}${order.cvs_brand === 'UNIMART' ? res.CVSValidationNo || '' : ''}` || res.AllPayLogisticsID;
   const lgMode = sim ? 'simulate' : config().stage ? 'stage' : 'live';
   run(
-    `UPDATE orders SET logistics_id = ?, logistics_trade_no = ?, logistics_sub = ?, logistics_payno = ?, logistics_valno = ?, logistics_mode = ?,
+    `UPDATE orders SET logistics_id = ?, logistics_trade_no = ?, logistics_sub = ?, logistics_payno = ?, logistics_valno = ?, logistics_mode = ?, logistics_spec = ?,
        customer_name = ?, phone = ?, zip = CASE WHEN ? = 'home' THEN ? ELSE zip END WHERE id = ?`,
-    res.AllPayLogisticsID, tradeNo, sub, res.CVSPaymentNo || res.BookingNote || '', res.CVSValidationNo || '', lgMode, r.name, r.cell, kind, r.zip, order.id
+    res.AllPayLogisticsID, tradeNo, sub, res.CVSPaymentNo || res.BookingNote || '', res.CVSValidationNo || '', lgMode, spec, r.name, r.cell, kind, r.zip, order.id
   );
   recordEvent({ ...order, logistics_mode: lgMode }, { code: String(res.RtnCode || '300'), msg: res.RtnMsg || '訂單處理中', at: res.UpdateStatusDate, source: sim ? 'simulate' : 'ecpay' });
   return { tracking, carrier: brand ? brand.carrier : 'tcat', kind, sim, stage: lgMode === 'stage', payNo: res.CVSPaymentNo, valNo: res.CVSValidationNo };
@@ -383,6 +396,7 @@ module.exports = {
   storeLabel,
   BRANDS,
   TEST_ACCOUNTS,
+  suggestSpec,
   account,
   hasAccount,
   isTestId,

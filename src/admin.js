@@ -62,6 +62,7 @@ router.use((req, res, next) => {
     SHIPPING,
     payInfo: payments.paymentInfo,
     CARRIERS: shipping.CARRIERS,
+    TCAT_SPEC: logistics.TCAT_SPEC,
     LG_BRANDS: logistics.BRANDS,
     LG_STATE: logistics.STATE_LABEL,
     trackInfo: shipping.trackInfo,
@@ -299,6 +300,7 @@ router.get('/orders/:id', (req, res, next) => {
     lgSim: logistics.isSimulate(),
     lgEvents: o.logistics_id ? logistics.events(o.id) : [],
     lgHint: o.logistics_id ? logistics.dropOffHint(o) : '',
+    lgSpec: logistics.suggestSpec(o),
     shipForm,
   });
 });
@@ -317,7 +319,7 @@ router.post('/orders/:id/ecpay-ship', async (req, res, next) => {
     const r = await logistics.createShipment(o, req.body, baseUrl(req));
     if (r.error) {
       flash(req, 'error', r.error);
-      req.session.shipForm = r.receiver || null;
+      req.session.shipForm = r.receiver ? { ...r.receiver, spec: req.body.tcat_spec } : null;
       return res.redirect('/admin/orders/' + o.id);
     }
     changeOrder(req, o, { status: 'shipped', tracking: r.tracking, carrier: r.carrier });
@@ -586,6 +588,7 @@ router.post(['/products/new', '/products/:id'], upload.array('image_files', 12),
     cost: intOrNull(b.cost),
     stock: Math.floor(Number(b.stock) || 0),
     track_stock: b.track_stock ? 1 : 0,
+    ship_size: logistics.TCAT_SPEC[b.ship_size] ? b.ship_size : null,
     brand_id: intOrNull(b.brand_id),
     description: b.description || '',
     description_html: b.description_html || '',
