@@ -362,3 +362,6 @@ details.card > summary::-webkit-details-marker { display: none; }
 .guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 28px; margin-top: 10px; }
 .guide h3 { font-size: 14px; margin: 10px 0 6px; }
 .guide ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
+.narrow-card { max-width: 760px; }
+.pw-row { display: flex; gap: 6px; }
+.pw-row input { flex: 1; min-width: 0; font-family: ui-monospace, Consolas, monospace; }

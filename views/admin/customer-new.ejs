@@ -1,0 +1,56 @@
+<%- include('_top', { crumb: ['/admin/customers', '顧客'] }) %>
+<% const v = (k) => form[k] || ''; %>
+<form class="card narrow-card" method="post" autocomplete="off">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <h2>顧客資料</h2>
+  <div class="grid2">
+    <label>姓名 *<input name="name" value="<%= v('name') %>" required></label>
+    <label>手機<input name="phone" value="<%= v('phone') %>" inputmode="tel" placeholder="0912345678"></label>
+    <label class="full">Email *<input type="email" name="email" value="<%= v('email') %>" required></label>
+    <label>郵遞區號<input name="zip" value="<%= v('zip') %>"></label>
+    <label>縣市<input name="city" value="<%= v('city') %>"></label>
+    <label class="full">地址<input name="street" value="<%= v('street') %>"></label>
+    <label class="full">內部備註（只有後台看得到）<textarea name="note" rows="2"><%= v('note') %></textarea></label>
+  </div>
+
+  <h2 style="margin-top:14px">帳號</h2>
+  <label class="check"><input type="radio" name="member" value="1" <%= form.member === '1' ? 'checked' : '' %> data-member> 開通會員帳號（顧客可以用 Email＋密碼登入，查訂單、享會員等級折扣）</label>
+  <label class="check"><input type="radio" name="member" value="0" <%= form.member === '0' ? 'checked' : '' %> data-member> 只建立顧客資料（不能登入，例如電話訂購的客人）</label>
+  <div data-member-fields>
+    <div class="grid2" style="margin-top:8px">
+      <label>密碼 *（至少 8 個字元）
+        <span class="pw-row"><input name="password" data-pw minlength="8" autocomplete="new-password"><button type="button" class="btn btn-sm" data-pw-gen>隨機產生</button></span>
+      </label>
+      <% if (tiersOn) { %>
+      <label>會員等級
+        <select name="level_override">
+          <option value="">依消費自動計算（從<%= tiers[0].name %>開始）</option>
+          <% tiers.slice(1).forEach((t, i) => { %><option value="<%= i + 1 %>" <%= v('level_override') === String(i + 1) ? 'selected' : '' %>>直接給 <%= t.name %><%= t.discount ? '（' + discountText(t.discount) + '）' : '' %></option><% }) %>
+        </select>
+      </label>
+      <% } %>
+    </div>
+    <p class="hint">建立後畫面會顯示一次登入資料，請轉告顧客。新會員一樣享有「新會員專屬折價券」，從建立帳號這一刻開始計算天數。這個 Email 如果之前用訪客身分下過單，會直接開通，舊訂單也會算進累計消費。</p>
+  </div>
+  <button class="btn btn-primary btn-block" style="margin-top:12px">建立顧客</button>
+</form>
+<script>
+(() => {
+  const fields = document.querySelector('[data-member-fields]');
+  const pw = document.querySelector('[data-pw]');
+  const sync = () => {
+    const on = document.querySelector('[data-member]:checked')?.value === '1';
+    fields.hidden = !on;
+    pw.required = on;
+  };
+  document.querySelectorAll('[data-member]').forEach((r) => r.addEventListener('change', sync));
+  sync();
+  document.querySelector('[data-pw-gen]').addEventListener('click', () => {
+    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    const buf = crypto.getRandomValues(new Uint32Array(10));
+    pw.value = Array.from(buf, (n) => chars[n % chars.length]).join('');
+    pw.type = 'text';
+  });
+})();
+</script>
+<%- include('_bottom') %>

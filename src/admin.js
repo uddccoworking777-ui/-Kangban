@@ -671,6 +671,56 @@ router.get('/customers.csv', (req, res) => {
   res.setHeader('Content-Disposition', 'attachment; filename="customers.csv"');
   res.send(google.toCsv(data));
 });
+// 後台新增顧客（電話訂購、門市客人、VIP 等）
+router.get('/customers/new', (req, res) => {
+  const form = req.session.customerForm || { member: '1' };
+  delete req.session.customerForm;
+  res.render('admin/customer-new', { title: '新增顧客', form, tiers: members.tiers(), tiersOn: members.enabled(), discountText: members.discountText });
+});
+router.post('/customers/new', (req, res) => {
+  const b = Object.fromEntries(Object.entries(req.body).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]));
+  const errors = [];
+  if (!b.name) errors.push('請填寫姓名');
+  if (!/^\S+@\S+\.\S+$/.test(b.email || '')) errors.push('請填寫正確的 Email（會員用 Email 登入）');
+  if (b.phone && !/^[0-9+\-\s()]{8,20}$/.test(b.phone)) errors.push('電話格式不正確');
+  const asMember = b.member === '1';
+  if (asMember && String(b.password || '').length < 8) errors.push('會員密碼至少 8 個字元（可以按「隨機產生」）');
+  const existing = b.email ? get('SELECT id, password FROM customers WHERE email = ?', b.email) : null;
+  if (existing && (existing.password || !asMember)) errors.push(`這個 Email 已經是${existing.password ? '會員' : '顧客'}了，請直接到該顧客頁面修改`);
+  if (errors.length) {
+    flash(req, 'error', errors.join('；'));
+    req.session.customerForm = { ...b, password: '' };
+    return res.redirect('/admin/customers/new');
+  }
+  const lvl = asMember && b.level_override ? Math.max(1, Math.min(3, Number(b.level_override) || 0)) || null : null;
+  let id;
+  if (existing) {
+    // 之前以訪客身分下單過：開通成會員，歷史訂單會一起算進累計消費
+    run(
+      `UPDATE customers SET name = ?, phone = COALESCE(NULLIF(?, ''), phone), zip = COALESCE(NULLIF(?, ''), zip), city = COALESCE(NULLIF(?, ''), city),
+        street = COALESCE(NULLIF(?, ''), street), note = ?, password = ?, registered_at = datetime('now','localtime'), level_override = ? WHERE id = ?`,
+      b.name, b.phone || '', b.zip || '', b.city || '', b.street || '', b.note || '', hashPassword(b.password), lvl, existing.id
+    );
+    id = existing.id;
+  } else {
+    id = Number(
+      run(
+        `INSERT INTO customers (name, email, phone, zip, city, street, note, password, registered_at, level_override)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ${asMember ? "datetime('now','localtime')" : 'NULL'}, ?)`,
+        b.name, b.email, b.phone || '', b.zip || '', b.city || '', b.street || '', b.note || '', asMember ? hashPassword(b.password) : null, lvl
+      ).lastInsertRowid
+    );
+  }
+  log(req, '新增顧客', `${b.name}（${b.email}）${asMember ? '會員' : '顧客資料'}${existing ? '，由訪客開通' : ''}${lvl ? '，保底 ' + members.tiers()[lvl].name : ''}`);
+  flash(
+    req,
+    'success',
+    asMember
+      ? `已建立會員「${b.name}」。請告訴顧客：登入 Email ${b.email}，密碼 ${b.password}（密碼只會顯示這一次，請記下來轉告顧客）`
+      : `已建立顧客「${b.name}」（未開通會員，不能登入）`
+  );
+  res.redirect('/admin/customers/' + id);
+});
 router.get('/customers/:id', (req, res, next) => {
   const c = get('SELECT * FROM customers WHERE id = ?', Number(req.params.id));
   if (!c) return next();
