@@ -25,12 +25,11 @@ const lgMode = () => (settings().lg_mode === 'live' ? 'live' : 'simulate');
 const isSimulate = () => lgMode() === 'simulate';
 const cvsType = () => (settings().lg_cvs_type === 'B2C' ? 'B2C' : 'C2C');
 
-// 綠界正式帳號的金流、物流是同一組特店編號與金鑰；勾「和金流同一組」就直接用付款設定裡的帳號
-const sameAccount = (s = settings()) => s.lg_same_account === '1';
+// 綠界一個商家只有一組特店編號與金鑰，付款和物流共用（後台「付款與物流」最上方的綠界帳號）
 function account(s = settings()) {
-  const p = sameAccount(s) ? 'ecpay_' : 'lg_';
-  return { merchantId: (s[p + 'merchant_id'] || '').trim(), hashKey: (s[p + 'hash_key'] || '').trim(), hashIV: (s[p + 'hash_iv'] || '').trim() };
+  return { merchantId: (s.ecpay_merchant_id || '').trim(), hashKey: (s.ecpay_hash_key || '').trim(), hashIV: (s.ecpay_hash_iv || '').trim() };
 }
+const isTestId = (id) => TEST_IDS.has(String(id || '').trim());
 const hasAccount = (s) => { const c = account(s); return Boolean(c.merchantId && c.hashKey && c.hashIV); };
 function config() {
   const c = account();
@@ -386,7 +385,7 @@ module.exports = {
   TEST_ACCOUNTS,
   account,
   hasAccount,
-  sameAccount,
+  isTestId,
   TCAT_SPEC,
   TCAT_TEMP,
   STATE_LABEL,

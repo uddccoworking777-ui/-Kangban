@@ -35,7 +35,7 @@
   ticket: 'M3 7a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4zM14 6v12',
 };
 const payBadge = settings.pay_mode === 'live' ? '' : '模擬';
-const lgBadge = settings.lg_mode === 'live' ? (['2000933', '2000132'].includes(String(settings.lg_merchant_id || '').trim()) ? '測試' : '') : '模擬';
+const lgBadge = settings.lg_mode === 'live' ? (['2000933', '2000132'].includes(String(settings.ecpay_merchant_id || '').trim()) ? '測試' : '') : '模擬';
 const groups = [
   [null, [['/admin', '總覽', 'home']]],
   ['銷售', [['/admin/orders', '訂單', 'order', badge.orders], ['/admin/customers', '顧客', 'user'], ['/admin/members', '會員等級', 'crown'], ['/admin/coupons', '折價券', 'ticket'], ['/admin/messages', '客服訊息', 'inbox', badge.messages]]],

@@ -198,7 +198,6 @@ const DEFAULT_SETTINGS = {
   lg_hilife: '1',
   lg_okmart: '1',
   lg_tcat: '1',
-  lg_same_account: '1',
   lg_merchant_id: '',
   lg_hash_key: '',
   lg_hash_iv: '',
@@ -231,6 +230,13 @@ const DEFAULT_SETTINGS = {
   google_sheet_range: '',
 };
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) run('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', k, v);
+// 舊版物流帳號另外存在 lg_*；現在付款和物流共用 ecpay_*，付款沒填時把物流那組搬過來
+{
+  const val = (k) => (get('SELECT value FROM settings WHERE key = ?', k) || {}).value || '';
+  if (!val('ecpay_merchant_id') && val('lg_merchant_id')) {
+    for (const k of ['merchant_id', 'hash_key', 'hash_iv']) run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', 'ecpay_' + k, val('lg_' + k));
+  }
+}
 
 let settingsCache = null;
 function settings() {

@@ -1057,7 +1057,7 @@ router.post('/members', ownerOnly, (req, res) => {
 
 // ---------- 付款與物流（同一頁，各自有模擬／啟用開關） ----------
 const PAY_METHODS = ['card', 'ecpay_atm', 'atm', 'cod'];
-const LG_FLAGS = ['lg_unimart', 'lg_fami', 'lg_hilife', 'lg_okmart', 'lg_tcat', 'lg_same_account'];
+const LG_FLAGS = ['lg_unimart', 'lg_fami', 'lg_hilife', 'lg_okmart', 'lg_tcat'];
 router.get('/payments', ownerOnly, (req, res) => {
   const counts = Object.fromEntries(all("SELECT payment_method AS m, COUNT(*) AS n FROM orders WHERE status != 'cancelled' GROUP BY payment_method").map((r) => [r.m, r.n]));
   const lgCounts = Object.fromEntries(all("SELECT cvs_brand AS b, COUNT(*) AS n FROM orders WHERE cvs_brand IS NOT NULL GROUP BY cvs_brand").map((r) => ['lg_' + String(r.b).toLowerCase(), r.n]));
@@ -1093,7 +1093,12 @@ function savePayments(req, b) {
   if (vals.pay_mode === 'live' && !(next.ecpay_merchant_id && next.ecpay_hash_key && next.ecpay_hash_iv)) {
     vals.pay_mode = 'simulate';
     saveSettings(vals);
-    return { error: '付款：還沒填綠界金流的特店編號、HashKey、HashIV，所以仍維持「模擬」。' };
+    return { error: '付款：還沒在最上方填綠界的特店編號、HashKey、HashIV，所以仍維持「模擬」，填好後再切到「啟用」。' };
+  }
+  if (vals.pay_mode === 'live' && logistics.isTestId(next.ecpay_merchant_id)) {
+    vals.pay_mode = 'simulate';
+    saveSettings(vals);
+    return { error: '付款：目前填的是綠界「物流」測試帳號，不能用來收款，所以付款仍維持「模擬」。' };
   }
   const was = payments.payMode();
   saveSettings(vals);
@@ -1106,14 +1111,13 @@ function saveLogistics(req, b) {
   vals.lg_cvs_type = b.lg_cvs_type === 'B2C' ? 'B2C' : 'C2C';
   vals.lg_tcat_spec = logistics.TCAT_SPEC[b.lg_tcat_spec] ? b.lg_tcat_spec : '0001';
   vals.lg_tcat_temp = logistics.TCAT_TEMP[b.lg_tcat_temp] ? b.lg_tcat_temp : '0001';
-  for (const k of ['lg_sender_name', 'lg_sender_phone', 'lg_sender_tel', 'lg_sender_zip', 'lg_sender_address', 'lg_merchant_id']) vals[k] = String(b[k] || '').trim();
+  for (const k of ['lg_sender_name', 'lg_sender_phone', 'lg_sender_tel', 'lg_sender_zip', 'lg_sender_address']) vals[k] = String(b[k] || '').trim();
   vals.lg_sender_phone = vals.lg_sender_phone.replace(/[\s-]/g, '');
-  for (const k of ['lg_hash_key', 'lg_hash_iv']) if (b[k] !== '__KEEP__') vals[k] = String(b[k] || '').trim();
   vals.lg_mode = b.lg_mode === 'live' ? 'live' : 'simulate';
   const next = { ...settings(), ...vals };
   const problems = [];
   if (vals.lg_mode === 'live') {
-    if (!logistics.hasAccount(next)) problems.push(logistics.sameAccount(next) ? '勾了「和金流同一組帳號」，但付款區塊還沒填綠界特店編號、HashKey、HashIV' : '還沒填綠界物流的特店編號、HashKey、HashIV');
+    if (!logistics.hasAccount(next)) problems.push('還沒在最上方填綠界的特店編號、HashKey、HashIV');
     if (!/^([一-鿿]{2,5}|[A-Za-z][A-Za-z ]{3,9})$/.test(next.lg_sender_name)) problems.push('寄件人姓名要是 2–5 個中文字或 4–10 個英文字母');
     if (!/^09\d{8}$/.test(next.lg_sender_phone)) problems.push('寄件人手機要是 09 開頭的 10 碼');
     if (next.lg_tcat === '1' && (!/^\d{3,5}$/.test(next.lg_sender_zip) || next.lg_sender_address.length < 6)) problems.push('開啟黑貓宅配要填寄件人郵遞區號與地址');
@@ -1121,7 +1125,7 @@ function saveLogistics(req, b) {
   if (problems.length) {
     vals.lg_mode = 'simulate';
     saveSettings(vals);
-    return { error: `物流：${problems.join('、')}，所以仍維持「模擬」。` };
+    return { error: `物流：${problems.join('、')}，所以仍維持「模擬」，填好後再切到「啟用」。` };
   }
   const was = logistics.lgMode();
   saveSettings(vals);
@@ -1133,7 +1137,7 @@ router.post('/payments', ownerOnly, (req, res) => {
   const results = [savePayments(req, req.body), saveLogistics(req, req.body)];
   const errors = results.map((r) => r.error).filter(Boolean);
   const oks = results.map((r) => r.ok).filter(Boolean);
-  if (errors.length) flash(req, 'error', `其他設定已儲存。${errors.join(' ')}填好後再切換到「啟用」。`);
+  if (errors.length) flash(req, 'error', `其他設定已儲存。${errors.join(' ')}`);
   else flash(req, 'success', oks.length ? oks.join('；') : '付款與物流設定已儲存');
   res.redirect('/admin/payments');
 });
