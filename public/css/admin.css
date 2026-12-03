@@ -376,3 +376,16 @@ details.card > summary::-webkit-details-marker { display: none; }
 .cancel-form p { flex-basis: 100%; margin: 0; }
 .next-step.next-done { background: #f7f7f7; border-color: #e5e5e5; }
 .todo a.todo-alert b { color: var(--amber); }
+
+/* 綠界物流 */
+.lg-ship { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.lg-ship label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+.lg-ship .lg-addr { flex: 1 1 260px; }
+.lg-box { border: 1px solid #e5e5e5; background: #fff; border-radius: 8px; padding: 10px 12px; margin: 8px 0; display: grid; gap: 6px; justify-items: start; }
+.lg-box p { margin: 0; }
+.lg-events { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); display: grid; gap: 8px; }
+.lg-events li { display: grid; grid-template-columns: 96px 1fr; gap: 8px; font-size: 13px; position: relative; }
+.lg-events li::before { content: ''; position: absolute; left: -20px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: #c8c8c8; border: 2px solid var(--panel); }
+.lg-events li:first-child::before { background: var(--green); }
+.lg-events li.lg-problem::before { background: var(--amber); }
+.lg-events time { color: var(--muted); font-variant-numeric: tabular-nums; }

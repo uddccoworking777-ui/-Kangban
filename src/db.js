@@ -74,6 +74,13 @@ CREATE TABLE IF NOT EXISTS logs (
 
 CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, data TEXT NOT NULL, expires INTEGER NOT NULL);
 
+CREATE TABLE IF NOT EXISTS shipment_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER NOT NULL,
+  code TEXT, msg TEXT, state TEXT, status_at TEXT, source TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_shipment_events_order ON shipment_events(order_id);
 CREATE TABLE IF NOT EXISTS coupons (
   id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT,
   type TEXT NOT NULL DEFAULT 'amount', value REAL NOT NULL DEFAULT 0, min_spend REAL NOT NULL DEFAULT 0, max_discount REAL,
@@ -110,6 +117,8 @@ addColumn('orders', 'cancelled_by', 'TEXT'); // customer / admin
 addColumn('orders', 'cancel_reason', 'TEXT');
 addColumn('orders', 'refund_info', 'TEXT'); // 顧客填的退款帳號
 addColumn('orders', 'refunded_at', 'TEXT');
+// 綠界物流
+for (const c of ['cvs_brand', 'cvs_store_id', 'cvs_address', 'logistics_id', 'logistics_trade_no', 'logistics_sub', 'logistics_payno', 'logistics_valno', 'logistics_mode', 'logistics_status', 'logistics_state']) addColumn('orders', c, 'TEXT');
 addColumn('orders', 'member_discount', 'REAL NOT NULL DEFAULT 0'); // 會員等級折扣
 addColumn('orders', 'member_level', 'TEXT'); // 下單當時的會員等級名稱
 addColumn('customers', 'level_override', 'INTEGER'); // 後台手動指定的保底等級（0–3）
@@ -182,6 +191,23 @@ const DEFAULT_SETTINGS = {
   pay_ecpay_atm: '1',
   pay_atm: '1',
   pay_cod: '1',
+  lg_mode: 'simulate',
+  lg_cvs_type: 'C2C',
+  lg_unimart: '1',
+  lg_fami: '1',
+  lg_hilife: '1',
+  lg_okmart: '1',
+  lg_tcat: '1',
+  lg_merchant_id: '',
+  lg_hash_key: '',
+  lg_hash_iv: '',
+  lg_sender_name: '',
+  lg_sender_phone: '',
+  lg_sender_tel: '',
+  lg_sender_zip: '',
+  lg_sender_address: '',
+  lg_tcat_spec: '0001',
+  lg_tcat_temp: '0001',
   member_tiers_on: '1',
   member_tiers: JSON.stringify([
     { name: '一般會員', min: 0, discount: 0 },

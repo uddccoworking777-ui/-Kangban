@@ -448,3 +448,49 @@
   };
   tick();
 })();
+
+// 結帳：選超商門市（先暫存已填的資料，從地圖回來再填回去）
+(() => {
+  const co = document.querySelector('form[data-checkout]');
+  if (!co) return;
+  const KEY = 'co-draft';
+  const SKIP = new Set(['_csrf', 'shipping', 'cvs_brand']);
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+    if (draft) {
+      sessionStorage.removeItem(KEY);
+      for (const [name, val] of Object.entries(draft)) {
+        co.querySelectorAll(`[name="${CSS.escape(name)}"]`).forEach((el) => {
+          if (el.type === 'radio') el.checked = el.value === val;
+          else if (el.type === 'checkbox') el.checked = Boolean(val);
+          else if (!el.value) el.value = val;
+        });
+      }
+      co.querySelector('input[name="shipping"]:checked')?.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  } catch {}
+  const btn = co.querySelector('[data-cvs-pick]');
+  if (!btn) return;
+  const picked = co.querySelector('[data-cvs-picked]');
+  if (picked && document.referrer.includes('/shop/cvs-map')) picked.scrollIntoView({ block: 'center' });
+  const brand = () => co.querySelector('input[name="cvs_brand"]:checked')?.value;
+  co.querySelectorAll('input[name="cvs_brand"]').forEach((r) =>
+    r.addEventListener('change', () => {
+      if (!picked) return;
+      const same = picked.dataset.cvsPicked === brand();
+      picked.hidden = !same;
+      btn.textContent = same ? '更換門市' : '選擇門市';
+    })
+  );
+  btn.addEventListener('click', () => {
+    const draft = {};
+    for (const el of co.elements) {
+      if (!el.name || SKIP.has(el.name)) continue;
+      if (el.type === 'radio') { if (el.checked) draft[el.name] = el.value; }
+      else if (el.type === 'checkbox') draft[el.name] = el.checked;
+      else if (el.value) draft[el.name] = el.value;
+    }
+    try { sessionStorage.setItem(KEY, JSON.stringify(draft)); } catch {}
+    location.href = '/shop/cvs-map?brand=' + encodeURIComponent(brand() || '');
+  });
+})();

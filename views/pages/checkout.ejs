@@ -27,8 +27,25 @@
           <label>縣市 *<input name="city" value="<%= v('city') %>" autocomplete="address-level1" placeholder="台北市"></label>
           <label class="full">地址 *<input name="street" value="<%= v('street') %>" autocomplete="street-address" placeholder="區、路、巷、號、樓"><%- err('street') %></label>
         </div>
-        <div class="fields" data-ship="cvs">
-          <label class="full">取貨門市 *<input name="cvs_store" value="<%= v('cvs_store') %>" placeholder="例如：7-11 台北站前門市（門市店號）"><%- err('cvs_store') %></label>
+        <div class="fields" data-ship="cvs" id="ship">
+          <% if (cvsBrands.length) { const pickBrand = cvsPick ? cvsPick.brand : cvsBrands[0].code; %>
+            <div class="full cvs-pick">
+              <div class="cvs-brands" role="radiogroup" aria-label="選擇超商">
+                <% cvsBrands.forEach((b) => { %><label class="cvs-brand"><input type="radio" name="cvs_brand" value="<%= b.code %>" <%= pickBrand === b.code ? 'checked' : '' %>><span><%= b.name %></span></label><% }) %>
+              </div>
+              <% if (cvsPick) { %>
+                <div class="cvs-picked" data-cvs-picked="<%= cvsPick.brand %>">
+                  <b><%= storeLabel(cvsPick.brand, cvsPick.name) %></b>
+                  <span class="muted small"><%= cvsPick.address %>（店號 <%= cvsPick.id %>）</span>
+                </div>
+              <% } %>
+              <button type="button" class="btn btn-outline btn-sm" data-cvs-pick><%= cvsPick ? '更換門市' : '選擇門市' %></button>
+              <% if (lgSimulate) { %><span class="small faint">（模擬物流：示範門市清單）</span><% } %>
+              <%- err('cvs_store') %>
+            </div>
+          <% } else { %>
+            <label class="full">取貨門市 *<input name="cvs_store" value="<%= v('cvs_store') %>" placeholder="例如：7-11 台北站前門市（門市店號）"><%- err('cvs_store') %></label>
+          <% } %>
         </div>
         <p class="muted small">配送範圍：台灣本島。離島地區請先與客服聯繫。</p>
       </fieldset>

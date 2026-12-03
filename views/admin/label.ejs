@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>託運單 <%= o.name %></title>
+<style>
+  body { font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif; margin: 0; padding: 24px; color: #222; background: #f4f4f2; }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  .label { background: #fff; border: 2px dashed #999; border-radius: 6px; padding: 20px 22px; }
+  .label h1 { font-size: 18px; margin: 0 0 4px; display: flex; justify-content: space-between; gap: 8px; }
+  .tag { font-size: 12px; background: #fff4e0; color: #9a5b00; border: 1px solid #f1d9ad; border-radius: 99px; padding: 2px 8px; font-weight: 500; }
+  .bar { font-family: "Libre Barcode 39", monospace; letter-spacing: 3px; font-size: 13px; margin: 14px 0 4px; height: 56px; background: repeating-linear-gradient(90deg, #111 0 2px, #fff 2px 4px, #111 4px 5px, #fff 5px 8px, #111 8px 11px, #fff 11px 12px); }
+  .no { font: 600 22px ui-monospace, Menlo, monospace; letter-spacing: 2px; text-align: center; }
+  dl { display: grid; grid-template-columns: 84px 1fr; gap: 6px 10px; margin: 16px 0 0; font-size: 14px; }
+  dt { color: #777; } dd { margin: 0; }
+  .hint { font-size: 13px; color: #555; margin-top: 14px; }
+  .btns { margin-top: 16px; display: flex; gap: 8px; }
+  button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid #2e6b4f; background: #2e6b4f; color: #fff; cursor: pointer; }
+  @media print { body { background: #fff; padding: 0; } .btns, .hint { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<% if (form) { %>
+  <p>正在開啟綠界託運單…</p>
+  <form method="post" action="<%= form.url %>" data-label-form>
+    <% Object.entries(form.fields).forEach(([k, v]) => { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% }) %>
+    <button>如果沒有自動跳轉，請按這裡</button>
+  </form>
+  <script>setTimeout(() => document.querySelector('[data-label-form]').submit(), 300);</script>
+<% } else { const brand = o.cvs_brand ? LG_BRANDS[o.cvs_brand] : null; %>
+  <div class="label">
+    <h1><span><%= brand ? brand.name + ' 店到店' : '黑貓宅急便' %></span><span class="tag">模擬託運單・不能寄件</span></h1>
+    <div class="bar" aria-hidden="true"></div>
+    <div class="no"><%= o.logistics_payno || o.tracking_number %><%= o.logistics_valno ? ' ' + o.logistics_valno : '' %></div>
+    <dl>
+      <dt>訂單</dt><dd><%= o.name %></dd>
+      <dt>收件人</dt><dd><%= o.customer_name %>・<%= o.phone %></dd>
+      <% if (brand) { %><dt>取貨門市</dt><dd><%= o.cvs_store %><br><small><%= o.cvs_address || '' %>（店號 <%= o.cvs_store_id %>）</small></dd>
+      <% } else { %><dt>地址</dt><dd><%= o.zip || '' %> <%= o.city || '' %><%= o.street || '' %></dd><% } %>
+      <dt>寄件人</dt><dd><%= store.lg_sender_name || store.store_name %></dd>
+      <% if (o.payment_method === 'cod') { %><dt>代收</dt><dd><b>NT$ <%= Math.round(o.total).toLocaleString() %></b></dd><% } %>
+      <dt>內容</dt><dd><%= o.items.map((i) => `${i.name} ×${i.qty}`).join('、') %></dd>
+    </dl>
+  </div>
+  <p class="hint">這是模擬物流產生的託運單樣式。啟用綠界物流後，這裡會換成綠界的正式託運單。<br><%= hint %></p>
+  <div class="btns"><button onclick="print()">列印</button></div>
+<% } %>
+</div>
+</body>
+</html>

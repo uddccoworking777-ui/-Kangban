@@ -13,6 +13,7 @@ const coupons = require('./coupons');
 const payments = require('./payments');
 const members = require('./members');
 const shipping = require('./shipping');
+const logistics = require('./logistics');
 
 const router = express.Router();
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -61,6 +62,8 @@ router.use((req, res, next) => {
     SHIPPING,
     payInfo: payments.paymentInfo,
     CARRIERS: shipping.CARRIERS,
+    LG_BRANDS: logistics.BRANDS,
+    LG_STATE: logistics.STATE_LABEL,
     trackInfo: shipping.trackInfo,
     autoCompleteAt: shipping.autoCompleteAt,
     demoStatus: shipping.demoStatus,
@@ -281,11 +284,56 @@ router.get('/orders.csv', (req, res) => {
   res.send(google.toCsv(data));
 });
 router.get('/orders/:id', (req, res, next) => {
-  const o = get('SELECT * FROM orders WHERE id = ?', Number(req.params.id));
+  let o = get('SELECT * FROM orders WHERE id = ?', Number(req.params.id));
   if (!o) return next();
+  o = logistics.syncSimulated(o);
   o.items = all('SELECT * FROM order_items WHERE order_id = ?', o.id);
   const history = all("SELECT * FROM logs WHERE detail LIKE ? ORDER BY id DESC LIMIT 20", o.name + '%');
-  res.render('admin/order', { title: '訂單 ' + o.name, o, history });
+  const shipForm = req.session.shipForm || null;
+  delete req.session.shipForm;
+  res.render('admin/order', {
+    title: '訂單 ' + o.name,
+    o,
+    history,
+    lgNeeds: logistics.shipmentNeeds(o),
+    lgSim: logistics.isSimulate(),
+    lgEvents: o.logistics_id ? logistics.events(o.id) : [],
+    lgHint: o.logistics_id ? logistics.dropOffHint(o) : '',
+    shipForm,
+  });
+});
+const baseUrl = (req) => `${req.protocol}://${req.get('host')}`;
+// 透過綠界物流建立託運單並出貨
+router.post('/orders/:id/ecpay-ship', async (req, res, next) => {
+  try {
+    const o = get('SELECT * FROM orders WHERE id = ?', Number(req.params.id));
+    if (!o) return next();
+    const ready = o.status === 'paid' || (o.status === 'pending' && (o.payment_method === 'cod' || o.payment_status === 'paid'));
+    if (!ready || o.logistics_id) {
+      flash(req, 'error', o.logistics_id ? '這筆訂單已經建立過託運單了' : '這筆訂單還不能出貨（尚未付款）');
+      return res.redirect('/admin/orders/' + o.id);
+    }
+    o.items = all('SELECT * FROM order_items WHERE order_id = ?', o.id);
+    const r = await logistics.createShipment(o, req.body, baseUrl(req));
+    if (r.error) {
+      flash(req, 'error', r.error);
+      req.session.shipForm = r.receiver || null;
+      return res.redirect('/admin/orders/' + o.id);
+    }
+    changeOrder(req, o, { status: 'shipped', tracking: r.tracking, carrier: r.carrier });
+    const fresh = get('SELECT * FROM orders WHERE id = ?', o.id);
+    flash(req, 'success', `已建立${r.sim ? '模擬' : r.stage ? '綠界測試' : '綠界'}託運單（單號 ${r.tracking}）。${logistics.dropOffHint(fresh)}`);
+    res.redirect('/admin/orders/' + o.id);
+  } catch (e) {
+    next(e);
+  }
+});
+// 列印託運單
+router.get('/orders/:id/label', (req, res, next) => {
+  const o = get('SELECT * FROM orders WHERE id = ?', Number(req.params.id));
+  if (!o || !o.logistics_id) return next();
+  o.items = all('SELECT * FROM order_items WHERE order_id = ?', o.id);
+  res.render('admin/label', { o, form: logistics.printForm(o), hint: logistics.dropOffHint(o), store: settings() });
 });
 // 變更訂單狀態（處理庫存、時間戳記、操作紀錄）
 function changeOrder(req, o, { status = o.status, payment = o.payment_status, tracking, carrier, adminNote, cancelReason }) {
@@ -1034,6 +1082,57 @@ router.post('/payments', ownerOnly, (req, res) => {
   log(req, '更新付款方式', `${vals.pay_mode === 'live' ? '啟用（真的收款）' : '模擬'}；開啟：${PAY_METHODS.filter((m) => vals['pay_' + m] === '1').map((m) => PAYMENTS[m].split('（')[0]).join('、')}`);
   flash(req, 'success', was !== vals.pay_mode ? (vals.pay_mode === 'live' ? '已啟用付款：顧客付款會透過綠界真的收款' : '已切換為模擬付款：不會真的扣款') : '付款設定已儲存');
   res.redirect('/admin/payments');
+});
+
+// ---------- 物流設定（綠界物流） ----------
+const LG_FLAGS = ['lg_unimart', 'lg_fami', 'lg_hilife', 'lg_okmart', 'lg_tcat'];
+router.get('/logistics', ownerOnly, (req, res) => {
+  const counts = Object.fromEntries(all("SELECT cvs_brand AS b, COUNT(*) AS n FROM orders WHERE cvs_brand IS NOT NULL GROUP BY cvs_brand").map((r) => ['lg_' + String(r.b).toLowerCase(), r.n]));
+  counts.lg_tcat = get("SELECT COUNT(*) AS n FROM orders WHERE logistics_sub = 'TCAT'").n;
+  const cfg = logistics.config();
+  res.render('admin/logistics', {
+    title: '物流設定',
+    s: settings(),
+    mode: logistics.lgMode(),
+    stage: Boolean(cfg && cfg.stage),
+    counts,
+    TCAT_SPEC: logistics.TCAT_SPEC,
+    TCAT_TEMP: logistics.TCAT_TEMP,
+    TEST: logistics.TEST_ACCOUNTS,
+    base: baseUrl(req),
+  });
+});
+router.post('/logistics', ownerOnly, (req, res) => {
+  const b = req.body;
+  const vals = {};
+  for (const k of LG_FLAGS) vals[k] = b[k] ? '1' : '0';
+  vals.lg_cvs_type = b.lg_cvs_type === 'B2C' ? 'B2C' : 'C2C';
+  vals.lg_tcat_spec = logistics.TCAT_SPEC[b.lg_tcat_spec] ? b.lg_tcat_spec : '0001';
+  vals.lg_tcat_temp = logistics.TCAT_TEMP[b.lg_tcat_temp] ? b.lg_tcat_temp : '0001';
+  for (const k of ['lg_sender_name', 'lg_sender_phone', 'lg_sender_tel', 'lg_sender_zip', 'lg_sender_address', 'lg_merchant_id']) vals[k] = String(b[k] || '').trim();
+  vals.lg_sender_phone = vals.lg_sender_phone.replace(/[\s-]/g, '');
+  for (const k of ['lg_hash_key', 'lg_hash_iv']) if (b[k] !== '__KEEP__') vals[k] = String(b[k] || '').trim();
+  vals.lg_mode = b.lg_mode === 'live' ? 'live' : 'simulate';
+  const next = { ...settings(), ...vals };
+  const problems = [];
+  if (vals.lg_mode === 'live') {
+    if (!(next.lg_merchant_id && next.lg_hash_key && next.lg_hash_iv)) problems.push('還沒填綠界物流的特店編號、HashKey、HashIV');
+    if (!/^([\u4e00-\u9fff]{2,5}|[A-Za-z][A-Za-z ]{3,9})$/.test(next.lg_sender_name)) problems.push('寄件人姓名要是 2–5 個中文字或 4–10 個英文字母');
+    if (!/^09\d{8}$/.test(next.lg_sender_phone)) problems.push('寄件人手機要是 09 開頭的 10 碼');
+    if (next.lg_tcat === '1' && (!/^\d{3,5}$/.test(next.lg_sender_zip) || next.lg_sender_address.length < 6)) problems.push('開啟黑貓宅配要填寄件人郵遞區號與地址');
+  }
+  if (problems.length) {
+    vals.lg_mode = 'simulate';
+    saveSettings(vals);
+    flash(req, 'error', `其他設定已儲存，但${problems.join('、')}，所以仍維持「模擬」。`);
+    return res.redirect('/admin/logistics');
+  }
+  const was = logistics.lgMode();
+  saveSettings(vals);
+  const stage = logistics.config()?.stage;
+  log(req, '更新物流設定', `${vals.lg_mode === 'live' ? (stage ? '啟用（綠界測試環境）' : '啟用') : '模擬'}；${vals.lg_cvs_type}；${LG_FLAGS.filter((k) => vals[k] === '1').join(', ')}`);
+  flash(req, 'success', was !== vals.lg_mode ? (vals.lg_mode === 'live' ? (stage ? '已啟用綠界物流（測試環境，不會真的出貨）' : '已啟用綠界物流：出貨會建立真的託運單') : '已切換為模擬物流') : '物流設定已儲存');
+  res.redirect('/admin/logistics');
 });
 
 // ---------- 管理員 ----------

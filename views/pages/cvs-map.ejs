@@ -1,0 +1,43 @@
+<%- include('../partials/head') %>
+<div class="container page narrow">
+  <% if (form) { %>
+    <div class="pay-redirect">
+      <div class="spinner" aria-hidden="true"></div>
+      <h1 class="h2">正在開啟 <%= brand.name %> 門市地圖…</h1>
+      <form method="post" action="<%= form.url %>" data-map-form>
+        <% Object.entries(form.fields).forEach(([k, v]) => { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% }) %>
+        <button class="btn btn-primary btn-lg">如果沒有自動跳轉，請按這裡</button>
+      </form>
+      <p style="margin-top:12px"><a href="/shop/checkout">回到結帳</a></p>
+    </div>
+    <script>setTimeout(() => document.querySelector('[data-map-form]').submit(), 300);</script>
+  <% } else { %>
+    <div class="cvs-sim">
+      <h1 class="h2">選擇 <%= brand.name %> 取貨門市</h1>
+      <p class="pay-test-note" style="display:inline-block">目前是<b>模擬物流</b>，這是示範用的門市清單。<br>正式上線後，這一步會換成 <%= brand.name %> 的電子地圖。</p>
+      <input type="search" class="cvs-sim-q" placeholder="搜尋門市名稱或地址" data-cvs-q>
+      <ul class="cvs-sim-list">
+        <% stores.forEach(([id, name, addr]) => { %>
+          <li data-cvs-item>
+            <form method="post" action="/shop/cvs-map/reply">
+              <input type="hidden" name="token" value="<%= token %>">
+              <input type="hidden" name="brand" value="<%= brand.code %>">
+              <input type="hidden" name="CVSStoreID" value="<%= id %>">
+              <input type="hidden" name="CVSStoreName" value="<%= name %>">
+              <input type="hidden" name="CVSAddress" value="<%= addr %>">
+              <button class="cvs-sim-store"><b><%= name %></b><span><%= addr %></span><small>店號 <%= id %></small></button>
+            </form>
+          </li>
+        <% }) %>
+      </ul>
+      <p><a href="/shop/checkout">回到結帳</a></p>
+    </div>
+    <script>
+      document.querySelector('[data-cvs-q]').addEventListener('input', (e) => {
+        const q = e.target.value.trim();
+        document.querySelectorAll('[data-cvs-item]').forEach((li) => (li.hidden = q && !li.textContent.includes(q)));
+      });
+    </script>
+  <% } %>
+</div>
+<%- include('../partials/foot') %>

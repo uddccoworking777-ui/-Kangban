@@ -11,7 +11,7 @@ const store = require('./store');
 const geo = require('./geo');
 const cms = require('./cms');
 cms.init(path.join(__dirname, '..', 'views'));
-const { settings } = require('./db');
+const { settings, get, run } = require('./db');
 
 const app = express();
 
@@ -35,6 +35,7 @@ const payments = require('./payments');
 const coupons = require('./coupons');
 const members = require('./members');
 const shipping = require('./shipping');
+const logistics = require('./logistics');
 function shipOptions() {
   const s = settings();
   return {
@@ -69,6 +70,8 @@ app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(express.json({ limit: '2mb' }));
 // 綠界金流回呼（不經過 CSRF 檢查，改用 CheckMacValue 驗證）
 app.use(payments.router);
+// 綠界物流：電子地圖回傳、貨態通知（不經過 CSRF，用 token／CheckMacValue 驗證）
+app.use(logistics.router);
 app.use(
   session({
     store: new SqliteStore(),
@@ -103,6 +106,9 @@ app.use((req, res, next) => {
   res.locals.trackInfo = shipping.trackInfo;
   res.locals.autoCompleteAt = shipping.autoCompleteAt;
   res.locals.shipDemo = shipping.demo;
+  res.locals.shipEvents = logistics.events;
+  res.locals.LG_BRANDS = logistics.BRANDS;
+  res.locals.storeLabel = logistics.storeLabel;
   res.locals.canCancel = store.canCustomerCancel;
   res.locals.needsRefundAccount = store.needsRefundAccount;
   res.locals.CANCEL_REASONS = store.CANCEL_REASONS;
@@ -313,7 +319,9 @@ function renderCheckout(res, data, status = 200) {
   const md = members.memberDiscount(res.locals.user?.customerId, data.subtotal);
   const member = md.level ? { discount: md.discount, label: md.label, name: md.level.tier.name } : null;
   const offers = coupons.newMemberOffers(res.locals.user?.customerId);
-  res.status(status).render('pages/checkout', { title: '結帳', member, offers, tiersOn: members.enabled(), bestTier: members.discountText(Math.max(...members.tiers().map((t) => t.discount))), payments: payments.paymentOptions(), paySimulate: payments.isSimulate(), hints: PAYMENT_HINTS, invoices: INVOICES, errors: {}, coupon, ...data });
+  const cvsBrands = logistics.brands();
+  const cvsPick = res.req.session.cvsPick || null;
+  res.status(status).render('pages/checkout', { title: '結帳', cvsBrands, cvsPick, lgSimulate: logistics.isSimulate(), member, offers, tiersOn: members.enabled(), bestTier: members.discountText(Math.max(...members.tiers().map((t) => t.discount))), payments: payments.paymentOptions(), paySimulate: payments.isSimulate(), hints: PAYMENT_HINTS, invoices: INVOICES, errors: {}, coupon, ...data });
 }
 // 結帳頁「套用折價券」（只試算，下單時才真的使用）
 app.post(
@@ -330,8 +338,19 @@ app.get(
   ah(async (req, res) => {
     const { lines, subtotal } = await cartDetails(req.session.cart);
     if (!lines.length) return res.redirect('/shop/cart');
+    // 從電子地圖選完門市回來
+    if (req.query.cvs !== undefined) {
+      const pick = req.query.cvs && req.query.cvs === req.session.cvsToken ? logistics.takePick(req.query.cvs) : null;
+      if (pick) {
+        req.session.cvsPick = pick;
+        req.session.checkoutForm = { ...(req.session.checkoutForm || {}), shipping: 'cvs' };
+      } else flash(req, 'error', '沒有選到門市，請再選一次。');
+      delete req.session.cvsToken;
+      return res.redirect('/shop/checkout');
+    }
     const customer = req.session.user ? await store.getCustomer(req.session.user.customerId) : null;
-    renderCheckout(res, { lines, subtotal, form: req.session.checkoutForm || customer || {} });
+    const form = { ...(customer || {}), ...(req.session.checkoutForm || {}) };
+    renderCheckout(res, { lines, subtotal, form });
   })
 );
 app.post(
@@ -347,7 +366,14 @@ app.post(
     if (!/^[0-9+\-\s()]{8,20}$/.test(f.phone || '')) errors.phone = '請填寫正確的手機號碼';
     if (!SHIP[f.shipping]) errors.shipping = '請選擇配送方式';
     if (f.shipping === 'home' && (!f.city || !f.street)) errors.street = '宅配請填寫完整地址';
-    if (f.shipping === 'cvs' && !f.cvs_store) errors.cvs_store = '請填寫取貨門市';
+    const cvsBrands = logistics.brands();
+    const pick = req.session.cvsPick;
+    if (f.shipping === 'cvs') {
+      if (cvsBrands.length) {
+        if (!pick || !cvsBrands.some((b) => b.code === pick.brand)) errors.cvs_store = '請按「選擇門市」挑選取貨門市';
+        else f.cvs_store = logistics.storeLabel(pick.brand, pick.name);
+      } else if (!f.cvs_store) errors.cvs_store = '請填寫取貨門市';
+    }
     if (!payments.paymentOptions()[f.payment]) errors.payment = '請選擇付款方式';
     if (f.payment === 'cod' && f.shipping !== 'cvs') errors.payment = '超商取貨付款需選擇超商取貨';
     if (!INVOICES[f.invoice]) errors.invoice = '請選擇發票類型';
@@ -385,6 +411,10 @@ app.post(
       if (e instanceof store.CouponError) return renderCheckout(res, { lines, subtotal, form: f, errors: { coupon: e.message } }, 409);
       throw e;
     }
+    if (f.shipping === 'cvs' && cvsBrands.length && pick) {
+      run('UPDATE orders SET cvs_brand = ?, cvs_store_id = ?, cvs_address = ?, carrier = ? WHERE id = ?', pick.brand, pick.id, pick.address, logistics.BRANDS[pick.brand].carrier, order.id);
+      delete req.session.cvsPick;
+    }
     req.session.cart = {};
     req.session.myOrders = [...(req.session.myOrders || []), order.id];
     req.session.checkoutForm = { name: f.name, email: f.email, phone: f.phone, zip: f.zip, city: f.city, street: f.street };
@@ -393,6 +423,24 @@ app.post(
     res.redirect(`/shop/confirmation/${order.id}`);
   })
 );
+
+// ---------- 選擇超商門市（綠界電子地圖／模擬地圖） ----------
+app.get('/shop/cvs-map', (req, res, next) => {
+  const brand = String(req.query.brand || '');
+  if (!logistics.brands().some((b) => b.code === brand)) return next();
+  const token = crypto.randomBytes(8).toString('hex');
+  req.session.cvsToken = token;
+  const form = logistics.mapForm({ brand, token, baseUrl: baseUrl(req), mobile: /Mobi|Android|iPhone/i.test(req.get('user-agent') || '') });
+  if (form) return res.render('pages/cvs-map', { title: '選擇取貨門市', form, brand: logistics.BRANDS[brand], token, stores: null });
+  res.render('pages/cvs-map', { title: '選擇取貨門市（模擬）', form: null, brand: { code: brand, ...logistics.BRANDS[brand] }, token, stores: logistics.SAMPLE_STORES[brand] || [] });
+});
+
+// 模擬物流：看訂單時補上到期的貨態
+app.use(['/shop/confirmation/:id', '/my/orders/:id'], (req, res, next) => {
+  const o = get('SELECT * FROM orders WHERE id = ?', Number(req.params.id));
+  if (o) logistics.syncSimulated(o);
+  next();
+});
 
 // ---------- 綠界付款 ----------
 app.get('/shop/pay/:id', (req, res, next) => {
@@ -737,6 +785,14 @@ if (require.main === module) {
   };
   runAuto();
   setInterval(runAuto, 60 * 60 * 1000).unref();
+  // 模擬物流的貨態每 15 秒補一次
+  setInterval(() => {
+    try {
+      logistics.syncAllSimulated();
+    } catch (e) {
+      console.error('模擬物流同步失敗', e);
+    }
+  }, 15 * 1000).unref();
   app.listen(PORT, () => {
     console.log(`${settings().store_name} 網站已啟動：http://localhost:${PORT}`);
     console.log(`管理後台：http://localhost:${PORT}/admin`);

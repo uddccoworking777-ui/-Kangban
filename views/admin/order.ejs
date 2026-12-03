@@ -34,9 +34,25 @@
             </form></details>
         <% } else if (o.status === 'paid' || (o.status === 'pending' && (cod || o.payment_status === 'paid'))) { %>
           <h2>下一步：出貨</h2>
+          <% if (lgNeeds) { const sf = shipForm || {}; %>
+            <p class="small muted">透過綠界物流<%= lgSim ? '（模擬）' : '' %>建立託運單：<b><%= lgNeeds === 'cvs' ? o.cvs_store : '黑貓宅急便' %></b><%= lgNeeds === 'cvs' && o.cvs_address ? '・' + o.cvs_address : '' %><%= o.payment_method === 'cod' && o.payment_status !== 'paid' ? `・取貨時代收 ${money(o.total)}` : '' %>。建立後會自動取得單號，顧客訂單頁就能看到貨態。</p>
+            <form method="post" action="/admin/orders/<%= o.id %>/ecpay-ship" class="lg-ship">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <label>收件人<input name="receiver_name" value="<%= sf.name ?? o.customer_name %>" required></label>
+              <label>手機<input name="receiver_phone" value="<%= sf.cell ?? o.phone %>" required inputmode="tel"></label>
+              <% if (lgNeeds === 'home') { %>
+                <label>郵遞區號<input name="receiver_zip" value="<%= sf.zip ?? o.zip ?? '' %>" required inputmode="numeric" size="5"></label>
+                <label class="lg-addr">地址<input name="receiver_address" value="<%= sf.address ?? ((o.city || '') + (o.street || '')) %>" required></label>
+              <% } %>
+              <button class="btn btn-primary" data-lg-ship>建立託運單並出貨</button>
+            </form>
+            <details class="small" style="margin-top:8px"><summary>改用其他貨運（自己填單號）</summary>
+          <% } else { %>
           <p class="small muted"><%= SHIPPING[o.shipping_method] %><%= o.cvs_store ? '・' + o.cvs_store : '' %>。填寫物流單號後標記出貨，顧客可在「訂單查詢」看到單號。</p>
+          <% } %>
           <form method="post" action="/admin/orders/<%= o.id %>/action"><input type="hidden" name="_csrf" value="<%= csrf %>"><select name="carrier" aria-label="貨運公司" required><option value="">選擇貨運公司</option><% Object.entries(CARRIERS).forEach(([k, c]) => { %><option value="<%= k %>" <%= (o.carrier || (o.shipping_method === 'home' ? 'tcat' : '')) === k ? 'selected' : '' %>><%= c.name %></option><% }) %></select><input name="tracking_number" value="<%= o.tracking_number || '' %>" placeholder="物流單號" required><button name="action" value="ship" class="btn btn-primary">標記已出貨</button></form>
           <p class="small faint" style="margin-top:6px">出貨後顧客在訂單頁可以看到貨運公司、單號和「查詢貨態」按鈕。</p>
+          <% if (lgNeeds) { %></details><% } %>
           <details class="cancel-dd"><summary class="btn btn-ghost danger">取消訂單</summary>
             <form method="post" action="/admin/orders/<%= o.id %>/action" class="cancel-form"><input type="hidden" name="_csrf" value="<%= csrf %>">
               <input name="cancel_reason" placeholder="取消原因（顧客會看到，選填）" maxlength="200">
@@ -46,11 +62,26 @@
         <% } else if (o.status === 'shipped') { %>
           <h2>下一步：完成訂單</h2>
           <% const tk = trackInfo(o); const autoAt = autoCompleteAt(o); const ds = demoStatus(o); %>
-          <% if (ds) { %><p class="small"><span class="lbl lbl-warn">模擬演示</span> 顧客端目前顯示：<b><%= ds %></b>（出貨後約 1 分鐘跑完；可在「商店設定 → 運費與出貨」關閉）</p><% } %>
+          <% if (o.logistics_id) { %>
+            <div class="lg-box">
+              <div><span class="lbl <%= o.logistics_state === 'problem' ? 'lbl-warn' : 'lbl-ok' %>"><%= LG_STATE[o.logistics_state] || '處理中' %></span> <b><%= o.logistics_status || '' %></b><%= o.logistics_mode === 'simulate' ? '（模擬）' : o.logistics_mode === 'stage' ? '（綠界測試環境）' : '' %></div>
+              <p class="small muted"><%= lgHint %></p>
+              <a class="btn btn-sm" href="/admin/orders/<%= o.id %>/label" target="_blank" rel="noopener">列印託運單</a>
+            </div>
+          <% } %>
+          <% if (ds && !o.logistics_id) { %><p class="small"><span class="lbl lbl-warn">模擬演示</span> 顧客端目前顯示：<b><%= ds %></b>（出貨後約 1 分鐘跑完；可在「商店設定 → 運費與出貨」關閉）</p><% } %>
           <p class="small muted">已於 <%= o.shipped_at || '—' %> 出貨（<%= tk && tk.carrier ? tk.carrier + ' ' : '' %>單號 <%= o.tracking_number || '—' %>）<% if (tk && tk.url) { %>・<a href="<%= tk.url %>" target="_blank" rel="noopener">查詢貨態 ↗</a><% } %>。</p>
           <p class="small muted">顧客收到貨後可以在訂單頁按「我已收到商品」，訂單會自動完成<%= autoAt ? `；顧客沒按的話，${autoAt} 會自動完成` : '' %>。確定送達也可以直接按下方按鈕<%= cod ? '（貨到付款會同時記為已付款）' : '' %>。</p>
           <form method="post" action="/admin/orders/<%= o.id %>/action"><input type="hidden" name="_csrf" value="<%= csrf %>"><button name="action" value="complete" class="btn btn-primary">標記已完成</button></form>
         <% } %>
+      </div>
+    <% } %>
+    <% if (lgEvents.length) { %>
+      <div class="card">
+        <div class="card-head"><h2>物流貨態</h2><span class="small muted">綠界物流編號 <%= o.logistics_id %><%= o.logistics_payno ? '・寄件代碼 ' + o.logistics_payno + (o.logistics_valno ? ' ' + o.logistics_valno : '') : '' %></span></div>
+        <ol class="lg-events">
+          <% lgEvents.forEach((e) => { %><li class="lg-<%= e.state %>"><time><%= String(e.status_at).slice(5, 16) %></time><span><%= e.msg %></span></li><% }) %>
+        </ol>
       </div>
     <% } %>
     <div class="card">
@@ -81,7 +112,7 @@
       <p><% if (o.customer_id) { %><a href="/admin/customers/<%= o.customer_id %>"><%= o.customer_name %></a><% } else { %><%= o.customer_name %><% } %><br><a href="mailto:<%= o.email %>"><%= o.email %></a><br><a href="tel:<%= o.phone %>"><%= o.phone %></a></p>
       <dl class="kv">
         <dt>配送</dt><dd><%= SHIPPING[o.shipping_method] %></dd>
-        <dt><%= o.cvs_store ? '門市' : '地址' %></dt><dd><%= o.cvs_store || `${o.zip} ${o.city}${o.street}` %></dd>
+        <dt><%= o.cvs_store ? '門市' : '地址' %></dt><dd><%= o.cvs_store || `${o.zip} ${o.city}${o.street}` %><% if (o.cvs_address) { %><br><span class="small faint"><%= o.cvs_address %>（店號 <%= o.cvs_store_id %>）</span><% } %></dd>
         <dt>付款</dt><dd><%= PAYMENTS[o.payment_method] || o.payment_method %><br><span class="st st-<%= o.payment_status %>"><%= PAYMENT_STATUS[o.payment_status] %></span><% if (pinfo.trade_no) { %><br><span class="small faint">綠界交易 <%= pinfo.trade_no %><%= pinfo.simulate ? '（測試模擬）' : '' %></span><% } %><% if (rep && o.payment_method === 'atm') { %><br><span class="small">匯款回報：後五碼 <%= rep.last5 %></span><% } %></dd>
         <dt>發票</dt><dd><%= INVOICES[o.invoice_type] %><% if (o.vat) { %><br>統編 <%= o.vat %> <%= o.company_name %><% } %><% if (o.invoice_detail) { %><br><%= o.invoice_detail %><% } %></dd>
         <% if (o.tracking_number) { const tk2 = trackInfo(o); %><dt>物流單號</dt><dd><%= tk2.carrier ? tk2.carrier + '・' : '' %><%= o.tracking_number %><% if (tk2.url) { %><br><a class="small" href="<%= tk2.url %>" target="_blank" rel="noopener">查詢貨態 ↗</a><% } %></dd><% } %>

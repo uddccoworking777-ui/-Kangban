@@ -10,6 +10,7 @@ const CARRIERS = {
   seven: { name: '7-11 交貨便', url: 'https://eservice.7-11.com.tw/e-tracking/search.aspx' },
   family: { name: '全家店到店', url: 'https://fmec.famiport.com.tw/FP_Entrance/QueryBox' },
   hilife: { name: '萊爾富店到店', url: 'https://www.hilife.com.tw/serviceInfo_search.aspx' },
+  ok: { name: 'OK超商店到店', url: 'https://ecservice.okmart.com.tw/Tracking/Search' },
   other: { name: '其他', url: '' },
 };
 
@@ -98,7 +99,10 @@ function demoEvents(order) {
 
 // 回傳 null 表示不顯示演示；否則 { elapsed, events: [{at, title, text, time}] }
 function demo(order) {
-  if (!demoOn() || !order.shipped_at || !['shipped', 'completed'].includes(order.status)) return null;
+  // 綠界物流模擬出貨一定顯示；真的綠界出貨（live／stage）顯示真實貨態，不顯示演示
+  const lg = order.logistics_mode;
+  if (lg === 'live' || lg === 'stage') return null;
+  if ((lg !== 'simulate' && !demoOn()) || !order.shipped_at || !['shipped', 'completed'].includes(order.status)) return null;
   const elapsed = order.received_at
     ? DEMO_SECONDS
     : Math.max(0, get("SELECT CAST((julianday('now','localtime') - julianday(?)) * 86400 AS INTEGER) AS s", order.shipped_at).s || 0);
