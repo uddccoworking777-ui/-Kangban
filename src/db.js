@@ -168,6 +168,7 @@ const DEFAULT_SETTINGS = {
   free_shipping_threshold: '1500',
   ship_days: '1–3',
   auto_complete_days: '7',
+  ship_demo: '1',
   delivery_days: '1–2',
   payment_deadline_days: '3',
   refund_days: '7',

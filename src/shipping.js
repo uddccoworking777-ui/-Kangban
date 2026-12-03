@@ -70,4 +70,52 @@ function autoCompleteAt(order) {
   return get("SELECT date(?, ?) AS d", order.shipped_at, `+${days} days`).d;
 }
 
-module.exports = { CARRIERS, trackInfo, markReceived, autoComplete, autoCompleteAt, autoDays };
+// ---------- 貨運模擬演示 ----------
+// 開啟時，出貨後顧客的訂單頁會在約 1 分鐘內跑完整段貨態（還沒串接物流前展示用）
+const DEMO_SECONDS = 60;
+const demoOn = () => settings().ship_demo !== '0';
+
+function demoEvents(order) {
+  const c = CARRIERS[order.carrier]?.name || '物流業者';
+  if (order.shipping_method === 'cvs') {
+    const store = order.cvs_store || '指定門市';
+    return [
+      [0, '已出貨', `${settings().store_name || '商店'}已將包裹寄出`],
+      [12, '物流中心理貨', `${c}物流中心已收到包裹，理貨中`],
+      [26, '配送至門市途中', `包裹正送往 ${store}`],
+      [42, '已到店', `包裹已到 ${store}，請於 7 天內攜帶證件取貨${order.payment_method === 'cod' ? '並付款' : ''}`],
+      [DEMO_SECONDS, '已取件', '顧客已完成取件'],
+    ];
+  }
+  return [
+    [0, '已出貨', `${settings().store_name || '商店'}已將包裹交給${c}`],
+    [10, '已收件', `${c}營業所已收件`],
+    [24, '轉運中', '包裹已送達轉運中心，分揀中'],
+    [38, '配送中', '司機正在配送，請留意來電'],
+    [DEMO_SECONDS, '已送達', `包裹已送達${order.city || ''}，完成簽收`],
+  ];
+}
+
+// 回傳 null 表示不顯示演示；否則 { elapsed, events: [{at, title, text, time}] }
+function demo(order) {
+  if (!demoOn() || !order.shipped_at || !['shipped', 'completed'].includes(order.status)) return null;
+  const elapsed = order.received_at
+    ? DEMO_SECONDS
+    : Math.max(0, get("SELECT CAST((julianday('now','localtime') - julianday(?)) * 86400 AS INTEGER) AS s", order.shipped_at).s || 0);
+  const events = demoEvents(order).map(([at, title, text]) => ({
+    at,
+    title,
+    text,
+    time: get('SELECT datetime(?, ?) AS t', order.shipped_at, `+${at} seconds`).t,
+  }));
+  return { elapsed: order.status === 'completed' ? Math.max(elapsed, DEMO_SECONDS) : elapsed, total: DEMO_SECONDS, events };
+}
+
+// 後台顯示：目前模擬到哪一步
+function demoStatus(order) {
+  const d = demo(order);
+  if (!d) return null;
+  return [...d.events].reverse().find((e) => e.at <= d.elapsed)?.title || null;
+}
+
+module.exports = { CARRIERS, trackInfo, markReceived, autoComplete, autoCompleteAt, autoDays, demo, demoStatus, demoOn, DEMO_SECONDS };

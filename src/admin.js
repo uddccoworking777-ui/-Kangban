@@ -63,6 +63,7 @@ router.use((req, res, next) => {
     CARRIERS: shipping.CARRIERS,
     trackInfo: shipping.trackInfo,
     autoCompleteAt: shipping.autoCompleteAt,
+    demoStatus: shipping.demoStatus,
     isEcpay: payments.isEcpay,
     couponText: coupons.describe,
   });
@@ -924,7 +925,8 @@ const SETTING_GROUPS = [
   ['社群連結', [['line_id', 'LINE 官方帳號 ID'], ['line_url', 'LINE 加好友網址'], ['facebook_url', 'Facebook 網址'], ['instagram_url', 'Instagram 網址']]],
   ['運費與出貨', [
     ['shipping_home', '宅配運費（元）', 'number'], ['shipping_cvs', '超商取貨運費（元）', 'number'], ['free_shipping_threshold', '免運門檻（元）', 'number'],
-    ['ship_days', '付款後出貨天數（例：1–3）'], ['auto_complete_days', '出貨後幾天自動完成訂單（顧客沒按「已收到」時；0 = 不自動）', 'number'], ['delivery_days', '宅配到貨天數（例：1–2）'], ['low_stock_threshold', '低庫存提醒數量', 'number'],
+    ['ship_days', '付款後出貨天數（例：1–3）'], ['auto_complete_days', '出貨後幾天自動完成訂單（顧客沒按「已收到」時；0 = 不自動）', 'number'],
+    ['ship_demo', '顧客端貨運模擬演示（出貨後約 1 分鐘跑完貨態；正式營運請關閉）', 'onoff'], ['delivery_days', '宅配到貨天數（例：1–2）'], ['low_stock_threshold', '低庫存提醒數量', 'number'],
   ]],
   ['Google 匯入', [
     ['google_api_key', 'Google API 金鑰（公開試算表用）', 'password'],

@@ -20,7 +20,8 @@
           <p class="small faint" style="margin-top:6px">出貨後顧客在訂單頁可以看到貨運公司、單號和「查詢貨態」按鈕。</p>
         <% } else if (o.status === 'shipped') { %>
           <h2>下一步：完成訂單</h2>
-          <% const tk = trackInfo(o); const autoAt = autoCompleteAt(o); %>
+          <% const tk = trackInfo(o); const autoAt = autoCompleteAt(o); const ds = demoStatus(o); %>
+          <% if (ds) { %><p class="small"><span class="lbl lbl-warn">模擬演示</span> 顧客端目前顯示：<b><%= ds %></b>（出貨後約 1 分鐘跑完；可在「商店設定 → 運費與出貨」關閉）</p><% } %>
           <p class="small muted">已於 <%= o.shipped_at || '—' %> 出貨（<%= tk && tk.carrier ? tk.carrier + ' ' : '' %>單號 <%= o.tracking_number || '—' %>）<% if (tk && tk.url) { %>・<a href="<%= tk.url %>" target="_blank" rel="noopener">查詢貨態 ↗</a><% } %>。</p>
           <p class="small muted">顧客收到貨後可以在訂單頁按「我已收到商品」，訂單會自動完成<%= autoAt ? `；顧客沒按的話，${autoAt} 會自動完成` : '' %>。確定送達也可以直接按下方按鈕<%= cod ? '（貨到付款會同時記為已付款）' : '' %>。</p>
           <form method="post" action="/admin/orders/<%= o.id %>/action"><input type="hidden" name="_csrf" value="<%= csrf %>"><button name="action" value="complete" class="btn btn-primary">標記已完成</button></form>

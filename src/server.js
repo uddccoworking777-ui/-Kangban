@@ -102,6 +102,7 @@ app.use((req, res, next) => {
   res.locals.payInfo = payments.paymentInfo;
   res.locals.trackInfo = shipping.trackInfo;
   res.locals.autoCompleteAt = shipping.autoCompleteAt;
+  res.locals.shipDemo = shipping.demo;
   res.locals.isEcpay = payments.isEcpay;
   res.locals.couponText = coupons.describe;
   next();

@@ -418,3 +418,33 @@
   );
   document.querySelectorAll('[data-copy-go]').forEach((a) => a.addEventListener('click', () => copy(a.dataset.copyGo)));
 })();
+
+// 貨運模擬演示：依出貨後經過的秒數，逐步顯示貨態
+(() => {
+  const box = document.querySelector('[data-ship-demo]');
+  if (!box) return;
+  const start = Date.now() - Number(box.dataset.elapsed) * 1000;
+  const total = Number(box.dataset.total);
+  const items = [...box.querySelectorAll('li[data-at]')];
+  const now = box.querySelector('[data-demo-now]');
+  const bar = box.querySelector('[data-demo-bar]');
+  const tick = () => {
+    const sec = (Date.now() - start) / 1000;
+    let cur = null;
+    items.forEach((li) => {
+      const on = sec >= Number(li.dataset.at);
+      li.classList.toggle('on', on);
+      li.classList.remove('cur');
+      if (on && (!cur || Number(li.dataset.at) > Number(cur.dataset.at))) cur = li;
+    });
+    if (cur) { cur.classList.add('cur'); now.textContent = cur.dataset.title; }
+    bar.style.width = Math.min(100, (sec / total) * 100) + '%';
+    if (sec >= total) {
+      box.classList.add('finished');
+      document.querySelector('.ship-received')?.classList.add('ready');
+      return;
+    }
+    setTimeout(tick, 500);
+  };
+  tick();
+})();

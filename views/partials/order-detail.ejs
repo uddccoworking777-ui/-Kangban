@@ -15,6 +15,20 @@
       <% if (tk.url) { %><a class="btn btn-outline btn-sm" href="<%= tk.url %>" target="_blank" rel="noopener" <%- tk.direct ? '' : `data-copy-go="${tk.no}"` %>>查詢貨態 ↗</a><% } %>
     </div>
     <% if (tk.url && !tk.direct) { %><p class="small muted">按「查詢貨態」會先幫您複製單號，開啟查詢頁後貼上即可。</p><% } %>
+    <% const dm = shipDemo(order); if (dm) { %>
+    <div class="ship-demo" data-ship-demo data-elapsed="<%= dm.elapsed %>" data-total="<%= dm.total %>">
+      <div class="ship-demo-head">
+        <span>貨態：<b data-demo-now></b></span>
+        <span class="demo-tag" title="尚未串接物流，這是模擬的貨態">模擬演示</span>
+      </div>
+      <div class="ship-demo-bar"><i data-demo-bar></i></div>
+      <ol class="ship-demo-list">
+        <% dm.events.slice().reverse().forEach((e) => { %>
+          <li data-at="<%= e.at %>" data-title="<%= e.title %>"><b><%= e.title %></b><span><%= e.text %></span><time><%= e.time.slice(5, 19) %></time></li>
+        <% }) %>
+      </ol>
+    </div>
+    <% } %>
   <% } else if (reached >= 2 && order.status !== 'completed') { %>
     <p class="small muted">我們會在 <%= settings.ship_days %> 個工作天內出貨，出貨後這裡會顯示物流單號與查詢連結。</p>
   <% } %>

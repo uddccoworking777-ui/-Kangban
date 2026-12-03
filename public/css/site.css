@@ -693,3 +693,22 @@ legend { padding: 0 .4em; font-weight: 700; }
 .ship-track .btn { margin-left: auto; }
 .ship-received { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
 @media (max-width: 560px) { .ship-track .btn { margin-left: 0; width: 100%; } .ship-steps li { font-size: .8rem; } }
+
+/* 貨運模擬演示 */
+.ship-demo { border: 1px solid #e3ebe5; border-radius: 10px; padding: 12px 14px; margin: 10px 0 4px; }
+.ship-demo-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ship-demo-head b { color: #0f7a3d; }
+.demo-tag { font-size: .72rem; padding: 2px 8px; border-radius: 99px; background: #fff4e0; color: #9a5b00; border: 1px solid #f1d9ad; white-space: nowrap; }
+.ship-demo-bar { height: 4px; background: #eee; border-radius: 4px; margin: 10px 0 12px; overflow: hidden; }
+.ship-demo-bar i { display: block; height: 100%; width: 0; background: #0f7a3d; transition: width .5s linear; }
+.ship-demo-list { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px solid #e7e7e7; }
+.ship-demo-list li { display: none; position: relative; padding: 0 0 12px 4px; }
+.ship-demo-list li.on { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; animation: demoIn .4s ease; }
+.ship-demo-list li::before { content: ''; position: absolute; left: -25px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: #cfcfcf; border: 2px solid #fff; }
+.ship-demo-list li.cur::before { background: #0f7a3d; box-shadow: 0 0 0 4px #d9efe1; }
+.ship-demo-list li.cur b { color: #0f7a3d; }
+.ship-demo-list li span { grid-column: 1; font-size: .85rem; color: var(--muted); }
+.ship-demo-list time { grid-column: 2; grid-row: 1; font-size: .75rem; color: var(--muted); }
+@keyframes demoIn { from { opacity: 0; transform: translateY(-4px); } }
+.ship-received.ready .btn { animation: pulseBtn 1.6s ease 3; }
+@keyframes pulseBtn { 50% { box-shadow: 0 0 0 6px rgba(15, 122, 61, .25); } }
