@@ -16,10 +16,13 @@
         <% } else if (o.status === 'paid' || (o.status === 'pending' && (cod || o.payment_status === 'paid'))) { %>
           <h2>下一步：出貨</h2>
           <p class="small muted"><%= SHIPPING[o.shipping_method] %><%= o.cvs_store ? '・' + o.cvs_store : '' %>。填寫物流單號後標記出貨，顧客可在「訂單查詢」看到單號。</p>
-          <form method="post" action="/admin/orders/<%= o.id %>/action"><input type="hidden" name="_csrf" value="<%= csrf %>"><input name="tracking_number" value="<%= o.tracking_number || '' %>" placeholder="物流單號" required><button name="action" value="ship" class="btn btn-primary">標記已出貨</button></form>
+          <form method="post" action="/admin/orders/<%= o.id %>/action"><input type="hidden" name="_csrf" value="<%= csrf %>"><select name="carrier" aria-label="貨運公司" required><option value="">選擇貨運公司</option><% Object.entries(CARRIERS).forEach(([k, c]) => { %><option value="<%= k %>" <%= (o.carrier || (o.shipping_method === 'home' ? 'tcat' : '')) === k ? 'selected' : '' %>><%= c.name %></option><% }) %></select><input name="tracking_number" value="<%= o.tracking_number || '' %>" placeholder="物流單號" required><button name="action" value="ship" class="btn btn-primary">標記已出貨</button></form>
+          <p class="small faint" style="margin-top:6px">出貨後顧客在訂單頁可以看到貨運公司、單號和「查詢貨態」按鈕。</p>
         <% } else if (o.status === 'shipped') { %>
           <h2>下一步：完成訂單</h2>
-          <p class="small muted">已於 <%= o.shipped_at || '—' %> 出貨（單號 <%= o.tracking_number || '—' %>）。顧客收到貨後可標記完成<%= cod ? '，貨到付款會同時記為已付款' : '' %>。</p>
+          <% const tk = trackInfo(o); const autoAt = autoCompleteAt(o); %>
+          <p class="small muted">已於 <%= o.shipped_at || '—' %> 出貨（<%= tk && tk.carrier ? tk.carrier + ' ' : '' %>單號 <%= o.tracking_number || '—' %>）<% if (tk && tk.url) { %>・<a href="<%= tk.url %>" target="_blank" rel="noopener">查詢貨態 ↗</a><% } %>。</p>
+          <p class="small muted">顧客收到貨後可以在訂單頁按「我已收到商品」，訂單會自動完成<%= autoAt ? `；顧客沒按的話，${autoAt} 會自動完成` : '' %>。確定送達也可以直接按下方按鈕<%= cod ? '（貨到付款會同時記為已付款）' : '' %>。</p>
           <form method="post" action="/admin/orders/<%= o.id %>/action"><input type="hidden" name="_csrf" value="<%= csrf %>"><button name="action" value="complete" class="btn btn-primary">標記已完成</button></form>
         <% } %>
       </div>
@@ -55,7 +58,8 @@
         <dt><%= o.cvs_store ? '門市' : '地址' %></dt><dd><%= o.cvs_store || `${o.zip} ${o.city}${o.street}` %></dd>
         <dt>付款</dt><dd><%= PAYMENTS[o.payment_method] || o.payment_method %><br><span class="st st-<%= o.payment_status %>"><%= PAYMENT_STATUS[o.payment_status] %></span><% if (pinfo.trade_no) { %><br><span class="small faint">綠界交易 <%= pinfo.trade_no %><%= pinfo.simulate ? '（測試模擬）' : '' %></span><% } %><% if (rep && o.payment_method === 'atm') { %><br><span class="small">匯款回報：後五碼 <%= rep.last5 %></span><% } %></dd>
         <dt>發票</dt><dd><%= INVOICES[o.invoice_type] %><% if (o.vat) { %><br>統編 <%= o.vat %> <%= o.company_name %><% } %><% if (o.invoice_detail) { %><br><%= o.invoice_detail %><% } %></dd>
-        <% if (o.tracking_number) { %><dt>物流單號</dt><dd><%= o.tracking_number %></dd><% } %>
+        <% if (o.tracking_number) { const tk2 = trackInfo(o); %><dt>物流單號</dt><dd><%= tk2.carrier ? tk2.carrier + '・' : '' %><%= o.tracking_number %><% if (tk2.url) { %><br><a class="small" href="<%= tk2.url %>" target="_blank" rel="noopener">查詢貨態 ↗</a><% } %></dd><% } %>
+        <% if (o.received_at) { %><dt>收貨</dt><dd><span class="lbl lbl-ok">顧客已確認收到</span><br><span class="small faint"><%= o.received_at %></span></dd><% } %>
         <% if (o.source) { %><dt>來源</dt><dd><span class="lbl lbl-ok">從 <%= o.source %> 點進來</span></dd><% } %>
       </dl>
     </div>
@@ -66,6 +70,7 @@
       <details class="more" style="margin-top:10px"><summary>手動修改狀態</summary>
         <label>訂單狀態<select name="status"><% Object.entries(ORDER_STATUS).forEach(([k, v]) => { %><option value="<%= k %>" <%= o.status === k ? 'selected' : '' %>><%= v %></option><% }) %></select></label>
         <label>付款狀態<select name="payment_status"><% Object.entries(PAYMENT_STATUS).forEach(([k, v]) => { %><option value="<%= k %>" <%= o.payment_status === k ? 'selected' : '' %>><%= v %></option><% }) %></select></label>
+        <label>貨運公司<select name="carrier"><option value="">未指定</option><% Object.entries(CARRIERS).forEach(([k, c]) => { %><option value="<%= k %>" <%= o.carrier === k ? 'selected' : '' %>><%= c.name %></option><% }) %></select></label>
         <label>物流單號<input name="tracking_number" value="<%= o.tracking_number || '' %>"></label>
         <p class="hint">改為「已取消」時庫存會自動加回。</p>
       </details>

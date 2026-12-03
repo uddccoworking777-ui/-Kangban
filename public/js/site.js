@@ -394,3 +394,27 @@
   const on = el.querySelector('a.on');
   if (on && on.offsetLeft + on.offsetWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - 40;
 })();
+
+// 訂單頁：確認收貨、複製物流單號、查件前先複製單號
+(() => {
+  document.querySelectorAll('[data-confirm]').forEach((b) =>
+    b.addEventListener('click', (e) => { if (!confirm(b.dataset.confirm)) e.preventDefault(); })
+  );
+  const copy = (text) => {
+    if (navigator.clipboard) return navigator.clipboard.writeText(text).catch(() => {});
+    const t = Object.assign(document.createElement('textarea'), { value: text });
+    document.body.append(t); t.select();
+    try { document.execCommand('copy'); } catch {}
+    t.remove();
+    return Promise.resolve();
+  };
+  document.querySelectorAll('[data-copy]').forEach((b) =>
+    b.addEventListener('click', () => {
+      copy(b.dataset.copy);
+      const old = b.textContent;
+      b.textContent = '已複製 ✓';
+      setTimeout(() => (b.textContent = old), 1500);
+    })
+  );
+  document.querySelectorAll('[data-copy-go]').forEach((a) => a.addEventListener('click', () => copy(a.dataset.copyGo)));
+})();

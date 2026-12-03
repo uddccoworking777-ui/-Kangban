@@ -1,4 +1,32 @@
 <% const pinfo = payInfo(order); const open = order.payment_status === 'unpaid' && order.status !== 'cancelled'; %>
+<% const steps = [['下單', order.created_at], ['付款', order.paid_at || (order.payment_method === 'cod' ? '取貨時付款' : '')], ['出貨', order.shipped_at], ['送達', order.received_at || (order.status === 'completed' ? '已完成' : '')]];
+   const reached = order.status === 'cancelled' ? 0 : order.status === 'completed' ? 4 : order.status === 'shipped' ? 3 : order.payment_status === 'paid' || order.status === 'paid' || order.payment_method === 'cod' ? 2 : 1;
+   const tk = trackInfo(order); const autoAt = autoCompleteAt(order); %>
+<% if (order.status !== 'cancelled') { %>
+<div class="box ship-box">
+  <h3>訂單進度</h3>
+  <ol class="ship-steps">
+    <% steps.forEach(([label, at], i) => { %><li class="<%= i < reached ? 'done' : '' %> <%= i === reached - 1 ? 'now' : '' %>"><b><%= label %></b><span><%= i < reached && at ? String(at).slice(0, 16) : '' %></span></li><% }) %>
+  </ol>
+  <% if (tk) { %>
+    <div class="ship-track">
+      <div><span class="muted small">貨運公司</span><b><%= tk.carrier || '—' %></b></div>
+      <div><span class="muted small">物流單號</span><b class="ship-no"><%= tk.no %></b> <button type="button" class="link-btn small" data-copy="<%= tk.no %>">複製</button></div>
+      <% if (tk.url) { %><a class="btn btn-outline btn-sm" href="<%= tk.url %>" target="_blank" rel="noopener" <%- tk.direct ? '' : `data-copy-go="${tk.no}"` %>>查詢貨態 ↗</a><% } %>
+    </div>
+    <% if (tk.url && !tk.direct) { %><p class="small muted">按「查詢貨態」會先幫您複製單號，開啟查詢頁後貼上即可。</p><% } %>
+  <% } else if (reached >= 2 && order.status !== 'completed') { %>
+    <p class="small muted">我們會在 <%= settings.ship_days %> 個工作天內出貨，出貨後這裡會顯示物流單號與查詢連結。</p>
+  <% } %>
+  <% if (order.status === 'shipped') { %>
+    <form method="post" action="/orders/<%= order.id %>/received" class="ship-received">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="btn btn-primary" data-confirm="確認已收到所有商品？">我已收到商品</button>
+      <span class="small muted">收到商品後請按一下，讓我們知道商品已送達<%= autoAt ? `（${autoAt} 後會自動完成）` : '' %>。</span>
+    </form>
+  <% } else if (order.received_at) { %><p class="small ok-text">✓ 您已於 <%= order.received_at.slice(0, 16) %> 確認收到商品</p><% } %>
+</div>
+<% } %>
 <% if (open && isEcpay(order.payment_method)) { %>
   <div class="box pay-box">
     <% if (order.payment_method === 'ecpay_atm' && pinfo.v_account) { %>
@@ -35,7 +63,6 @@
     <% if (order.cvs_store) { %><span>取貨門市</span><span><%= order.cvs_store %></span><% } else { %><span>地址</span><span><%= order.zip %> <%= order.city %><%= order.street %></span><% } %>
     <span>付款方式</span><span><%= payments[order.payment_method] || order.payment_method %>（<%= order.payment_status === 'paid' ? '已付款' : order.payment_status === 'refunded' ? '已退款' : '未付款' %>）</span>
     <span>發票</span><span><%= invoices[order.invoice_type] || '' %> <%= order.vat %> <%= order.company_name %> <%= order.invoice_detail %></span>
-    <% if (order.tracking_number) { %><span>物流單號</span><span><%= order.tracking_number %></span><% } %>
     <% if (order.note) { %><span>備註</span><span><%= order.note %></span><% } %>
   </div>
 </div>

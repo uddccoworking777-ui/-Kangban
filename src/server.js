@@ -34,6 +34,7 @@ const { PAYMENTS, PAYMENT_HINTS, INVOICES, SHIPPING } = require('./constants');
 const payments = require('./payments');
 const coupons = require('./coupons');
 const members = require('./members');
+const shipping = require('./shipping');
 function shipOptions() {
   const s = settings();
   return {
@@ -99,6 +100,8 @@ app.use((req, res, next) => {
   res.locals.money = money;
   res.locals.settings = settings();
   res.locals.payInfo = payments.paymentInfo;
+  res.locals.trackInfo = shipping.trackInfo;
+  res.locals.autoCompleteAt = shipping.autoCompleteAt;
   res.locals.isEcpay = payments.isEcpay;
   res.locals.couponText = coupons.describe;
   next();
@@ -418,6 +421,14 @@ app.get('/pay/back/:id', (req, res) => {
   res.redirect('/order-lookup');
 });
 
+// ---------- 顧客確認收貨 ----------
+app.post('/orders/:id/received', (req, res, next) => {
+  const order = store.getOrder(req.params.id);
+  if (!canViewOrder(req, order)) return next();
+  if (shipping.markReceived(order)) flash(req, 'success', '感謝您確認收貨！訂單已完成，有任何問題歡迎聯絡我們。');
+  res.redirect(req.get('referer') || '/order-lookup');
+});
+
 // ---------- 匯款回報 ----------
 app.post('/orders/:id/transfer-report', (req, res, next) => {
   const order = store.getOrder(req.params.id);
@@ -686,6 +697,17 @@ app.use((err, req, res, next) => {
 });
 
 if (require.main === module) {
+  // 出貨滿 N 天自動完成：啟動時跑一次，之後每小時檢查
+  const runAuto = () => {
+    try {
+      const n = shipping.autoComplete();
+      if (n) console.log(`已自動完成 ${n} 筆出貨訂單`);
+    } catch (e) {
+      console.error('自動完成訂單失敗', e);
+    }
+  };
+  runAuto();
+  setInterval(runAuto, 60 * 60 * 1000).unref();
   app.listen(PORT, () => {
     console.log(`${settings().store_name} 網站已啟動：http://localhost:${PORT}`);
     console.log(`管理後台：http://localhost:${PORT}/admin`);

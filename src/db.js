@@ -103,6 +103,8 @@ addColumn('products', 'sold_count', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('orders', 'paid_at', 'TEXT');
 addColumn('orders', 'shipped_at', 'TEXT');
 addColumn('orders', 'discount', 'REAL NOT NULL DEFAULT 0');
+addColumn('orders', 'carrier', 'TEXT'); // 貨運公司代碼（shipping.js CARRIERS）
+addColumn('orders', 'received_at', 'TEXT'); // 顧客按「我已收到商品」的時間
 addColumn('orders', 'member_discount', 'REAL NOT NULL DEFAULT 0'); // 會員等級折扣
 addColumn('orders', 'member_level', 'TEXT'); // 下單當時的會員等級名稱
 addColumn('customers', 'level_override', 'INTEGER'); // 後台手動指定的保底等級（0–3）
@@ -165,6 +167,7 @@ const DEFAULT_SETTINGS = {
   shipping_cvs: '60',
   free_shipping_threshold: '1500',
   ship_days: '1–3',
+  auto_complete_days: '7',
   delivery_days: '1–2',
   payment_deadline_days: '3',
   refund_days: '7',

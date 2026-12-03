@@ -670,3 +670,26 @@ legend { padding: 0 .4em; font-weight: 700; }
 .gift-left b { color: #c0392b; }
 .coupon-offer { font-size: .82rem; background: #fffaf0; border: 1px dashed #d9a441; border-radius: 6px; padding: 5px 8px; margin: 8px 0 0; }
 @media (max-width: 640px) { .gift-side { justify-items: start; } }
+
+/* 訂單進度／物流追蹤 */
+.ship-box h3 { margin-bottom: 14px; }
+.ship-steps { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 0 0 16px; padding: 0; counter-reset: s; }
+.ship-steps li { position: relative; text-align: center; padding-top: 34px; font-size: .9rem; color: var(--muted); counter-increment: s; }
+.ship-steps li::before { content: counter(s); position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 26px; height: 26px; line-height: 26px; border-radius: 50%; background: #e7e7e7; color: #777; font-weight: 700; font-size: .8rem; z-index: 1; }
+.ship-steps li::after { content: ''; position: absolute; top: 12px; left: -50%; width: 100%; height: 3px; background: #e7e7e7; }
+.ship-steps li:first-child::after { display: none; }
+.ship-steps li.done { color: inherit; }
+.ship-steps li.done::before { content: '✓'; background: #0f7a3d; color: #fff; }
+.ship-steps li.done::after { background: #0f7a3d; }
+.ship-steps li.now b { color: #0f7a3d; }
+.ship-steps b { display: block; }
+.ship-steps span { display: block; font-size: .72rem; color: var(--muted); min-height: 1em; }
+.ship-track { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 12px 14px; background: #f6f8f6; border-radius: 10px; margin-bottom: 8px; }
+.ship-track > div { display: flex; flex-direction: column; }
+.ship-track b { font-size: 1.02rem; }
+.ship-track .ship-no { font-family: ui-monospace, Menlo, monospace; letter-spacing: .03em; }
+.ship-track > div:nth-child(2) { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.ship-track > div:nth-child(2) .muted { flex-basis: 100%; }
+.ship-track .btn { margin-left: auto; }
+.ship-received { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
+@media (max-width: 560px) { .ship-track .btn { margin-left: 0; width: 100%; } .ship-steps li { font-size: .8rem; } }

@@ -34,7 +34,7 @@
           <td><a href="/admin/orders/<%= o.id %>"><b><%= o.name %></b></a></td>
           <td class="nowrap muted"><%= o.created_at.slice(5, 16) %></td>
           <td><%= o.customer_name %><div class="faint small"><%= o.phone %></div></td>
-          <td class="small"><%= SHIPPING[o.shipping_method] %><% if (o.tracking_number) { %><div class="faint"><%= o.tracking_number %></div><% } %></td>
+          <td class="small"><%= SHIPPING[o.shipping_method] %><% if (o.tracking_number) { %><div class="faint"><%= CARRIERS[o.carrier] ? CARRIERS[o.carrier].name + ' ' : '' %><%= o.tracking_number %></div><% } %><% if (o.received_at) { %><span class="lbl lbl-ok">已確認收貨</span><% } %></td>
           <td class="small"><span class="st st-<%= o.payment_status %>"><%= PAYMENT_STATUS[o.payment_status] %></span><div class="faint"><%= (PAYMENTS[o.payment_method] || '').split('（')[0].split('／')[0] %></div><% if (o.transfer_report && o.payment_status === 'unpaid') { %><span class="lbl lbl-ok">已回報匯款</span><% } %><% if (o.coupon_code) { %><div class="faint">券 <%= o.coupon_code %></div><% } %></td>
           <td><%- include('_status', { s: o.status }) %></td>
           <td class="r num"><%= o.item_count %></td>

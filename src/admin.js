@@ -12,6 +12,7 @@ const geo = require('./geo');
 const coupons = require('./coupons');
 const payments = require('./payments');
 const members = require('./members');
+const shipping = require('./shipping');
 
 const router = express.Router();
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -59,6 +60,9 @@ router.use((req, res, next) => {
     INVOICES,
     SHIPPING,
     payInfo: payments.paymentInfo,
+    CARRIERS: shipping.CARRIERS,
+    trackInfo: shipping.trackInfo,
+    autoCompleteAt: shipping.autoCompleteAt,
     isEcpay: payments.isEcpay,
     couponText: coupons.describe,
   });
@@ -281,7 +285,7 @@ router.get('/orders/:id', (req, res, next) => {
   res.render('admin/order', { title: '訂單 ' + o.name, o, history });
 });
 // 變更訂單狀態（處理庫存、時間戳記、操作紀錄）
-function changeOrder(req, o, { status = o.status, payment = o.payment_status, tracking, adminNote }) {
+function changeOrder(req, o, { status = o.status, payment = o.payment_status, tracking, carrier, adminNote }) {
   const changes = [];
   tx(() => {
     if (status === 'cancelled' && o.status !== 'cancelled') {
@@ -292,23 +296,24 @@ function changeOrder(req, o, { status = o.status, payment = o.payment_status, tr
       coupons.reuse(o.coupon_code);
     }
     run(
-      `UPDATE orders SET status = ?, payment_status = ?, tracking_number = ?, admin_note = ?,
+      `UPDATE orders SET status = ?, payment_status = ?, tracking_number = ?, carrier = ?, admin_note = ?,
         paid_at = CASE WHEN ? = 'paid' AND paid_at IS NULL THEN datetime('now','localtime') ELSE paid_at END,
         shipped_at = CASE WHEN ? IN ('shipped','completed') AND shipped_at IS NULL THEN datetime('now','localtime') ELSE shipped_at END,
         updated_at = datetime('now','localtime') WHERE id = ?`,
-      status, payment, tracking ?? o.tracking_number, adminNote ?? o.admin_note, payment, status, o.id
+      status, payment, tracking ?? o.tracking_number, carrier !== undefined && (carrier === '' || shipping.CARRIERS[carrier]) ? carrier || null : o.carrier, adminNote ?? o.admin_note, payment, status, o.id
     );
   });
   if (status !== o.status) changes.push(`狀態：${ORDER_STATUS[o.status]} → ${ORDER_STATUS[status]}`);
   if (payment !== o.payment_status) changes.push(`付款：${PAYMENT_STATUS[o.payment_status]} → ${PAYMENT_STATUS[payment]}`);
   if (tracking != null && (tracking || '') !== (o.tracking_number || '')) changes.push(`物流單號：${tracking}`);
+  if (carrier !== undefined && (carrier || null) !== (o.carrier || null) && (carrier === '' || shipping.CARRIERS[carrier])) changes.push(`貨運：${shipping.CARRIERS[carrier]?.name || '未指定'}`);
   if (changes.length) log(req, '更新訂單', `${o.name} ${changes.join('；')}`);
   return changes;
 }
 
 const ACTIONS = {
   confirm_payment: (o) => ({ payment: 'paid', status: o.status === 'pending' ? 'paid' : o.status }),
-  ship: (o, b) => ({ status: 'shipped', tracking: b.tracking_number ?? o.tracking_number }),
+  ship: (o, b) => ({ status: 'shipped', tracking: b.tracking_number ?? o.tracking_number, carrier: b.carrier ?? undefined }),
   complete: (o) => ({ status: 'completed', payment: o.payment_method === 'cod' ? 'paid' : o.payment_status }),
   cancel: () => ({ status: 'cancelled' }),
 };
@@ -352,7 +357,7 @@ router.post('/orders/:id', (req, res, next) => {
   if (!o) return next();
   const status = ORDER_STATUS[req.body.status] ? req.body.status : o.status;
   const payment = PAYMENT_STATUS[req.body.payment_status] ? req.body.payment_status : o.payment_status;
-  changeOrder(req, o, { status, payment, tracking: req.body.tracking_number, adminNote: req.body.admin_note });
+  changeOrder(req, o, { status, payment, tracking: req.body.tracking_number, carrier: req.body.carrier, adminNote: req.body.admin_note });
   flash(req, 'success', '訂單已更新');
   res.redirect('/admin/orders/' + o.id);
 });
@@ -919,7 +924,7 @@ const SETTING_GROUPS = [
   ['社群連結', [['line_id', 'LINE 官方帳號 ID'], ['line_url', 'LINE 加好友網址'], ['facebook_url', 'Facebook 網址'], ['instagram_url', 'Instagram 網址']]],
   ['運費與出貨', [
     ['shipping_home', '宅配運費（元）', 'number'], ['shipping_cvs', '超商取貨運費（元）', 'number'], ['free_shipping_threshold', '免運門檻（元）', 'number'],
-    ['ship_days', '付款後出貨天數（例：1–3）'], ['delivery_days', '宅配到貨天數（例：1–2）'], ['low_stock_threshold', '低庫存提醒數量', 'number'],
+    ['ship_days', '付款後出貨天數（例：1–3）'], ['auto_complete_days', '出貨後幾天自動完成訂單（顧客沒按「已收到」時；0 = 不自動）', 'number'], ['delivery_days', '宅配到貨天數（例：1–2）'], ['low_stock_threshold', '低庫存提醒數量', 'number'],
   ]],
   ['Google 匯入', [
     ['google_api_key', 'Google API 金鑰（公開試算表用）', 'password'],
