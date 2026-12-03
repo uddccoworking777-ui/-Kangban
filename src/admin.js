@@ -891,7 +891,7 @@ router.post(
 );
 
 // ---------- 付款方式（獨立一頁） ----------
-const PAY_METHODS = ['card', 'ecpay_atm', 'ecpay_cvs', 'atm', 'cod'];
+const PAY_METHODS = ['card', 'ecpay_atm', 'atm', 'cod'];
 router.get('/payments', ownerOnly, (req, res) => {
   const counts = Object.fromEntries(all("SELECT payment_method AS m, COUNT(*) AS n FROM orders WHERE status != 'cancelled' GROUP BY payment_method").map((r) => [r.m, r.n]));
   res.render('admin/payments', { title: '付款方式', s: settings(), methods: PAY_METHODS, counts, mode: payments.payMode() });

@@ -10,20 +10,12 @@
         <span>繳費期限</span><span><%= pinfo.expire %></span>
       </div>
       <p class="small">這個帳號只給這筆訂單使用，轉帳後系統會自動對帳，<b>不需要回報</b>。</p>
-    <% } else if (order.payment_method === 'ecpay_cvs' && pinfo.payment_no) { %>
-      <h3>請到超商繳費</h3>
-      <div class="kv">
-        <span>繳費代碼</span><span><b><%= pinfo.payment_no %></b></span>
-        <span>應付金額</span><span><b><%= money(order.total) %></b></span>
-        <span>繳費期限</span><span><%= pinfo.expire %></span>
-      </div>
-      <p class="small">到 7-11（ibon）、全家（FamiPort）、萊爾富、OK 超商機台輸入繳費代碼，列印繳費單後到櫃檯付款。繳費完成後系統會自動確認。</p>
     <% } else { %>
       <h3>尚未付款</h3>
-      <p class="small">您選擇「<%= payments[order.payment_method] %>」，應付 <strong><%= money(order.total) %></strong>。<%= order.payment_method === 'card' ? '請按下方按鈕前往綠界安全付款頁刷卡。' : '請按下方按鈕取得繳費資訊。' %></p>
+      <p class="small">您選擇「<%= payments[order.payment_method] %>」，應付 <strong><%= money(order.total) %></strong>。<%= order.payment_method === 'card' ? '請按下方按鈕前往綠界安全付款頁刷卡。' : '請按下方按鈕取得專屬轉帳帳號。' %></p>
     <% } %>
     <% if (typeof canOnlinePay === 'undefined' || canOnlinePay) { %>
-      <a class="btn btn-primary" href="/shop/pay/<%= order.id %>"><%= order.payment_method === 'card' ? '前往刷卡付款' : (pinfo.v_account || pinfo.payment_no ? '重新取得繳費資訊' : '取得繳費資訊') %></a>
+      <a class="btn btn-primary" href="/shop/pay/<%= order.id %>"><%= order.payment_method === 'card' ? '前往刷卡付款' : (pinfo.v_account ? '重新取得轉帳帳號' : '取得轉帳帳號') %></a>
     <% } else { %><p class="small muted">線上付款暫時無法使用，請 <a href="/contactus">聯絡客服</a>。</p><% } %>
   </div>
 <% } %>

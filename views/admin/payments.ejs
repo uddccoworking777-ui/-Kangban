@@ -1,6 +1,6 @@
 <%- include('_top') %>
-<% const LABEL = { card: '信用卡', ecpay_atm: 'ATM 虛擬帳號', ecpay_cvs: '超商代碼繳費', atm: '銀行匯款', cod: '超商取貨付款' };
-   const NOTE = { card: '綠界・自動入帳', ecpay_atm: '綠界・自動對帳', ecpay_cvs: '綠界・自動對帳', atm: '自己對帳・顧客回報後五碼', cod: '取貨時付現・需選超商取貨' };
+<% const LABEL = { card: '信用卡', ecpay_atm: 'ATM 虛擬帳號', atm: '銀行匯款', cod: '超商取貨付款' };
+   const NOTE = { card: '綠界・自動入帳', ecpay_atm: '綠界・自動對帳', atm: '自己對帳・顧客回報後五碼', cod: '取貨時付現・需選超商取貨' };
    const hasKeys = s.ecpay_merchant_id && s.ecpay_hash_key && s.ecpay_hash_iv; %>
 <form method="post" class="pay-admin">
   <input type="hidden" name="_csrf" value="<%= csrf %>">

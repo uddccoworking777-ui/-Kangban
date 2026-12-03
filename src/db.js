@@ -163,7 +163,6 @@ const DEFAULT_SETTINGS = {
   refund_days: '7',
   pay_card: '1',
   pay_ecpay_atm: '1',
-  pay_ecpay_cvs: '1',
   pay_atm: '1',
   pay_cod: '1',
   pay_mode: 'simulate', // simulate = 模擬付款（不扣款）；live = 啟用綠界收款

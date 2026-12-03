@@ -1,4 +1,4 @@
-// 付款：綠界 ECPay（信用卡、ATM 虛擬帳號、超商代碼）＋ 銀行匯款回報
+// 付款：綠界 ECPay（信用卡、ATM 虛擬帳號）＋ 銀行匯款回報
 const crypto = require('crypto');
 const express = require('express');
 const { get, run, settings } = require('./db');
@@ -6,7 +6,7 @@ const { PAYMENTS } = require('./constants');
 
 const ENDPOINT = 'https://payment.ecpay.com.tw/Cashier/AioCheckOut/V5';
 // 我們的付款代碼 → 綠界 ChoosePayment
-const ECPAY_METHOD = { card: 'Credit', ecpay_atm: 'ATM', ecpay_cvs: 'CVS' };
+const ECPAY_METHOD = { card: 'Credit', ecpay_atm: 'ATM' };
 const isEcpay = (code) => Boolean(ECPAY_METHOD[code]);
 
 // 付款模式只有一個開關：simulate（模擬，不會真的扣款）／live（啟用，真的透過綠界收款）
@@ -19,7 +19,7 @@ function ecpayConfig() {
   if (payMode() !== 'live' || !c.merchantId || !c.hashKey || !c.hashIV) return null;
   return { mode: 'live', url: ENDPOINT, ...c };
 }
-// 線上付款（信用卡／ATM／超商代碼）目前能不能用
+// 線上付款（信用卡／ATM 虛擬帳號）目前能不能用
 const onlineReady = () => isSimulate() || Boolean(ecpayConfig());
 
 // 結帳頁可選的付款方式（後台可個別開關）
@@ -91,12 +91,10 @@ function ecpayForm(order, baseUrl) {
   };
   if (p.ChoosePayment === 'Credit') p.OrderResultURL = `${baseUrl}/pay/ecpay/result`;
   else {
-    // ATM／超商代碼：取號後綠界通知我們繳費資訊，並把顧客導回網站
+    // ATM 虛擬帳號：取號後綠界通知我們帳號，並把顧客導回網站
     p.PaymentInfoURL = `${baseUrl}/pay/ecpay/info`;
     p.ClientRedirectURL = `${baseUrl}/pay/ecpay/result`;
-    const days = Math.max(1, Math.min(60, Number(s.payment_deadline_days) || 3));
-    if (p.ChoosePayment === 'ATM') p.ExpireDate = String(days);
-    else p.StoreExpireDate = String(days * 1440); // 分鐘
+    p.ExpireDate = String(Math.max(1, Math.min(60, Number(s.payment_deadline_days) || 3)));
   }
   p.CheckMacValue = checkMac(p, cfg);
   return { url: cfg.url, fields: p };
@@ -141,12 +139,12 @@ function handleEcpay(b) {
       );
       sysLog(order, `付款成功（${b.PaymentType || ''}，綠界交易 ${b.TradeNo || ''}）${b.SimulatePaid === '1' ? '［測試模擬］' : ''}`);
     }
-  } else if ((code === '2' && b.vAccount) || (code === '10100073' && b.PaymentNo)) {
-    // ATM 取號成功／超商代碼取號成功：記下繳費資訊給顧客看
-    const fresh = code === '2' ? info.v_account !== b.vAccount : info.payment_no !== b.PaymentNo;
-    Object.assign(info, code === '2' ? { bank_code: b.BankCode, v_account: b.vAccount } : { payment_no: b.PaymentNo }, { expire: b.ExpireDate, type: b.PaymentType });
+  } else if (code === '2' && b.vAccount) {
+    // ATM 虛擬帳號取號成功：記下帳號給顧客看
+    const fresh = info.v_account !== b.vAccount;
+    Object.assign(info, { bank_code: b.BankCode, v_account: b.vAccount, expire: b.ExpireDate, type: b.PaymentType });
     run('UPDATE orders SET payment_info = ? WHERE id = ?', JSON.stringify(info), order.id);
-    if (fresh) sysLog(order, code === '2' ? `ATM 虛擬帳號取號：(${b.BankCode}) ${b.vAccount}，期限 ${b.ExpireDate}` : `超商繳費代碼：${b.PaymentNo}，期限 ${b.ExpireDate}`);
+    if (fresh) sysLog(order, `ATM 虛擬帳號取號：(${b.BankCode}) ${b.vAccount}，期限 ${b.ExpireDate}`);
   } else if (code !== '1') {
     sysLog(order, `付款未完成（${code} ${b.RtnMsg || ''}）`);
   }
