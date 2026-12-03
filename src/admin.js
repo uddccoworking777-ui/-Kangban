@@ -79,6 +79,22 @@ const hasAdmins = () => get('SELECT COUNT(*) AS n FROM admins').n > 0;
   console.log(`已依環境變數建立管理員帳號：${email}`);
 })();
 
+// 測試用客戶帳號：每次啟動時若不存在就自動建立（資料重置後也會再出現），方便測試會員、折價券、結帳
+// 可用環境變數 TEST_USER_EMAIL / TEST_USER_PASSWORD 改帳密；TEST_USER=off 不建立
+(function seedTestCustomer() {
+  if (String(process.env.TEST_USER || '').toLowerCase() === 'off') return;
+  const email = String(process.env.TEST_USER_EMAIL || 'test@example.com').trim();
+  const password = String(process.env.TEST_USER_PASSWORD || 'test1234');
+  if (password.length < 8) return console.warn('TEST_USER_PASSWORD 至少要 8 個字元，未建立測試客戶帳號');
+  if (get('SELECT 1 FROM customers WHERE email = ?', email)) return;
+  run(
+    `INSERT INTO customers (name, email, phone, zip, city, street, note, password, registered_at)
+     VALUES ('測試客戶', ?, '0900000000', '100', '台北市', '中正區測試路1號', '測試用帳號（系統自動建立）', ?, datetime('now','localtime'))`,
+    email, hashPassword(password)
+  );
+  console.log(`已建立測試客戶帳號：${email}`);
+})();
+
 router.get('/setup', (req, res) => {
   if (hasAdmins()) return res.redirect('/admin/login');
   res.render('admin/login', { title: '建立管理員帳號', mode: 'setup', error: null, form: {} });

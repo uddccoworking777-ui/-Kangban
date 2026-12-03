@@ -27,3 +27,8 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      # 測試用客戶帳號（不填就用 test@example.com / test1234；填 TEST_USER=off 不建立）
+      - key: TEST_USER_EMAIL
+        sync: false
+      - key: TEST_USER_PASSWORD
+        sync: false
