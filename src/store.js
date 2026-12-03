@@ -139,10 +139,10 @@ async function signup({ name, email, password }) {
   if (existing?.password) throw new Error('此 Email 已註冊，請直接登入');
   if (existing) {
     // 之前以訪客身分下單過：直接把帳號開通，歷史訂單會自動帶入
-    run('UPDATE customers SET name = ?, password = ? WHERE id = ?', name, hashPassword(password), existing.id);
+    run("UPDATE customers SET name = ?, password = ?, registered_at = datetime('now','localtime') WHERE id = ?", name, hashPassword(password), existing.id);
     return publicUser({ ...existing, name });
   }
-  const r = run('INSERT INTO customers (name, email, password) VALUES (?, ?, ?)', name, email, hashPassword(password));
+  const r = run("INSERT INTO customers (name, email, password, registered_at) VALUES (?, ?, ?, datetime('now','localtime'))", name, email, hashPassword(password));
   return publicUser({ id: Number(r.lastInsertRowid), name, email });
 }
 
@@ -207,7 +207,7 @@ function createOrder({ customer, lines, shipping, payment, invoice, note, custom
     let discount = 0;
     let couponCode = null;
     if (coupon?.code) {
-      const q = coupons.quote(coupon.code, { subtotal, email: customer.email });
+      const q = coupons.quote(coupon.code, { subtotal, email: customer.email, customerId });
       if (q.error) throw new CouponError(q.error);
       if (q.discount !== (coupon.discount || 0) || q.freeShip !== Boolean(coupon.freeShip)) throw new CouponError('折價券內容已變更，請重新確認金額');
       if (!coupons.consume(q.coupon.code)) throw new CouponError('此折價券已被使用完畢');

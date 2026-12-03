@@ -1,3 +1,5 @@
+// 時間一律用台灣時間（訂單時間、新會員折價券期限等；Render 等主機預設是 UTC）
+process.env.TZ ||= 'Asia/Taipei';
 require('dotenv').config();
 const path = require('path');
 const crypto = require('crypto');
@@ -298,19 +300,20 @@ function renderCheckout(res, data, status = 200) {
   const f = data.form || {};
   let coupon = null;
   if (f.coupon) {
-    const q = coupons.quote(f.coupon, { subtotal: data.subtotal, email: f.email });
+    const q = coupons.quote(f.coupon, { subtotal: data.subtotal, email: f.email, customerId: res.locals.user?.customerId });
     coupon = q.error ? { code: coupons.normCode(f.coupon), error: q.error } : { code: q.coupon.code, discount: q.discount, freeShip: q.freeShip, label: q.label };
   }
   const md = members.memberDiscount(res.locals.user?.customerId, data.subtotal);
   const member = md.level ? { discount: md.discount, label: md.label, name: md.level.tier.name } : null;
-  res.status(status).render('pages/checkout', { title: '結帳', member, tiersOn: members.enabled(), bestTier: members.discountText(Math.max(...members.tiers().map((t) => t.discount))), payments: payments.paymentOptions(), paySimulate: payments.isSimulate(), hints: PAYMENT_HINTS, invoices: INVOICES, errors: {}, coupon, ...data });
+  const offers = coupons.newMemberOffers(res.locals.user?.customerId);
+  res.status(status).render('pages/checkout', { title: '結帳', member, offers, tiersOn: members.enabled(), bestTier: members.discountText(Math.max(...members.tiers().map((t) => t.discount))), payments: payments.paymentOptions(), paySimulate: payments.isSimulate(), hints: PAYMENT_HINTS, invoices: INVOICES, errors: {}, coupon, ...data });
 }
 // 結帳頁「套用折價券」（只試算，下單時才真的使用）
 app.post(
   '/shop/coupon',
   ah(async (req, res) => {
     const { subtotal } = await cartDetails(req.session.cart);
-    const q = coupons.quote(req.body.code, { subtotal, email: String(req.body.email || '').trim() });
+    const q = coupons.quote(req.body.code, { subtotal, email: String(req.body.email || '').trim(), customerId: req.session.user?.customerId });
     if (q.error) return res.status(400).json({ error: q.error });
     res.json({ code: q.coupon.code, discount: q.discount, freeShip: q.freeShip, label: q.label });
   })
@@ -346,7 +349,7 @@ app.post(
     if (!f.agree) errors.agree = '請閱讀並同意購物須知與退換貨政策';
     let cq = null;
     if (f.coupon) {
-      cq = coupons.quote(f.coupon, { subtotal, email: f.email });
+      cq = coupons.quote(f.coupon, { subtotal, email: f.email, customerId: req.session.user?.customerId });
       if (cq.error) errors.coupon = cq.error;
     }
     if (Object.keys(errors).length) return renderCheckout(res, { lines, subtotal, form: f, errors }, 400);
@@ -517,7 +520,8 @@ app.post(
     const { cart, compare } = req.session;
     req.session.regenerate(() => {
       Object.assign(req.session, { user, cart, compare });
-      flash(req, 'success', '註冊成功，歡迎加入！');
+      const gift = coupons.newMemberOffers(user.customerId)[0];
+      flash(req, 'success', gift ? `註冊成功，歡迎加入！送您新會員禮：結帳輸入「${gift.code}」${coupons.describe(gift)}，${gift.window.deadline} 前有效` : '註冊成功，歡迎加入！');
       res.redirect(safeRedirect(req.body.redirect));
     });
   })
@@ -538,7 +542,7 @@ app.get(
   ah(async (req, res) => {
     const id = req.session.user.customerId;
     const [customer, orders] = await Promise.all([store.getCustomer(id), store.listOrders(id)]);
-    res.render('pages/account', { title: '我的帳戶', customer, orders, states: store.ORDER_STATUS, lv: members.levelOf(id), tiersOn: members.enabled(), discountText: members.discountText });
+    res.render('pages/account', { title: '我的帳戶', customer, orders, states: store.ORDER_STATUS, lv: members.levelOf(id), tiersOn: members.enabled(), discountText: members.discountText, offers: coupons.newMemberOffers(id) });
   })
 );
 app.post(

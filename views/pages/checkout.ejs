@@ -75,6 +75,7 @@
           <input id="co-coupon" name="coupon" value="<%= coupon ? coupon.code : '' %>" placeholder="輸入折價券代碼" autocomplete="off" autocapitalize="characters" spellcheck="false">
           <button type="button" class="btn btn-outline btn-sm" data-coupon-apply>套用</button>
         </div>
+        <% if (offers.length && !(coupon && !coupon.error)) { %><p class="coupon-offer">🎁 您有新會員禮：輸入 <b><%= offers[0].code %></b>，<%= couponText(offers[0]) %>（剩 <%= offers[0].window.daysLeft %> 天）</p><% } %>
         <p class="coupon-msg <%= coupon && coupon.error || errors.coupon ? 'err' : 'ok' %>" data-coupon-msg><%= errors.coupon || (coupon && (coupon.error || '已套用：' + coupon.label)) || '' %></p>
       </div>
       <button class="btn btn-primary btn-lg btn-block">確認下單</button>

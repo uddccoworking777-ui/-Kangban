@@ -23,6 +23,26 @@
     <p class="member-note">累計消費以已付款訂單的商品金額計算（不含運費），訂單取消或退款不列入。</p>
   </section>
   <% } %>
+  <% if (offers.length) { %>
+  <section class="gift-list" id="coupons">
+    <h3>我的折價券</h3>
+    <% offers.forEach(o => { %>
+      <div class="gift">
+        <div class="gift-main">
+          <span class="gift-tag">新會員禮</span>
+          <b class="gift-title"><%= couponText(o) %></b>
+          <% if (o.description) { %><p><%= o.description %></p><% } %>
+          <p class="gift-cond"><%= o.conditions.slice(1).join('・') %></p>
+        </div>
+        <div class="gift-side">
+          <span>結帳時輸入</span>
+          <code class="gift-code"><%= o.code %></code>
+          <span class="gift-left">剩 <b><%= o.window.daysLeft %></b> 天・<%= o.window.deadline %> 到期</span>
+        </div>
+      </div>
+    <% }) %>
+  </section>
+  <% } %>
   <div class="cart-layout">
     <section id="orders">
       <h3>我的訂單</h3>

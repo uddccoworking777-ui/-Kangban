@@ -106,6 +106,10 @@ addColumn('orders', 'discount', 'REAL NOT NULL DEFAULT 0');
 addColumn('orders', 'member_discount', 'REAL NOT NULL DEFAULT 0'); // 會員等級折扣
 addColumn('orders', 'member_level', 'TEXT'); // 下單當時的會員等級名稱
 addColumn('customers', 'level_override', 'INTEGER'); // 後台手動指定的保底等級（0–3）
+addColumn('customers', 'registered_at', 'TEXT'); // 註冊成為會員的時間（新會員折價券從這裡開始算天數）
+addColumn('coupons', 'new_member_days', 'INTEGER'); // 新會員專屬：註冊後幾天內可用（NULL = 所有人）
+addColumn('coupons', 'description', 'TEXT'); // 給顧客看的說明
+db.exec("UPDATE customers SET registered_at = created_at WHERE password IS NOT NULL AND registered_at IS NULL");
 addColumn('orders', 'coupon_code', 'TEXT');
 addColumn('orders', 'payment_ref', 'TEXT'); // 綠界交易編號（MerchantTradeNo）
 addColumn('orders', 'payment_info', 'TEXT'); // 綠界回傳資訊（JSON）：虛擬帳號、繳費代碼、交易序號

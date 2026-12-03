@@ -17,7 +17,59 @@
     <label><%= prefix === 'batch' ? '每張可用次數' : '總共可用次數（留空 = 不限）' %><input type="number" name="usage_limit" min="1" value="<%= val('usage_limit', prefix === 'batch' ? 1 : '') ?? '' %>"></label>
     <label>每位顧客可用次數（留空 = 不限）<input type="number" name="per_customer" min="1" value="<%= val('per_customer', 1) ?? '' %>"></label>
   </div>
+  <% const nm = f.new_member != null ? f.new_member === '1' : Boolean(e.new_member_days); %>
+  <div class="nm-box">
+    <label class="check"><input type="checkbox" name="new_member" value="1" <%= nm ? 'checked' : '' %> data-nm> 新會員專屬（從每位顧客註冊會員那天開始自動計算）</label>
+    <label data-nm-days <%= nm ? '' : 'hidden' %>>註冊後幾天內可用<input type="number" name="new_member_days" min="1" max="365" value="<%= f.new_member_days || e.new_member_days || 7 %>"></label>
+    <p class="hint">勾選後只有登入的會員能用，而且每個人的期限都不一樣：例如 12/1 註冊的人 12/8 前可用、12/5 註冊的人 12/12 前可用。不用手動發代碼，會員註冊後會在「我的帳戶」和結帳頁自動看到這張券。</p>
+  </div>
+  <label>給顧客看的說明（選填，顯示在「我的帳戶」）<input name="description" value="<%= val('description') %>" maxlength="200" placeholder="例：歡迎加入！首次購物滿 500 現折 100"></label>
 <% } %>
+
+<details class="card guide" <%= rows.length ? '' : 'open' %>>
+  <summary><b>折價券使用說明</b> <span class="muted small">第一次用請先看這裡</span></summary>
+  <div class="guide-grid">
+    <section>
+      <h3>1. 三種優惠方式</h3>
+      <ul>
+        <li><b>折抵金額</b>：直接折幾元。例：折 100 元，訂單 NT$800 → 付 NT$700。折抵不會超過商品金額。</li>
+        <li><b>打折</b>：填折扣 %。10 = 9 折、15 = 85 折、20 = 8 折。可設「最多折抵」避免大單折太多（例：85 折最多折 200 元）。</li>
+        <li><b>免運費</b>：這筆訂單運費變 0。</li>
+      </ul>
+    </section>
+    <section>
+      <h3>2. 使用條件（都可以留空 = 不限制）</h3>
+      <ul>
+        <li><b>最低消費</b>：商品金額（不含運費）滿多少才能用。</li>
+        <li><b>開始／結束日期</b>：活動期間，以台灣時間的日期計算，結束日當天仍可使用。</li>
+        <li><b>總共可用次數</b>：這個代碼全部顧客加起來能用幾次，例如「限量 100 名」。</li>
+        <li><b>每位顧客可用次數</b>：同一個 Email 能用幾次，預設 1 次。</li>
+        <li><b>新會員專屬</b>：從每位顧客<b>註冊會員</b>那一刻開始，自動計算 N 天內可用，過期系統會自動擋下，不用手動處理。</li>
+      </ul>
+    </section>
+    <section>
+      <h3>3. 兩種發放方式</h3>
+      <ul>
+        <li><b>建立一張代碼</b>：一個代碼大家共用，適合公開活動，例如在 LINE、FB 公告「輸入 SUMMER 打 9 折」。</li>
+        <li><b>批次產生</b>：一次產生很多組不重複的隨機代碼，每組只能用一次，適合印在贈品卡、發給特定顧客、合作夥伴。產生後按「下載 CSV」取得清單。</li>
+      </ul>
+    </section>
+    <section>
+      <h3>4. 顧客怎麼用、系統怎麼算</h3>
+      <ul>
+        <li>顧客在結帳頁「折價券」欄輸入代碼按「套用」，馬上看到折扣後金額；不符合條件會顯示原因（例如「還差 NT$71」）。</li>
+        <li>每筆訂單只能用一張折價券，但可以和<b>會員等級折扣</b>一起使用。</li>
+        <li>免運門檻以「折扣後」的商品金額計算。</li>
+        <li>訂單<b>取消</b>時，這張券的使用次數會自動還回去，顧客可以再用。</li>
+        <li>用過的券不能刪除（保留紀錄），可以按「停用」。點「已用／上限」的數字可以看到用了這張券的訂單。</li>
+      </ul>
+    </section>
+    <section>
+      <h3>5. 預設的新會員禮</h3>
+      <p class="small">系統已建立 <b>NEW100</b>（新會員見面禮）：註冊後 7 天內，滿 NT$500 折 NT$100，每人 1 次。顧客註冊成功時會看到提示，「我的帳戶」也會顯示倒數天數。可以直接編輯金額、天數，或按「停用」。</p>
+    </section>
+  </div>
+</details>
 
 <div class="card"><div class="stats">
   <div><span>折價券</span><b><%= pg.total %></b><small>目前篩選條件</small></div>
@@ -42,7 +94,7 @@
           <% if (!rows.length) { %><tr><td colspan="6" class="muted center">還沒有折價券，從右邊建立第一張。</td></tr><% } %>
           <% rows.forEach(c => { const today = new Date().toISOString().slice(0, 10); const expired = c.ends_at && c.ends_at < today; const full = c.usage_limit != null && c.used_count >= c.usage_limit; %><tr>
             <td><strong class="mono"><%= c.code %></strong><% if (c.name) { %><div class="faint small"><%= c.name %></div><% } %></td>
-            <td class="small"><%= couponText(c) %><% if (c.per_customer) { %><div class="faint">每人 <%= c.per_customer %> 次</div><% } %></td>
+            <td class="small"><%= couponText(c) %><% if (c.new_member_days) { %> <span class="lbl lbl-warn">新會員 <%= c.new_member_days %> 天內</span><% } %><% if (c.per_customer) { %><div class="faint">每人 <%= c.per_customer %> 次</div><% } %></td>
             <td class="small nowrap"><%= c.starts_at || '即日起' %><br><span class="faint">至</span> <%= c.ends_at || '不限' %></td>
             <td class="r num"><% if (c.used_count) { %><a href="/admin/orders?coupon=<%= encodeURIComponent(c.code) %>"><%= c.used_count %></a><% } else { %>0<% } %> / <%= c.usage_limit ?? '∞' %></td>
             <td><% if (!c.active) { %><span class="lbl">已停用</span><% } else if (expired) { %><span class="lbl lbl-bad">已過期</span><% } else if (full) { %><span class="lbl lbl-warn">已用完</span><% } else { %><span class="lbl lbl-ok">可使用</span><% } %></td>
@@ -126,6 +178,8 @@ document.querySelectorAll('[data-coupon-form]').forEach((form) => {
   };
   sel.addEventListener('change', sync);
   sync();
+  const nm = form.querySelector('[data-nm]');
+  nm?.addEventListener('change', () => (form.querySelector('[data-nm-days]').hidden = !nm.checked));
 });
 </script>
 <%- include('_bottom') %>

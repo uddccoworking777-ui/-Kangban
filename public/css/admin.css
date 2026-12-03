@@ -356,3 +356,9 @@ details.card > summary::-webkit-details-marker { display: none; }
 .tier-tag.t4 { background: #2f3e46; }
 .tier-table input { max-width: 160px; }
 .tier-box { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; margin: 10px 0; display: grid; gap: 8px; }
+.nm-box { border: 1px dashed #e0c27a; background: #fffaf0; border-radius: var(--r); padding: 8px 12px; margin: 6px 0 10px; }
+.nm-box .hint { margin: 4px 0 0; }
+.guide > summary { cursor: pointer; }
+.guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 28px; margin-top: 10px; }
+.guide h3 { font-size: 14px; margin: 10px 0 6px; }
+.guide ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
