@@ -181,7 +181,7 @@ function logAdmin(admin, action, detail = '') {
 class StockError extends Error {}
 class CouponError extends Error {}
 
-function createOrder({ customer, lines, shipping, payment, invoice, note, customerId, source, coupon }) {
+function createOrder({ customer, lines, shipping, payment, invoice, note, customerId, source, coupon, member }) {
   return tx(() => {
     // 檢查並扣庫存
     for (const l of lines) {
@@ -214,14 +214,15 @@ function createOrder({ customer, lines, shipping, payment, invoice, note, custom
       discount = q.discount;
       couponCode = q.coupon.code;
     }
-    const total = Math.max(0, subtotal - discount) + shipping.fee;
+    const memberDiscount = Math.min(Math.max(0, Math.round(member?.discount || 0)), Math.max(0, subtotal - discount));
+    const total = Math.max(0, subtotal - discount - memberDiscount) + shipping.fee;
     const r = run(
       `INSERT INTO orders (customer_id, customer_name, email, phone, zip, city, street, cvs_store, shipping_method, shipping_fee,
-        payment_method, invoice_type, invoice_detail, vat, company_name, note, subtotal, total, access_token, source, discount, coupon_code)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        payment_method, invoice_type, invoice_detail, vat, company_name, note, subtotal, total, access_token, source, discount, coupon_code, member_discount, member_level)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       cid, customer.name, customer.email, customer.phone, customer.zip || '', customer.city || '', customer.street || '', customer.cvsStore || '',
       shipping.code, shipping.fee, payment.code, invoice.code, invoice.detail || '', invoice.vat || '', invoice.companyName || '',
-      note || '', subtotal, total, crypto.randomBytes(16).toString('hex'), source || null, discount, couponCode
+      note || '', subtotal, total, crypto.randomBytes(16).toString('hex'), source || null, discount, couponCode, memberDiscount, member?.level || null
     );
     const orderId = Number(r.lastInsertRowid);
     run('UPDATE orders SET name = ? WHERE id = ?', 'S' + String(orderId).padStart(5, '0'), orderId);

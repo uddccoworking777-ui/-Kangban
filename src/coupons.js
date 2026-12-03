@@ -2,6 +2,11 @@
 const crypto = require('crypto');
 const { all, get, run } = require('./db');
 
+function discountText(pct) {
+  const v = Math.round((100 - Number(pct)) * 10) / 10;
+  return (v % 10 === 0 ? String(v / 10) : String(v).replace('.', '')) + ' 折';
+}
+
 const TYPES = { amount: '折抵金額', percent: '打折', free_ship: '免運費' };
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 去掉容易看錯的 0/O、1/I
 const normCode = (s) => String(s || '').trim().toUpperCase().replace(/\s+/g, '');
@@ -18,8 +23,7 @@ function randomCode(len = 8) {
 function describe(c) {
   let s;
   if (c.type === 'percent') {
-    const zhe = (100 - Number(c.value)) / 10;
-    s = `打 ${String(zhe).replace(/\.0$/, '')} 折`;
+    s = '打 ' + discountText(c.value);
     if (c.max_discount) s += `（最多折 ${money(c.max_discount)}）`;
   } else if (c.type === 'free_ship') s = '免運費';
   else s = `折 ${money(c.value)}`;

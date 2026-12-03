@@ -29,13 +29,14 @@
   menu: 'M4 6h16M4 12h16M4 18h10',
   spark: 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z',
   store: 'M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6',
+  crown: 'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5zM5 19h14',
   card: 'M3 6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 10h18M7 15h4',
   ticket: 'M3 7a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4zM14 6v12',
 };
 const payBadge = settings.pay_mode === 'live' ? '' : '模擬';
 const groups = [
   [null, [['/admin', '總覽', 'home']]],
-  ['銷售', [['/admin/orders', '訂單', 'order', badge.orders], ['/admin/customers', '顧客', 'user'], ['/admin/coupons', '折價券', 'ticket'], ['/admin/messages', '客服訊息', 'inbox', badge.messages]]],
+  ['銷售', [['/admin/orders', '訂單', 'order', badge.orders], ['/admin/customers', '顧客', 'user'], ['/admin/members', '會員等級', 'crown'], ['/admin/coupons', '折價券', 'ticket'], ['/admin/messages', '客服訊息', 'inbox', badge.messages]]],
   ['商品', [['/admin/products', '商品', 'product'], ['/admin/categories', '分類', 'folder'], ['/admin/brands', '品牌', 'tag'], ['/admin/import', '匯入／匯出', 'upload']]],
   ['網站', [['/admin/cms/edit?on=1&back=/', '前台編輯', 'edit'], ['/admin/pages', '頁面', 'page'], ['/admin/menus', '選單', 'menu'], ['/admin/geo', 'AI 搜尋優化', 'spark'], ...(admin.role === 'owner' ? [['/admin/payments', '付款方式', 'card', payBadge]] : [])]],
   ...(admin.role === 'owner' ? [['系統', [['/admin/settings', '商店設定', 'cog'], ['/admin/admins', '帳號與權限', 'team'], ['/admin/logs', '操作紀錄', 'clock']]]] : []),

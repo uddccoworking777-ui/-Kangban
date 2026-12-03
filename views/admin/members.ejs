@@ -1,0 +1,35 @@
+<%- include('_top') %>
+<form method="post" class="card">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="card-head"><h2>四個等級</h2>
+    <label class="check"><input type="checkbox" name="on" value="1" <%= on ? 'checked' : '' %>> 開啟會員等級折扣</label>
+  </div>
+  <p class="small muted">會員依「累計消費金額」自動升級：只算已付款、未取消訂單的商品金額（不含運費）。退款或取消訂單，等級會自動重新計算。登入會員結帳時，會自動套用目前等級的折扣，也可以和折價券一起使用。</p>
+  <div class="table-wrap"><table class="table tier-table">
+    <thead><tr><th>等級</th><th>名稱</th><th>累計消費滿（元）</th><th>全館折扣 %</th><th>顯示為</th><th class="r">目前會員數</th></tr></thead>
+    <tbody>
+      <% tiers.forEach((t, i) => { %><tr>
+        <td><span class="tier-tag t<%= i + 1 %>">Lv.<%= i + 1 %></span></td>
+        <td><input name="name<%= i %>" value="<%= t.name %>" maxlength="20" required></td>
+        <td><% if (i === 0) { %><input value="0" disabled title="第一級為註冊即享"><span class="faint small">註冊即享</span><% } else { %><input type="number" name="min<%= i %>" min="1" step="1" value="<%= t.min %>" required><% } %></td>
+        <td><input type="number" name="discount<%= i %>" min="0" max="50" step="0.5" value="<%= t.discount %>" data-disc></td>
+        <td class="muted" data-disc-text><%= t.discount ? discountText(t.discount) : '不打折' %></td>
+        <td class="r num"><%= counts[i] %></td>
+      </tr><% }) %>
+    </tbody>
+  </table></div>
+  <p class="hint">折扣 %：5 = 95 折、10 = 9 折、0 = 不打折。</p>
+  <% if (admin.role === 'owner') { %><button class="btn btn-primary">儲存</button><% } else { %><p class="small muted">只有擁有者可以修改。</p><% } %>
+</form>
+<div class="card">
+  <h2>個別調整</h2>
+  <p class="small muted">想直接給某位顧客較高等級（例如 VIP、員工、合作夥伴）：到「顧客」打開該顧客，設定「保底等級」。顧客的實際等級會是「依消費計算」和「保底」兩者中較高的那個。</p>
+</div>
+<script>
+document.querySelectorAll('[data-disc]').forEach((inp) => inp.addEventListener('input', () => {
+  const p = Number(inp.value) || 0;
+  const v = Math.round((100 - p) * 10) / 10;
+  inp.closest('tr').querySelector('[data-disc-text]').textContent = p ? (v % 10 === 0 ? v / 10 : String(v).replace('.', '')) + ' 折' : '不打折';
+}));
+</script>
+<%- include('_bottom') %>

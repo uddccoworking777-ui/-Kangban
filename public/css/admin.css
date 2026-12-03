@@ -349,3 +349,10 @@ details.more summary { cursor: pointer; color: var(--link); font-size: 13px; mar
 details.card > summary { cursor: pointer; list-style: none; }
 details.card > summary::-webkit-details-marker { display: none; }
 .cnt:not(:empty) { white-space: nowrap; }
+/* 會員等級 */
+.tier-tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; color: #fff; background: #7d8b84; white-space: nowrap; }
+.tier-tag.t2 { background: #8f9aa4; }
+.tier-tag.t3 { background: #c19a35; }
+.tier-tag.t4 { background: #2f3e46; }
+.tier-table input { max-width: 160px; }
+.tier-box { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; margin: 10px 0; display: grid; gap: 8px; }

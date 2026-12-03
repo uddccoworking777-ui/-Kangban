@@ -16,6 +16,15 @@
     <label>電話<input name="phone" value="<%= c.phone || '' %>"></label>
     <div class="grid2"><label>郵遞區號<input name="zip" value="<%= c.zip || '' %>"></label><label>縣市<input name="city" value="<%= c.city || '' %>"></label></div>
     <label>地址<input name="street" value="<%= c.street || '' %>"></label>
+    <% if (tiersOn && c.password) { %>
+      <div class="tier-box">
+        <div><span class="tier-tag t<%= lv.level %>"><%= lv.tier.name %></span> <span class="small muted">累計消費 <%= money(lv.spend) %><%= lv.next ? `，再 ${money(lv.toNext)} 升級${lv.next.name}` : '（最高等級）' %></span></div>
+        <label>保底等級（例如 VIP 客戶直接給高等級）<select name="level_override">
+          <option value="">不指定，依消費自動計算</option>
+          <% lv.tiers.slice(1).forEach((t, i) => { %><option value="<%= i + 1 %>" <%= lv.override === i + 1 ? 'selected' : '' %>>至少 <%= t.name %><%= t.discount ? '（' + discountText(t.discount) + '）' : '' %></option><% }) %>
+        </select></label>
+      </div>
+    <% } %>
     <label>內部備註<textarea name="note" rows="3"><%= c.note || '' %></textarea></label>
     <% if (c.password) { %><label>重設密碼（選填，至少 8 字元）<input type="password" name="new_password" autocomplete="new-password"></label><% } %>
     <button class="btn btn-primary btn-block">儲存</button>

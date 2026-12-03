@@ -22,6 +22,7 @@
 <div class="box">
   <% order.items.forEach(i => { %><div class="row"><span><%= i.name %> × <%= i.qty %></span><span><%= money(i.subtotal) %></span></div><% }) %>
   <div class="row"><span>小計</span><span><%= money(order.subtotal) %></span></div>
+  <% if (order.member_discount) { %><div class="row co-discount"><span>會員折扣 <b><%= order.member_level %></b></span><span>−<%= money(order.member_discount) %></span></div><% } %>
   <% if (order.coupon_code) { %><div class="row co-discount"><span>折價券 <b><%= order.coupon_code %></b></span><span><%= order.discount ? '−' + money(order.discount) : '免運' %></span></div><% } %>
   <div class="row"><span>運費</span><span><%= order.shipping_fee ? money(order.shipping_fee) : '免運' %></span></div>
   <div class="row total"><span>總計</span><span><%= money(order.total) %></span></div>

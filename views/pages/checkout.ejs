@@ -7,7 +7,7 @@
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="checkout-form">
       <h1 class="h2">填寫訂購資料</h1>
-      <% if (!user) { %><p class="muted">已經是會員？<a href="/web/login?redirect=/shop/checkout">登入</a>可自動帶入資料並查詢訂單紀錄。不加入會員也可以直接結帳。</p><% } %>
+      <% if (!user) { %><p class="muted">已經是會員？<a href="/web/login?redirect=/shop/checkout">登入</a>可自動帶入資料並查詢訂單紀錄<% if (tiersOn && bestTier) { %>，會員累積消費升級最高享 <b><%= bestTier %></b><% } %>。不加入會員也可以直接結帳。</p><% } else if (member) { %><p class="muted">您是 <b><%= member.name %></b><%= member.discount ? '，本次已自動套用會員折扣' : '' %>。<a href="/my#member">查看會員等級</a></p><% } %>
       <fieldset>
         <legend>收件人資料</legend>
         <div class="fields">
@@ -65,6 +65,7 @@
       <h3>訂單內容</h3>
       <% lines.forEach(l => { %><div class="row item"><span><%= l.product.name %> × <%= l.qty %></span><span><%= money(l.subtotal) %></span></div><% }) %>
       <div class="row"><span>小計</span><span><%= money(subtotal) %></span></div>
+      <% if (member && member.discount) { %><div class="row co-discount"><span>會員折扣 <b><%= member.label %></b></span><span>−<%= money(member.discount) %></span></div><% } %>
       <div class="row co-discount" data-co-discount-row <%= coupon && !coupon.error && coupon.discount ? '' : 'hidden' %>><span>折價券 <b data-co-code><%= coupon && !coupon.error ? coupon.code : '' %></b></span><span data-co-discount><%= coupon && coupon.discount ? '−' + money(coupon.discount) : '' %></span></div>
       <div class="row"><span>運費</span><span data-co-fee></span></div>
       <div class="row total"><span>總計</span><span data-co-total></span></div>
@@ -79,7 +80,7 @@
       <button class="btn btn-primary btn-lg btn-block">確認下單</button>
       <a href="/shop/cart" class="btn btn-ghost btn-block">返回購物車</a>
     </aside>
-    <script type="application/json" id="co-data"><%- JSON.stringify({ subtotal, freeShip, coupon: coupon && !coupon.error ? coupon : null }).replace(/</g, '\\u003c') %></script>
+    <script type="application/json" id="co-data"><%- JSON.stringify({ subtotal, freeShip, memberDiscount: member ? member.discount : 0, coupon: coupon && !coupon.error ? coupon : null }).replace(/</g, '\\u003c') %></script>
   </form>
 </div>
 <%- include('../partials/foot') %>

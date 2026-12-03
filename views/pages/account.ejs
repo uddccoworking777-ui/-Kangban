@@ -1,6 +1,28 @@
 <%- include('../partials/head') %>
 <div class="container page">
   <h1 class="h2">我的帳戶</h1>
+  <% if (tiersOn) { %>
+  <section class="member-card tier-<%= lv.level %>" id="member">
+    <div class="member-top">
+      <div>
+        <span class="member-label">會員等級</span>
+        <h2><%= lv.tier.name %></h2>
+        <p><%= lv.tier.discount ? '購物全館 ' + discountText(lv.tier.discount) + '，結帳時自動折抵' : '累積消費即可升級，享更多折扣' %></p>
+      </div>
+      <div class="member-spend"><span>累計消費</span><b><%= money(lv.spend) %></b></div>
+    </div>
+    <% if (lv.next) { %>
+      <div class="member-bar" role="progressbar" aria-valuenow="<%= lv.progress %>" aria-valuemin="0" aria-valuemax="100"><i style="width:<%= lv.progress %>%"></i></div>
+      <p class="member-next">再消費 <b><%= money(lv.toNext) %></b> 即可升級為 <b><%= lv.next.name %></b><%= lv.next.discount ? '（' + discountText(lv.next.discount) + '）' : '' %></p>
+    <% } else { %><p class="member-next">您已是最高等級，感謝您的支持！</p><% } %>
+    <div class="member-tiers">
+      <% lv.tiers.forEach((t, i) => { %>
+        <div class="<%= i === lv.index ? 'on' : i < lv.index ? 'done' : '' %>"><b><%= t.name %></b><span><%= t.min ? '累計滿 ' + money(t.min) : '註冊即享' %></span><span><%= t.discount ? discountText(t.discount) : '—' %></span></div>
+      <% }) %>
+    </div>
+    <p class="member-note">累計消費以已付款訂單的商品金額計算（不含運費），訂單取消或退款不列入。</p>
+  </section>
+  <% } %>
   <div class="cart-layout">
     <section id="orders">
       <h3>我的訂單</h3>

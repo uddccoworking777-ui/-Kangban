@@ -633,3 +633,26 @@ legend { padding: 0 .4em; font-weight: 700; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .ok-text { color: #0f7a3d; }
 .pay-test-note { font-size: .8rem; background: #fff8e6; border: 1px solid #f1e3bd; border-radius: 8px; padding: 6px 10px; margin: 8px 0 0; }
+
+/* 會員等級卡 */
+.member-card { border-radius: 14px; padding: 20px 22px; margin: 0 0 24px; color: #fff; background: linear-gradient(135deg, #5c6b63, #7d8b84); }
+.member-card.tier-2 { background: linear-gradient(135deg, #7a8590, #aab4bd); }
+.member-card.tier-3 { background: linear-gradient(135deg, #a77d1e, #d8b24c); }
+.member-card.tier-4 { background: linear-gradient(135deg, #2f3e46, #5d7380); }
+.member-top { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
+.member-label { font-size: .8rem; opacity: .85; letter-spacing: .08em; }
+.member-card h2 { margin: 2px 0 4px; font-size: 1.6rem; color: #fff; }
+.member-card p { margin: 0; }
+.member-spend { text-align: right; }
+.member-spend span { display: block; font-size: .8rem; opacity: .85; }
+.member-spend b { font-size: 1.35rem; }
+.member-bar { height: 8px; background: rgba(255,255,255,.3); border-radius: 99px; margin: 16px 0 8px; overflow: hidden; }
+.member-bar i { display: block; height: 100%; background: #fff; border-radius: 99px; }
+.member-next { font-size: .92rem; margin-top: 12px !important; }
+.member-tiers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px; }
+.member-tiers div { background: rgba(255,255,255,.14); border-radius: 10px; padding: 8px 10px; display: grid; gap: 2px; font-size: .8rem; }
+.member-tiers div b { font-size: .9rem; }
+.member-tiers div.on { background: #fff; color: #222; }
+.member-tiers div.done { opacity: .75; }
+.member-note { font-size: .75rem; opacity: .8; margin-top: 12px !important; }
+@media (max-width: 640px) { .member-tiers { grid-template-columns: repeat(2, 1fr); } .member-spend { text-align: left; } }

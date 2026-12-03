@@ -31,6 +31,7 @@ const PORT = Number(process.env.PORT || 3000);
 const { PAYMENTS, PAYMENT_HINTS, INVOICES, SHIPPING } = require('./constants');
 const payments = require('./payments');
 const coupons = require('./coupons');
+const members = require('./members');
 function shipOptions() {
   const s = settings();
   return {
@@ -300,7 +301,9 @@ function renderCheckout(res, data, status = 200) {
     const q = coupons.quote(f.coupon, { subtotal: data.subtotal, email: f.email });
     coupon = q.error ? { code: coupons.normCode(f.coupon), error: q.error } : { code: q.coupon.code, discount: q.discount, freeShip: q.freeShip, label: q.label };
   }
-  res.status(status).render('pages/checkout', { title: '結帳', payments: payments.paymentOptions(), paySimulate: payments.isSimulate(), hints: PAYMENT_HINTS, invoices: INVOICES, errors: {}, coupon, ...data });
+  const md = members.memberDiscount(res.locals.user?.customerId, data.subtotal);
+  const member = md.level ? { discount: md.discount, label: md.label, name: md.level.tier.name } : null;
+  res.status(status).render('pages/checkout', { title: '結帳', member, tiersOn: members.enabled(), bestTier: members.discountText(Math.max(...members.tiers().map((t) => t.discount))), payments: payments.paymentOptions(), paySimulate: payments.isSimulate(), hints: PAYMENT_HINTS, invoices: INVOICES, errors: {}, coupon, ...data });
 }
 // 結帳頁「套用折價券」（只試算，下單時才真的使用）
 app.post(
@@ -349,7 +352,9 @@ app.post(
     if (Object.keys(errors).length) return renderCheckout(res, { lines, subtotal, form: f, errors }, 400);
 
     const discount = cq ? cq.discount : 0;
-    const fee = cq?.freeShip ? 0 : shippingFee(f.shipping, subtotal - discount);
+    const md = members.memberDiscount(req.session.user?.customerId, subtotal);
+    const memberDisc = Math.min(md.discount, Math.max(0, subtotal - discount));
+    const fee = cq?.freeShip ? 0 : shippingFee(f.shipping, subtotal - discount - memberDisc);
     const invoiceDetail = f.invoice === 'mobile' ? f.carrier : f.invoice === 'donate' ? f.donate_code || '' : '';
     let order;
     try {
@@ -363,6 +368,7 @@ app.post(
         customerId: req.session.user?.customerId,
         source: req.session.aiSource || null, // 從哪個 AI 點進來（成效追蹤用）
         coupon: cq ? { code: cq.coupon.code, discount: cq.discount, freeShip: cq.freeShip } : null,
+        member: md.level ? { discount: memberDisc, level: md.level.tier.name } : null,
       });
     } catch (e) {
       if (e instanceof store.StockError) return renderCheckout(res, { lines, subtotal, form: f, errors: { stock: e.message } }, 409);
@@ -532,7 +538,7 @@ app.get(
   ah(async (req, res) => {
     const id = req.session.user.customerId;
     const [customer, orders] = await Promise.all([store.getCustomer(id), store.listOrders(id)]);
-    res.render('pages/account', { title: '我的帳戶', customer, orders, states: store.ORDER_STATUS });
+    res.render('pages/account', { title: '我的帳戶', customer, orders, states: store.ORDER_STATUS, lv: members.levelOf(id), tiersOn: members.enabled(), discountText: members.discountText });
   })
 );
 app.post(

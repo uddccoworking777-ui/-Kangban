@@ -11,6 +11,7 @@ const google = require('./google');
 const geo = require('./geo');
 const coupons = require('./coupons');
 const payments = require('./payments');
+const members = require('./members');
 
 const router = express.Router();
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -659,12 +660,13 @@ router.get('/customers', (req, res) => {
      FROM customers c ${w} ORDER BY c.id DESC LIMIT ? OFFSET ?`,
     ...p, pg.per, pg.offset
   );
-  res.render('admin/customers', { title: '顧客', rows, pg });
+  for (const r of rows) r.lv = r.member ? members.levelOf(r.id) : null;
+  res.render('admin/customers', { title: '顧客', rows, pg, tiersOn: members.enabled() });
 });
 router.get('/customers.csv', (req, res) => {
   const rows = all(`SELECT c.*, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.status != 'cancelled') AS orders,
     (SELECT COALESCE(SUM(total),0) FROM orders o WHERE o.customer_id = c.id AND o.status != 'cancelled') AS spent FROM customers c ORDER BY c.id`);
-  const data = [['姓名', 'Email', '電話', '地址', '會員', '訂單數', '累計消費', '建立日期'], ...rows.map((c) => [c.name, c.email, c.phone, `${c.zip || ''} ${c.city || ''}${c.street || ''}`, c.password ? '是' : '否', c.orders, c.spent, c.created_at])];
+  const data = [['姓名', 'Email', '電話', '地址', '會員', '會員等級', '升級累計消費', '訂單數', '累計消費', '建立日期'], ...rows.map((c) => { const lv = c.password ? members.levelOf(c.id) : null; return [c.name, c.email, c.phone, `${c.zip || ''} ${c.city || ''}${c.street || ''}`, c.password ? '是' : '否', lv ? lv.tier.name : '', lv ? lv.spend : '', c.orders, c.spent, c.created_at]; })];
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="customers.csv"');
   res.send(google.toCsv(data));
@@ -673,11 +675,19 @@ router.get('/customers/:id', (req, res, next) => {
   const c = get('SELECT * FROM customers WHERE id = ?', Number(req.params.id));
   if (!c) return next();
   const orders = all('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC', c.id);
-  res.render('admin/customer', { title: c.name, c, orders });
+  res.render('admin/customer', { title: c.name, c, orders, lv: members.levelOf(c.id), tiersOn: members.enabled(), discountText: members.discountText });
 });
 router.post('/customers/:id', (req, res) => {
   const b = req.body;
   run('UPDATE customers SET name = ?, phone = ?, zip = ?, city = ?, street = ?, note = ? WHERE id = ?', b.name, b.phone, b.zip, b.city, b.street, b.note, Number(req.params.id));
+  if ('level_override' in b) {
+    const lvl = b.level_override === '' ? null : Math.max(1, Math.min(3, Number(b.level_override) || 0));
+    const before = get('SELECT level_override FROM customers WHERE id = ?', Number(req.params.id));
+    if ((before?.level_override ?? null) !== lvl) {
+      run('UPDATE customers SET level_override = ? WHERE id = ?', lvl, Number(req.params.id));
+      log(req, '指定會員等級', `${b.name}：${lvl == null ? '取消保底，依消費自動計算' : '保底 ' + members.tiers()[lvl].name}`);
+    }
+  }
   if (b.new_password) {
     if (b.new_password.length < 8) return flash(req, 'error', '密碼至少 8 個字元'), res.redirect('/admin/customers/' + req.params.id);
     run('UPDATE customers SET password = ? WHERE id = ?', hashPassword(b.new_password), Number(req.params.id));
@@ -889,6 +899,35 @@ router.post(
     res.redirect('/admin/settings#google');
   })
 );
+
+// ---------- 會員等級 ----------
+router.get('/members', (req, res) => {
+  const t = members.tiers();
+  const counts = [0, 0, 0, 0];
+  for (const c of all('SELECT id FROM customers WHERE password IS NOT NULL')) counts[members.levelOf(c.id).index]++;
+  res.render('admin/members', { title: '會員等級', tiers: t, counts, on: members.enabled(), discountText: members.discountText });
+});
+router.post('/members', ownerOnly, (req, res) => {
+  const b = req.body;
+  const t = [0, 1, 2, 3].map((i) => ({
+    name: String(b['name' + i] || '').trim().slice(0, 20),
+    min: i === 0 ? 0 : Math.round(Number(b['min' + i])),
+    discount: Math.round(Number(b['discount' + i]) * 10) / 10,
+  }));
+  const errors = [];
+  if (t.some((x) => !x.name)) errors.push('每個等級都要有名稱');
+  if (t.some((x) => !(x.min >= 0))) errors.push('門檻要是 0 以上的數字');
+  for (let i = 1; i < 4; i++) if (!(t[i].min > t[i - 1].min)) errors.push('升級門檻要一級比一級高');
+  if (t.some((x) => !(x.discount >= 0 && x.discount <= 50))) errors.push('折扣 % 要在 0–50 之間（0 = 不打折）');
+  if (errors.length) {
+    flash(req, 'error', [...new Set(errors)].join('；'));
+    return res.redirect('/admin/members');
+  }
+  saveSettings({ member_tiers: JSON.stringify(t), member_tiers_on: b.on ? '1' : '0' });
+  log(req, '更新會員等級', (b.on ? '' : '［已關閉］') + t.map((x) => `${x.name} ${x.min}+ ${x.discount}%`).join('；'));
+  flash(req, 'success', '會員等級已儲存，所有會員的等級會依新門檻自動重新計算');
+  res.redirect('/admin/members');
+});
 
 // ---------- 付款方式（獨立一頁） ----------
 const PAY_METHODS = ['card', 'ecpay_atm', 'atm', 'cod'];

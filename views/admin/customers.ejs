@@ -3,12 +3,13 @@
 <div class="card flush">
   <% if (!rows.length) { %><p class="empty">還沒有客戶。客戶下單或註冊後會出現在這裡。</p><% } else { %>
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>姓名</th><th>Email / 電話</th><th>類型</th><th class="r">訂單數</th><th class="r">累計消費</th><th>最近下單</th></tr></thead>
+    <thead><tr><th>姓名</th><th>Email / 電話</th><th>類型</th><% if (tiersOn) { %><th>會員等級</th><% } %><th class="r">訂單數</th><th class="r">累計消費</th><th>最近下單</th></tr></thead>
     <tbody><% rows.forEach(c => { %>
       <tr class="row-link" data-href="/admin/customers/<%= c.id %>">
         <td><a href="/admin/customers/<%= c.id %>"><strong><%= c.name %></strong></a></td>
         <td><%= c.email %><div class="muted small"><%= c.phone || '' %></div></td>
         <td><span class="lbl <%= c.member ? 'lbl-ok' : '' %>"><%= c.member ? '會員' : '訪客' %></span></td>
+        <% if (tiersOn) { %><td class="nowrap"><% if (c.lv) { %><span class="tier-tag t<%= c.lv.level %>"><%= c.lv.tier.name %></span><% if (c.lv.override != null && c.lv.override >= c.lv.index) { %> <span class="faint small">保底</span><% } %><% } else { %><span class="faint">—</span><% } %></td><% } %>
         <td class="r"><%= c.orders %></td>
         <td class="r nowrap"><%= money(c.spent) %></td>
         <td class="nowrap small"><%= c.last_order ? c.last_order.slice(0, 10) : '—' %></td>

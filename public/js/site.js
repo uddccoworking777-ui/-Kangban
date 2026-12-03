@@ -198,7 +198,7 @@
       $$('[data-ship]', co).forEach((el) => (el.hidden = el.dataset.ship !== ship?.value));
       $$('[data-inv]', co).forEach((el) => (el.hidden = el.dataset.inv !== inv));
       const discount = coupon ? coupon.discount : 0;
-      const goods = Math.max(0, subtotal - discount);
+      const goods = Math.max(0, subtotal - discount - (data.memberDiscount || 0));
       const fee = coupon?.freeShip || goods >= freeShip ? 0 : Number(ship?.dataset.fee || 0);
       $('[data-co-fee]').textContent = fee ? money(fee) : '免運';
       $('[data-co-total]').textContent = money(goods + fee);

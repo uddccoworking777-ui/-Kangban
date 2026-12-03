@@ -103,6 +103,9 @@ addColumn('products', 'sold_count', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('orders', 'paid_at', 'TEXT');
 addColumn('orders', 'shipped_at', 'TEXT');
 addColumn('orders', 'discount', 'REAL NOT NULL DEFAULT 0');
+addColumn('orders', 'member_discount', 'REAL NOT NULL DEFAULT 0'); // 會員等級折扣
+addColumn('orders', 'member_level', 'TEXT'); // 下單當時的會員等級名稱
+addColumn('customers', 'level_override', 'INTEGER'); // 後台手動指定的保底等級（0–3）
 addColumn('orders', 'coupon_code', 'TEXT');
 addColumn('orders', 'payment_ref', 'TEXT'); // 綠界交易編號（MerchantTradeNo）
 addColumn('orders', 'payment_info', 'TEXT'); // 綠界回傳資訊（JSON）：虛擬帳號、繳費代碼、交易序號
@@ -165,6 +168,13 @@ const DEFAULT_SETTINGS = {
   pay_ecpay_atm: '1',
   pay_atm: '1',
   pay_cod: '1',
+  member_tiers_on: '1',
+  member_tiers: JSON.stringify([
+    { name: '一般會員', min: 0, discount: 0 },
+    { name: '銀卡會員', min: 3000, discount: 3 },
+    { name: '金卡會員', min: 10000, discount: 5 },
+    { name: '白金會員', min: 30000, discount: 8 },
+  ]),
   pay_mode: 'simulate', // simulate = 模擬付款（不扣款）；live = 啟用綠界收款
   ecpay_merchant_id: '',
   ecpay_hash_key: '',

@@ -32,6 +32,7 @@
         <tbody><% o.items.forEach(i => { %><tr><td><% if (i.product_id) { %><a href="/admin/products/<%= i.product_id %>"><%= i.name %></a><% } else { %><%= i.name %><% } %></td><td class="muted"><%= i.sku %></td><td class="r num"><%= money(i.price) %></td><td class="r num"><%= i.qty %></td><td class="r num"><%= money(i.subtotal) %></td></tr><% }) %></tbody>
         <tfoot>
           <tr><td colspan="4" class="r muted">小計</td><td class="r num"><%= money(o.subtotal) %></td></tr>
+          <% if (o.member_discount) { %><tr><td colspan="4" class="r muted">會員折扣（<%= o.member_level %>）</td><td class="r num danger">−<%= money(o.member_discount) %></td></tr><% } %>
           <% if (o.coupon_code) { %><tr><td colspan="4" class="r muted">折價券 <a href="/admin/coupons?q=<%= encodeURIComponent(o.coupon_code) %>"><%= o.coupon_code %></a></td><td class="r num danger"><%= o.discount ? '−' + money(o.discount) : '免運' %></td></tr><% } %>
           <tr><td colspan="4" class="r muted">運費</td><td class="r num"><%= o.shipping_fee ? money(o.shipping_fee) : '免運' %></td></tr>
           <tr class="strong"><td colspan="4" class="r">總計</td><td class="r num"><%= money(o.total) %></td></tr>
