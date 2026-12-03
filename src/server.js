@@ -28,7 +28,9 @@ function asset(file) {
 }
 const PORT = Number(process.env.PORT || 3000);
 
-const { PAYMENTS, INVOICES, SHIPPING } = require('./constants');
+const { PAYMENTS, PAYMENT_HINTS, INVOICES, SHIPPING } = require('./constants');
+const payments = require('./payments');
+const coupons = require('./coupons');
 function shipOptions() {
   const s = settings();
   return {
@@ -61,6 +63,8 @@ app.use(
 );
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(express.json({ limit: '2mb' }));
+// 綠界金流回呼（不經過 CSRF 檢查，改用 CheckMacValue 驗證）
+app.use(payments.router);
 app.use(
   session({
     store: new SqliteStore(),
@@ -91,6 +95,9 @@ app.use((req, res, next) => {
   res.locals.asset = asset;
   res.locals.money = money;
   res.locals.settings = settings();
+  res.locals.payInfo = payments.paymentInfo;
+  res.locals.isEcpay = payments.isEcpay;
+  res.locals.couponText = coupons.describe;
   next();
 });
 
@@ -148,6 +155,10 @@ async function cartDetails(cart) {
 function shippingFee(method, subtotal) {
   const m = shipOptions()[method] || shipOptions().home;
   return subtotal >= freeShip() || subtotal === 0 ? 0 : m.fee;
+}
+// 顧客能不能看這筆訂單（剛下單、查詢過、或是自己的會員訂單）
+function canViewOrder(req, o) {
+  return Boolean(o) && ((req.session.myOrders || []).includes(o.id) || (req.session.user && req.session.user.customerId === o.customer_id));
 }
 
 // ---------- 首頁 ----------
@@ -283,8 +294,24 @@ app.get(
 
 // ---------- 結帳 ----------
 function renderCheckout(res, data, status = 200) {
-  res.status(status).render('pages/checkout', { title: '結帳', payments: PAYMENTS, invoices: INVOICES, errors: {}, ...data });
+  const f = data.form || {};
+  let coupon = null;
+  if (f.coupon) {
+    const q = coupons.quote(f.coupon, { subtotal: data.subtotal, email: f.email });
+    coupon = q.error ? { code: coupons.normCode(f.coupon), error: q.error } : { code: q.coupon.code, discount: q.discount, freeShip: q.freeShip, label: q.label };
+  }
+  res.status(status).render('pages/checkout', { title: '結帳', payments: payments.paymentOptions(), ecpayTest: payments.ecpayConfig()?.mode === 'test', hints: PAYMENT_HINTS, invoices: INVOICES, errors: {}, coupon, ...data });
 }
+// 結帳頁「套用折價券」（只試算，下單時才真的使用）
+app.post(
+  '/shop/coupon',
+  ah(async (req, res) => {
+    const { subtotal } = await cartDetails(req.session.cart);
+    const q = coupons.quote(req.body.code, { subtotal, email: String(req.body.email || '').trim() });
+    if (q.error) return res.status(400).json({ error: q.error });
+    res.json({ code: q.coupon.code, discount: q.discount, freeShip: q.freeShip, label: q.label });
+  })
+);
 app.get(
   '/shop/checkout',
   ah(async (req, res) => {
@@ -308,15 +335,21 @@ app.post(
     if (!SHIP[f.shipping]) errors.shipping = '請選擇配送方式';
     if (f.shipping === 'home' && (!f.city || !f.street)) errors.street = '宅配請填寫完整地址';
     if (f.shipping === 'cvs' && !f.cvs_store) errors.cvs_store = '請填寫取貨門市';
-    if (!PAYMENTS[f.payment]) errors.payment = '請選擇付款方式';
+    if (!payments.paymentOptions()[f.payment]) errors.payment = '請選擇付款方式';
     if (f.payment === 'cod' && f.shipping !== 'cvs') errors.payment = '超商取貨付款需選擇超商取貨';
     if (!INVOICES[f.invoice]) errors.invoice = '請選擇發票類型';
     if (f.invoice === 'company' && !/^\d{8}$/.test(f.vat || '')) errors.vat = '統一編號為 8 位數字';
     if (f.invoice === 'mobile' && !/^\/[0-9A-Z.+-]{7}$/.test(f.carrier || '')) errors.carrier = '手機條碼格式為 / 開頭共 8 碼';
     if (!f.agree) errors.agree = '請閱讀並同意購物須知與退換貨政策';
+    let cq = null;
+    if (f.coupon) {
+      cq = coupons.quote(f.coupon, { subtotal, email: f.email });
+      if (cq.error) errors.coupon = cq.error;
+    }
     if (Object.keys(errors).length) return renderCheckout(res, { lines, subtotal, form: f, errors }, 400);
 
-    const fee = shippingFee(f.shipping, subtotal);
+    const discount = cq ? cq.discount : 0;
+    const fee = cq?.freeShip ? 0 : shippingFee(f.shipping, subtotal - discount);
     const invoiceDetail = f.invoice === 'mobile' ? f.carrier : f.invoice === 'donate' ? f.donate_code || '' : '';
     let order;
     try {
@@ -329,23 +362,73 @@ app.post(
         note: f.note,
         customerId: req.session.user?.customerId,
         source: req.session.aiSource || null, // 從哪個 AI 點進來（成效追蹤用）
+        coupon: cq ? { code: cq.coupon.code, discount: cq.discount, freeShip: cq.freeShip } : null,
       });
     } catch (e) {
       if (e instanceof store.StockError) return renderCheckout(res, { lines, subtotal, form: f, errors: { stock: e.message } }, 409);
+      if (e instanceof store.CouponError) return renderCheckout(res, { lines, subtotal, form: f, errors: { coupon: e.message } }, 409);
       throw e;
     }
     req.session.cart = {};
     req.session.myOrders = [...(req.session.myOrders || []), order.id];
     req.session.checkoutForm = { name: f.name, email: f.email, phone: f.phone, zip: f.zip, city: f.city, street: f.street };
+    // 綠界付款：直接帶到綠界付款頁
+    if (payments.isEcpay(order.payment_method) && order.total > 0) return res.redirect(`/shop/pay/${order.id}`);
     res.redirect(`/shop/confirmation/${order.id}`);
   })
 );
+
+// ---------- 綠界付款 ----------
+app.get('/shop/pay/:id', (req, res, next) => {
+  const order = store.getOrder(req.params.id);
+  if (!canViewOrder(req, order)) return next();
+  const back = (req.session.myOrders || []).includes(order.id) ? `/shop/confirmation/${order.id}` : `/my/orders/${order.id}`;
+  if (order.payment_status === 'paid' || order.status === 'cancelled' || !payments.isEcpay(order.payment_method)) return res.redirect(back);
+  const form = payments.ecpayForm(order, `${req.protocol}://${req.get('host')}`);
+  if (!form) {
+    flash(req, 'error', '線上付款暫時無法使用，請聯絡客服或改用其他付款方式');
+    return res.redirect(back);
+  }
+  res.render('pages/pay', { title: '前往付款', order, form, payments: PAYMENTS });
+});
+// 從綠界回到網站
+app.get('/pay/back/:id', (req, res) => {
+  const order = store.getOrder(req.params.id);
+  if (!order) return res.redirect('/order-lookup');
+  if ((req.session.myOrders || []).includes(order.id)) return res.redirect(`/shop/confirmation/${order.id}`);
+  if (req.session.user && req.session.user.customerId === order.customer_id) return res.redirect(`/my/orders/${order.id}`);
+  flash(req, 'success', `訂單 ${order.name} 已回到商店，請輸入訂單編號與 Email 查看付款狀態`);
+  res.redirect('/order-lookup');
+});
+
+// ---------- 匯款回報 ----------
+app.post('/orders/:id/transfer-report', (req, res, next) => {
+  const order = store.getOrder(req.params.id);
+  if (!canViewOrder(req, order)) return next();
+  const back = req.get('referer') || '/order-lookup';
+  const last5 = String(req.body.last5 || '').trim();
+  if (order.payment_method !== 'atm' || order.payment_status !== 'unpaid' || order.status === 'cancelled') return res.redirect(back);
+  if (!/^\d{5}$/.test(last5)) {
+    flash(req, 'error', '請填寫匯款帳號後五碼（5 位數字）');
+    return res.redirect(back);
+  }
+  const report = {
+    last5,
+    amount: Math.round(Number(req.body.amount) || order.total),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(req.body.date || '') ? req.body.date : '',
+    note: String(req.body.note || '').trim().slice(0, 200),
+    at: new Date().toISOString(),
+  };
+  store.saveTransferReport(order, report);
+  flash(req, 'success', '已收到您的匯款回報，我們確認入帳後會盡快出貨');
+  res.redirect(back);
+});
 app.get('/shop/confirmation/:id', (req, res, next) => {
   const id = Number(req.params.id);
   if (!(req.session.myOrders || []).includes(id)) return next();
   const order = store.getOrder(id);
   if (!order) return next();
-  res.render('pages/confirmation', { title: '訂單已成立', order, payments: PAYMENTS, invoices: INVOICES, ship: shipOptions() });
+  res.render('pages/confirmation', { title: '訂單已成立', order, payments: PAYMENTS, invoices: INVOICES, ship: shipOptions(), canOnlinePay: payments.ecpayConfig() != null });
 });
 
 // ---------- 搜尋 API ----------
@@ -457,7 +540,7 @@ app.post(
 app.get('/my/orders/:id', requireUser, (req, res, next) => {
   const order = store.getOrder(req.params.id);
   if (!order || order.customer_id !== req.session.user.customerId) return next();
-  res.render('pages/order', { title: `訂單 ${order.name}`, order, states: store.ORDER_STATUS, payments: PAYMENTS, invoices: INVOICES, ship: shipOptions() });
+  res.render('pages/order', { title: `訂單 ${order.name}`, order, states: store.ORDER_STATUS, payments: PAYMENTS, invoices: INVOICES, ship: shipOptions(), canOnlinePay: payments.ecpayConfig() != null });
 });
 
 // ---------- 聯絡我們 ----------
@@ -502,7 +585,7 @@ app.get('/order-lookup/:id', (req, res, next) => {
   if (!(req.session.myOrders || []).includes(id)) return res.redirect('/order-lookup');
   const order = store.getOrder(id);
   if (!order) return next();
-  res.render('pages/order', { title: `訂單 ${order.name}`, order, states: store.ORDER_STATUS, payments: PAYMENTS, invoices: INVOICES, ship: shipOptions(), guest: true });
+  res.render('pages/order', { title: `訂單 ${order.name}`, order, states: store.ORDER_STATUS, payments: PAYMENTS, invoices: INVOICES, ship: shipOptions(), guest: true, canOnlinePay: payments.ecpayConfig() != null });
 });
 
 // ---------- SEO ----------

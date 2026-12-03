@@ -1,0 +1,16 @@
+<%- include('../partials/head') %>
+<div class="container page narrow">
+  <div class="pay-redirect">
+    <div class="spinner" aria-hidden="true"></div>
+    <h1 class="h2">正在前往綠界付款頁…</h1>
+    <p>訂單 <strong><%= order.name %></strong>・<%= payments[order.payment_method] %>・應付 <strong><%= money(order.total) %></strong></p>
+    <% if (form.test) { %><p class="muted small">目前為<b>綠界測試環境</b>，不會真的扣款。測試信用卡號：4311-9522-2222-2222，有效期限填未來日期，安全碼 222。</p><% } %>
+    <form method="post" action="<%= form.url %>" data-pay-form>
+      <% Object.entries(form.fields).forEach(([k, v]) => { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% }) %>
+      <button class="btn btn-primary btn-lg">如果沒有自動跳轉，請按這裡付款</button>
+    </form>
+    <p class="muted small" style="margin-top:16px">付款由綠界科技 ECPay 處理，本站不會經手或保存您的卡號。</p>
+  </div>
+</div>
+<script>setTimeout(() => document.querySelector('[data-pay-form]').submit(), 400);</script>
+<%- include('../partials/foot') %>

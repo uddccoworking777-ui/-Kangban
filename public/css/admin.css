@@ -325,3 +325,7 @@ details.more summary { cursor: pointer; color: var(--link); font-size: 13px; mar
 .img-item.is-uploading { opacity: .55; }
 .img-item.is-uploading img { filter: grayscale(.6); }
 .img-grid:empty { display: none; }
+
+/* 折價券、付款 */
+.lbl-ok { border-color: #cfe6d6; background: #eef8f1; color: #1d7a45; }
+#form .tabs { margin-bottom: 10px; }

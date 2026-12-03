@@ -74,6 +74,14 @@ CREATE TABLE IF NOT EXISTS logs (
 
 CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, data TEXT NOT NULL, expires INTEGER NOT NULL);
 
+CREATE TABLE IF NOT EXISTS coupons (
+  id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT,
+  type TEXT NOT NULL DEFAULT 'amount', value REAL NOT NULL DEFAULT 0, min_spend REAL NOT NULL DEFAULT 0, max_discount REAL,
+  starts_at TEXT, ends_at TEXT, usage_limit INTEGER, per_customer INTEGER, used_count INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1, batch TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
+CREATE INDEX IF NOT EXISTS idx_coupons_batch ON coupons(batch);
+
 CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at);
 CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);
 CREATE INDEX IF NOT EXISTS idx_items_order ON order_items(order_id);
@@ -94,6 +102,11 @@ addColumn('products', 'precautions', 'TEXT');
 addColumn('products', 'sold_count', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('orders', 'paid_at', 'TEXT');
 addColumn('orders', 'shipped_at', 'TEXT');
+addColumn('orders', 'discount', 'REAL NOT NULL DEFAULT 0');
+addColumn('orders', 'coupon_code', 'TEXT');
+addColumn('orders', 'payment_ref', 'TEXT'); // 綠界交易編號（MerchantTradeNo）
+addColumn('orders', 'payment_info', 'TEXT'); // 綠界回傳資訊（JSON）：虛擬帳號、繳費代碼、交易序號
+addColumn('orders', 'transfer_report', 'TEXT'); // 顧客匯款回報（JSON）
 
 
 
@@ -148,6 +161,15 @@ const DEFAULT_SETTINGS = {
   delivery_days: '1–2',
   payment_deadline_days: '3',
   refund_days: '7',
+  pay_card: '1',
+  pay_ecpay_atm: '1',
+  pay_ecpay_cvs: '1',
+  pay_atm: '1',
+  pay_cod: '1',
+  ecpay_mode: 'test',
+  ecpay_merchant_id: '',
+  ecpay_hash_key: '',
+  ecpay_hash_iv: '',
   bank_info: '銀行：【銀行名稱與代碼】\n帳號：【帳號】\n戶名：【戶名】',
   low_stock_threshold: '5',
   announcement: '此網站目前為測試版本，商品資訊與內容僅供參考，正式上線後將以最新公告為準。',

@@ -609,3 +609,27 @@ legend { padding: 0 .4em; font-weight: 700; }
 .rich .fs-12 { font-size: 12px; } .rich .fs-14 { font-size: 14px; } .rich .fs-16 { font-size: 16px; } .rich .fs-18 { font-size: 18px; }
 .rich .fs-20 { font-size: 20px; } .rich .fs-24 { font-size: 24px; } .rich .fs-28 { font-size: 28px; } .rich .fs-32 { font-size: 32px; } .rich .fs-40 { font-size: 40px; }
 @media (max-width: 600px) { .rich .fs-28, .rich .fs-32, .rich .fs-40 { font-size: 24px; } }
+
+/* 結帳：付款方式說明、折價券 */
+.opt-pay span small { display: block; font-size: .8rem; margin-top: 2px; }
+.opt-pay .pay-badge { margin-left: auto; font-size: .72rem; color: #0f7a3d; border: 1px solid #bfe3cc; background: #effaf3; border-radius: 999px; padding: 1px 8px; white-space: nowrap; align-self: center; }
+.coupon-box { margin: 14px 0 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.coupon-box > label { font-weight: 600; font-size: .9rem; display: block; margin-bottom: 6px; }
+.coupon-row { display: flex; gap: 6px; }
+.coupon-row input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: .04em; }
+.coupon-msg { font-size: .82rem; margin: 6px 0 0; min-height: 1em; }
+.coupon-msg.ok { color: #0f7a3d; }
+.coupon-msg.err { color: #c0392b; }
+.co-discount span:last-child { color: #c0392b; }
+/* 付款資訊 */
+.pay-box { border: 1px solid #bfe3cc; background: #f4fbf6; }
+.pay-box .kv b { font-size: 1.1rem; letter-spacing: .03em; }
+.pay-box .btn { margin-top: 8px; }
+.transfer-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 12px; margin-top: 10px; }
+.transfer-form label { display: grid; gap: 4px; font-size: .85rem; }
+.transfer-form .full { grid-column: 1 / -1; }
+.pay-redirect { text-align: center; padding: 48px 0; }
+.pay-redirect .spinner { width: 36px; height: 36px; border: 3px solid var(--line); border-top-color: var(--brand, #2f7d5b); border-radius: 50%; margin: 0 auto 16px; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.ok-text { color: #0f7a3d; }
+.pay-test-note { font-size: .8rem; background: #fff8e6; border: 1px solid #f1e3bd; border-radius: 8px; padding: 6px 10px; margin: 8px 0 0; }

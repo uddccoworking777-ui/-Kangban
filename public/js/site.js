@@ -189,23 +189,80 @@
   // ---- 結帳：依選項顯示欄位、計算運費 ----
   const co = $('form[data-checkout]');
   if (co) {
-    const { subtotal, freeShip } = JSON.parse($('#co-data').textContent);
+    const data = JSON.parse($('#co-data').textContent);
+    const { subtotal, freeShip } = data;
+    let coupon = data.coupon; // { code, discount, freeShip, label }
     const update = () => {
       const ship = co.querySelector('input[name="shipping"]:checked');
       const inv = co.querySelector('input[name="invoice"]:checked')?.value;
       $$('[data-ship]', co).forEach((el) => (el.hidden = el.dataset.ship !== ship?.value));
       $$('[data-inv]', co).forEach((el) => (el.hidden = el.dataset.inv !== inv));
-      const fee = subtotal >= freeShip ? 0 : Number(ship?.dataset.fee || 0);
+      const discount = coupon ? coupon.discount : 0;
+      const goods = Math.max(0, subtotal - discount);
+      const fee = coupon?.freeShip || goods >= freeShip ? 0 : Number(ship?.dataset.fee || 0);
       $('[data-co-fee]').textContent = fee ? money(fee) : '免運';
-      $('[data-co-total]').textContent = money(subtotal + fee);
+      $('[data-co-total]').textContent = money(goods + fee);
+      $('[data-co-discount-row]').hidden = !discount;
+      $('[data-co-discount]').textContent = discount ? '−' + money(discount) : '';
+      $('[data-co-code]').textContent = coupon ? coupon.code : '';
       const cod = co.querySelector('input[name="payment"][value="cod"]');
       if (cod) {
         cod.disabled = ship?.value !== 'cvs';
-        if (cod.disabled && cod.checked) co.querySelector('input[name="payment"][value="atm"]').checked = true;
+        if (cod.disabled && cod.checked) {
+          const alt = co.querySelector('input[name="payment"]:not(:disabled)');
+          if (alt) alt.checked = true;
+        }
       }
     };
     co.addEventListener('change', update);
     update();
+
+    // 折價券：按「套用」先試算，下單時伺服器會再檢查一次
+    const cInput = $('#co-coupon');
+    const cMsg = $('[data-coupon-msg]');
+    const cBtn = $('[data-coupon-apply]');
+    const say = (text, ok) => ((cMsg.textContent = text), cMsg.classList.toggle('err', !ok), cMsg.classList.toggle('ok', ok));
+    async function applyCoupon() {
+      const code = cInput.value.trim();
+      if (!code) {
+        coupon = null;
+        say('', true);
+        return update();
+      }
+      cBtn.disabled = true;
+      try {
+        const r = await fetch('/shop/coupon', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'x-csrf-token': csrf },
+          body: JSON.stringify({ code, email: co.querySelector('[name=email]').value }),
+        });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || '無法套用折價券');
+        coupon = j;
+        cInput.value = j.code;
+        say('已套用：' + j.label, true);
+      } catch (e) {
+        coupon = null;
+        say(e.message, false);
+      } finally {
+        cBtn.disabled = false;
+        update();
+      }
+    }
+    cBtn.addEventListener('click', applyCoupon);
+    cInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyCoupon();
+      }
+    });
+    cInput.addEventListener('input', () => {
+      if (coupon && cInput.value.trim().toUpperCase() !== coupon.code) {
+        coupon = null;
+        say('請按「套用」確認折價券', false);
+        update();
+      }
+    });
   }
 
   // ---- 商品頁分頁 ----

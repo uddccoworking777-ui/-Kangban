@@ -2,6 +2,7 @@
 const crypto = require('crypto');
 const { all, get, run, tx, hashPassword, checkPassword, settings } = require('./db');
 const geo = require('./geo');
+const coupons = require('./coupons');
 
 const ORDER_STATUS = {
   pending: '待處理',
@@ -178,8 +179,9 @@ function logAdmin(admin, action, detail = '') {
 
 // ---------------- 訂單 ----------------
 class StockError extends Error {}
+class CouponError extends Error {}
 
-function createOrder({ customer, lines, shipping, payment, invoice, note, customerId, source }) {
+function createOrder({ customer, lines, shipping, payment, invoice, note, customerId, source, coupon }) {
   return tx(() => {
     // 檢查並扣庫存
     for (const l of lines) {
@@ -201,14 +203,25 @@ function createOrder({ customer, lines, shipping, payment, invoice, note, custom
     );
 
     const subtotal = lines.reduce((s, l) => s + l.product.price * l.qty, 0);
-    const total = subtotal + shipping.fee;
+    // 折價券：下單當下再檢查一次（避免同時被用完），並佔用一次使用次數
+    let discount = 0;
+    let couponCode = null;
+    if (coupon?.code) {
+      const q = coupons.quote(coupon.code, { subtotal, email: customer.email });
+      if (q.error) throw new CouponError(q.error);
+      if (q.discount !== (coupon.discount || 0) || q.freeShip !== Boolean(coupon.freeShip)) throw new CouponError('折價券內容已變更，請重新確認金額');
+      if (!coupons.consume(q.coupon.code)) throw new CouponError('此折價券已被使用完畢');
+      discount = q.discount;
+      couponCode = q.coupon.code;
+    }
+    const total = Math.max(0, subtotal - discount) + shipping.fee;
     const r = run(
       `INSERT INTO orders (customer_id, customer_name, email, phone, zip, city, street, cvs_store, shipping_method, shipping_fee,
-        payment_method, invoice_type, invoice_detail, vat, company_name, note, subtotal, total, access_token, source)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        payment_method, invoice_type, invoice_detail, vat, company_name, note, subtotal, total, access_token, source, discount, coupon_code)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       cid, customer.name, customer.email, customer.phone, customer.zip || '', customer.city || '', customer.street || '', customer.cvsStore || '',
       shipping.code, shipping.fee, payment.code, invoice.code, invoice.detail || '', invoice.vat || '', invoice.companyName || '',
-      note || '', subtotal, total, crypto.randomBytes(16).toString('hex'), source || null
+      note || '', subtotal, total, crypto.randomBytes(16).toString('hex'), source || null, discount, couponCode
     );
     const orderId = Number(r.lastInsertRowid);
     run('UPDATE orders SET name = ? WHERE id = ?', 'S' + String(orderId).padStart(5, '0'), orderId);
@@ -237,6 +250,11 @@ async function listOrders(customerId) {
   return all('SELECT id, name, created_at, status, payment_status, total FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 100', customerId);
 }
 
+function saveTransferReport(order, report) {
+  run("UPDATE orders SET transfer_report = ?, updated_at = datetime('now','localtime') WHERE id = ?", JSON.stringify(report), order.id);
+  run("INSERT INTO logs (admin_id, admin_name, action, detail) VALUES (NULL, '顧客', '匯款回報', ?)", `${order.name} 顧客回報匯款：後五碼 ${report.last5}，金額 ${report.amount}${report.date ? '，日期 ' + report.date : ''}`);
+}
+
 // ---------------- 聯絡表單 ----------------
 async function createContact({ name, email, phone, orderRef, message }) {
   run('INSERT INTO messages (name, email, phone, order_ref, message) VALUES (?, ?, ?, ?, ?)', name, email, phone || '', orderRef || '', message);
@@ -247,6 +265,7 @@ module.exports = {
   ORDER_STATUS,
   PAYMENT_STATUS,
   StockError,
+  CouponError,
   settings,
   categories,
   brands,
@@ -269,6 +288,7 @@ module.exports = {
   findOrder,
   listOrders,
   createContact,
+  saveTransferReport,
   toProduct,
   PRODUCT_SQL,
 };

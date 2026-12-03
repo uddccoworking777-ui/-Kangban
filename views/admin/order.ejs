@@ -1,12 +1,17 @@
 <%- include('_top', { crumb: ['/admin/orders', '訂單'], title: '訂單 ' + o.name, actions: `<a class="btn" href="/admin/orders/print?ids=${o.id}" target="_blank">列印出貨單</a>` }) %>
-<% const flow = ['pending', 'paid', 'shipped', 'completed']; const idx = flow.indexOf(o.status); const cod = o.payment_method === 'cod'; %>
+<% const flow = ['pending', 'paid', 'shipped', 'completed']; const idx = flow.indexOf(o.status); const cod = o.payment_method === 'cod'; const pinfo = payInfo(o); const rep = (() => { try { return JSON.parse(o.transfer_report || 'null') } catch { return null } })(); %>
 <div class="cols cols-wide">
   <div>
     <% if (o.status !== 'cancelled' && o.status !== 'completed') { %>
       <div class="next-step">
         <% if (o.status === 'pending' && !cod && o.payment_status !== 'paid') { %>
           <h2>下一步：確認收款</h2>
-          <p class="small muted">顧客選擇「<%= PAYMENTS[o.payment_method] %>」，應付 <b><%= money(o.total) %></b>。確認款項入帳後按下方按鈕。</p>
+          <% if (isEcpay(o.payment_method)) { %>
+            <p class="small muted">顧客選擇「<%= PAYMENTS[o.payment_method] %>」（綠界），應付 <b><%= money(o.total) %></b>。顧客付款後綠界會自動通知，訂單會自動變成「已付款」，<b>不用手動確認</b>。<% if (pinfo.v_account) { %><br>虛擬帳號：(<%= pinfo.bank_code %>) <%= pinfo.v_account %>，期限 <%= pinfo.expire %><% } %><% if (pinfo.payment_no) { %><br>超商繳費代碼：<%= pinfo.payment_no %>，期限 <%= pinfo.expire %><% } %></p>
+          <% } else { %>
+            <p class="small muted">顧客選擇「<%= PAYMENTS[o.payment_method] %>」，應付 <b><%= money(o.total) %></b>。確認款項入帳後按下方按鈕。</p>
+            <% if (rep) { %><div class="note-box"><b>顧客已回報匯款：</b>帳號後五碼 <b><%= rep.last5 %></b>・金額 <%= money(rep.amount) %><%= rep.amount !== Math.round(o.total) ? '（與應付金額不同，請留意）' : '' %><%= rep.date ? '・' + rep.date : '' %><%= rep.note ? '・' + rep.note : '' %></div><% } else if (o.payment_method === 'atm') { %><p class="small faint">顧客尚未回報匯款。</p><% } %>
+          <% } %>
           <form method="post" action="/admin/orders/<%= o.id %>/action"><input type="hidden" name="_csrf" value="<%= csrf %>"><button name="action" value="confirm_payment" class="btn btn-primary">確認已收款</button><button name="action" value="cancel" class="btn btn-ghost danger" data-confirm="確定取消這筆訂單？庫存會自動加回。">取消訂單</button></form>
         <% } else if (o.status === 'paid' || (o.status === 'pending' && (cod || o.payment_status === 'paid'))) { %>
           <h2>下一步：出貨</h2>
@@ -27,6 +32,7 @@
         <tbody><% o.items.forEach(i => { %><tr><td><% if (i.product_id) { %><a href="/admin/products/<%= i.product_id %>"><%= i.name %></a><% } else { %><%= i.name %><% } %></td><td class="muted"><%= i.sku %></td><td class="r num"><%= money(i.price) %></td><td class="r num"><%= i.qty %></td><td class="r num"><%= money(i.subtotal) %></td></tr><% }) %></tbody>
         <tfoot>
           <tr><td colspan="4" class="r muted">小計</td><td class="r num"><%= money(o.subtotal) %></td></tr>
+          <% if (o.coupon_code) { %><tr><td colspan="4" class="r muted">折價券 <a href="/admin/coupons?q=<%= encodeURIComponent(o.coupon_code) %>"><%= o.coupon_code %></a></td><td class="r num danger"><%= o.discount ? '−' + money(o.discount) : '免運' %></td></tr><% } %>
           <tr><td colspan="4" class="r muted">運費</td><td class="r num"><%= o.shipping_fee ? money(o.shipping_fee) : '免運' %></td></tr>
           <tr class="strong"><td colspan="4" class="r">總計</td><td class="r num"><%= money(o.total) %></td></tr>
         </tfoot>
@@ -46,7 +52,7 @@
       <dl class="kv">
         <dt>配送</dt><dd><%= SHIPPING[o.shipping_method] %></dd>
         <dt><%= o.cvs_store ? '門市' : '地址' %></dt><dd><%= o.cvs_store || `${o.zip} ${o.city}${o.street}` %></dd>
-        <dt>付款</dt><dd><%= PAYMENTS[o.payment_method] %><br><span class="st st-<%= o.payment_status %>"><%= PAYMENT_STATUS[o.payment_status] %></span></dd>
+        <dt>付款</dt><dd><%= PAYMENTS[o.payment_method] || o.payment_method %><br><span class="st st-<%= o.payment_status %>"><%= PAYMENT_STATUS[o.payment_status] %></span><% if (pinfo.trade_no) { %><br><span class="small faint">綠界交易 <%= pinfo.trade_no %><%= pinfo.simulate ? '（測試模擬）' : '' %></span><% } %><% if (rep && o.payment_method === 'atm') { %><br><span class="small">匯款回報：後五碼 <%= rep.last5 %></span><% } %></dd>
         <dt>發票</dt><dd><%= INVOICES[o.invoice_type] %><% if (o.vat) { %><br>統編 <%= o.vat %> <%= o.company_name %><% } %><% if (o.invoice_detail) { %><br><%= o.invoice_detail %><% } %></dd>
         <% if (o.tracking_number) { %><dt>物流單號</dt><dd><%= o.tracking_number %></dd><% } %>
         <% if (o.source) { %><dt>來源</dt><dd><span class="lbl lbl-ok">從 <%= o.source %> 點進來</span></dd><% } %>

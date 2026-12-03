@@ -1,0 +1,131 @@
+<%- include('_top', { actions: `<a class="btn" href="/admin/coupons.csv?${new URLSearchParams(query)}">下載 CSV</a>` }) %>
+<% const f = form || {}; const e = edit || {};
+   const val = (k, d = '') => f[k] ?? (e[k] ?? d);
+   const batchMode = f.mode === 'batch' || (!edit && query.mode === 'batch');
+   const rules = (prefix) => { %>
+  <label>活動名稱（給自己看）<input name="name" value="<%= val('name') %>" maxlength="60" placeholder="例：新會員首購禮"></label>
+  <div class="grid2">
+    <label>優惠方式<select name="type" data-ctype><% Object.entries(TYPES).forEach(([k, v]) => { %><option value="<%= k %>" <%= val('type', 'amount') === k ? 'selected' : '' %>><%= v %></option><% }) %></select></label>
+    <label data-cval>
+      <span data-show="amount">折抵金額（元）</span><span data-show="percent">折扣 %（10 = 打 9 折）</span>
+      <input type="number" name="value" min="0" step="1" value="<%= val('value') === 0 && val('type') === 'free_ship' ? '' : val('value') %>">
+    </label>
+    <label>最低消費（元，0 = 不限）<input type="number" name="min_spend" min="0" value="<%= val('min_spend', 0) %>"></label>
+    <label data-show="percent">最多折抵（元，留空 = 不限）<input type="number" name="max_discount" min="1" value="<%= val('max_discount') ?? '' %>"></label>
+    <label>開始日期（留空 = 立即）<input type="date" name="starts_at" value="<%= val('starts_at') || '' %>"></label>
+    <label>結束日期（留空 = 不過期）<input type="date" name="ends_at" value="<%= val('ends_at') || '' %>"></label>
+    <label><%= prefix === 'batch' ? '每張可用次數' : '總共可用次數（留空 = 不限）' %><input type="number" name="usage_limit" min="1" value="<%= val('usage_limit', prefix === 'batch' ? 1 : '') ?? '' %>"></label>
+    <label>每位顧客可用次數（留空 = 不限）<input type="number" name="per_customer" min="1" value="<%= val('per_customer', 1) ?? '' %>"></label>
+  </div>
+<% } %>
+
+<div class="card"><div class="stats">
+  <div><span>折價券</span><b><%= pg.total %></b><small>目前篩選條件</small></div>
+  <div><span>使用訂單數</span><b><%= stats.n %></b><small>不含已取消訂單</small></div>
+  <div><span>累計折抵</span><b><%= money(stats.saved) %></b><small>不含免運券</small></div>
+</div></div>
+
+<div class="cols cols-wide">
+  <div>
+    <form class="filters" method="get">
+      <input type="search" name="q" value="<%= query.q || '' %>" placeholder="代碼或活動名稱">
+      <select name="status" aria-label="狀態"><option value="">全部</option><option value="active" <%= query.status === 'active' ? 'selected' : '' %>>啟用中</option><option value="off" <%= query.status === 'off' ? 'selected' : '' %>>已停用</option><option value="used" <%= query.status === 'used' ? 'selected' : '' %>>已被使用</option></select>
+      <% if (query.batch) { %><input type="hidden" name="batch" value="<%= query.batch %>"><% } %>
+      <button class="btn">篩選</button>
+      <% if (query.q || query.status || query.batch) { %><a class="btn btn-ghost" href="/admin/coupons">清除</a><% } %>
+    </form>
+    <% if (query.batch) { %><p class="small">只顯示批次 <b><%= query.batch %></b>・<a href="/admin/coupons.csv?batch=<%= encodeURIComponent(query.batch) %>">下載這批代碼 CSV</a></p><% } %>
+    <div class="card flush">
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>代碼</th><th>優惠</th><th>期間</th><th class="r">已用／上限</th><th>狀態</th><th></th></tr></thead>
+        <tbody>
+          <% if (!rows.length) { %><tr><td colspan="6" class="muted center">還沒有折價券，從右邊建立第一張。</td></tr><% } %>
+          <% rows.forEach(c => { const today = new Date().toISOString().slice(0, 10); const expired = c.ends_at && c.ends_at < today; const full = c.usage_limit != null && c.used_count >= c.usage_limit; %><tr>
+            <td><strong class="mono"><%= c.code %></strong><% if (c.name) { %><div class="faint small"><%= c.name %></div><% } %></td>
+            <td class="small"><%= couponText(c) %><% if (c.per_customer) { %><div class="faint">每人 <%= c.per_customer %> 次</div><% } %></td>
+            <td class="small nowrap"><%= c.starts_at || '即日起' %><br><span class="faint">至</span> <%= c.ends_at || '不限' %></td>
+            <td class="r num"><% if (c.used_count) { %><a href="/admin/orders?coupon=<%= encodeURIComponent(c.code) %>"><%= c.used_count %></a><% } else { %>0<% } %> / <%= c.usage_limit ?? '∞' %></td>
+            <td><% if (!c.active) { %><span class="lbl">已停用</span><% } else if (expired) { %><span class="lbl lbl-bad">已過期</span><% } else if (full) { %><span class="lbl lbl-warn">已用完</span><% } else { %><span class="lbl lbl-ok">可使用</span><% } %></td>
+            <td class="nowrap r">
+              <a href="?edit=<%= c.id %>#form" class="btn btn-sm btn-ghost">編輯</a>
+              <form method="post" action="/admin/coupons/<%= c.id %>/toggle" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-ghost"><%= c.active ? '停用' : '啟用' %></button></form>
+              <% if (!c.used_count) { %><form method="post" action="/admin/coupons/<%= c.id %>/delete" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-ghost danger" data-confirm="刪除折價券 <%= c.code %>？">刪除</button></form><% } %>
+            </td>
+          </tr><% }) %>
+        </tbody>
+      </table></div>
+    </div>
+    <%- include('_pager') %>
+
+    <% if (batches.length) { %>
+      <div class="card">
+        <h2>批次產生紀錄</h2>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>批次</th><th>優惠</th><th class="r">張數</th><th class="r">已使用</th><th></th></tr></thead>
+          <tbody><% batches.forEach(b => { %><tr>
+            <td><a href="?batch=<%= encodeURIComponent(b.batch) %>"><%= b.name || b.batch %></a><div class="faint small"><%= b.created_at.slice(0, 16) %></div></td>
+            <td class="small"><%= couponText(b) %></td>
+            <td class="r num"><%= b.n %></td><td class="r num"><%= b.used %></td>
+            <td class="nowrap r">
+              <a class="btn btn-sm" href="/admin/coupons.csv?batch=<%= encodeURIComponent(b.batch) %>">下載 CSV</a>
+              <form method="post" action="/admin/coupons/batch/<%= encodeURIComponent(b.batch) %>" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrf %>">
+                <button name="action" value="disable" class="btn btn-sm btn-ghost" data-confirm="停用這批全部 <%= b.n %> 張？">全部停用</button>
+                <button name="action" value="delete_unused" class="btn btn-sm btn-ghost danger" data-confirm="刪除這批中尚未使用的折價券？">刪除未使用</button>
+              </form>
+            </td>
+          </tr><% }) %></tbody>
+        </table></div>
+      </div>
+    <% } %>
+  </div>
+
+  <div id="form">
+    <% if (edit) { %>
+      <form class="card" method="post" action="/admin/coupons" data-coupon-form>
+        <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="id" value="<%= e.id %>">
+        <h2>編輯折價券 <span class="mono"><%= e.code %></span></h2>
+        <% rules('single') %>
+        <p class="hint">已使用 <%= e.used_count %> 次。代碼建立後不能修改。</p>
+        <button class="btn btn-primary btn-block">儲存</button>
+        <a href="/admin/coupons" class="btn btn-ghost btn-block">取消</a>
+      </form>
+    <% } else { %>
+      <div class="tabs"><a href="?#form" class="<%= batchMode ? '' : 'on' %>">建立一張代碼</a><a href="?mode=batch#form" class="<%= batchMode ? 'on' : '' %>">批次產生</a></div>
+      <% if (!batchMode) { %>
+        <form class="card" method="post" action="/admin/coupons" data-coupon-form>
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <h2>建立折價券</h2>
+          <p class="hint">適合公開活動，例如在 LINE、FB 公告「輸入 WELCOME100 折 100 元」。</p>
+          <label>代碼 *<input name="code" value="<%= f.code || suggest %>" required maxlength="30" class="mono" style="text-transform:uppercase" pattern="[A-Za-z0-9\-]{3,30}"></label>
+          <% rules('single') %>
+          <button class="btn btn-primary btn-block">建立</button>
+        </form>
+      <% } else { %>
+        <form class="card" method="post" action="/admin/coupons/generate" data-coupon-form>
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <h2>批次產生代碼</h2>
+          <p class="hint">一次產生很多組不重複的隨機代碼（每組預設只能用一次），適合發給個別顧客、贈品卡、合作夥伴。產生後可下載 CSV。</p>
+          <div class="grid2">
+            <label>產生數量 *<input type="number" name="count" min="1" max="1000" value="<%= f.count || 50 %>" required></label>
+            <label>代碼開頭（選填）<input name="prefix" value="<%= f.prefix || '' %>" maxlength="10" placeholder="例：VIP" class="mono" style="text-transform:uppercase"></label>
+          </div>
+          <% rules('batch') %>
+          <button class="btn btn-primary btn-block">產生折價券</button>
+        </form>
+      <% } %>
+    <% } %>
+  </div>
+</div>
+<script>
+// 依優惠方式顯示對應欄位
+document.querySelectorAll('[data-coupon-form]').forEach((form) => {
+  const sel = form.querySelector('[data-ctype]');
+  const sync = () => {
+    form.querySelectorAll('[data-show]').forEach((el) => (el.hidden = el.dataset.show !== sel.value));
+    form.querySelector('[data-cval]').hidden = sel.value === 'free_ship';
+  };
+  sel.addEventListener('change', sync);
+  sync();
+});
+</script>
+<%- include('_bottom') %>

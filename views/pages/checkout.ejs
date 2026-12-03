@@ -34,9 +34,12 @@
       </fieldset>
       <fieldset>
         <legend>付款方式</legend>
-        <% Object.entries(payments).forEach(([k, label]) => { %>
-          <label class="opt"><input type="radio" name="payment" value="<%= k %>" <%= (v('payment') || 'atm') === k ? 'checked' : '' %>> <span><%= label %></span></label>
+        <% const payKeys = Object.keys(payments); const payPick = payments[v('payment')] ? v('payment') : payKeys[0]; %>
+        <% payKeys.forEach((k) => { %>
+          <label class="opt opt-pay"><input type="radio" name="payment" value="<%= k %>" <%= payPick === k ? 'checked' : '' %>> <span><%= payments[k] %><% if (hints[k]) { %><small class="muted"><%= hints[k] %></small><% } %></span><% if (isEcpay(k)) { %><span class="pay-badge">綠界 ECPay</span><% } %></label>
         <% }) %>
+        <% if (ecpayTest && payKeys.some(isEcpay)) { %><p class="pay-test-note">目前線上付款為<b>測試模式</b>，選擇綠界付款不會真的扣款。</p><% } %>
+        <% if (!payKeys.length) { %><p class="err">目前沒有可用的付款方式，請聯絡客服。</p><% } %>
         <%- err('payment') %>
       </fieldset>
       <fieldset>
@@ -62,12 +65,21 @@
       <h3>訂單內容</h3>
       <% lines.forEach(l => { %><div class="row item"><span><%= l.product.name %> × <%= l.qty %></span><span><%= money(l.subtotal) %></span></div><% }) %>
       <div class="row"><span>小計</span><span><%= money(subtotal) %></span></div>
+      <div class="row co-discount" data-co-discount-row <%= coupon && !coupon.error && coupon.discount ? '' : 'hidden' %>><span>折價券 <b data-co-code><%= coupon && !coupon.error ? coupon.code : '' %></b></span><span data-co-discount><%= coupon && coupon.discount ? '−' + money(coupon.discount) : '' %></span></div>
       <div class="row"><span>運費</span><span data-co-fee></span></div>
       <div class="row total"><span>總計</span><span data-co-total></span></div>
+      <div class="coupon-box" data-coupon>
+        <label for="co-coupon">折價券</label>
+        <div class="coupon-row">
+          <input id="co-coupon" name="coupon" value="<%= coupon ? coupon.code : '' %>" placeholder="輸入折價券代碼" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button type="button" class="btn btn-outline btn-sm" data-coupon-apply>套用</button>
+        </div>
+        <p class="coupon-msg <%= coupon && coupon.error || errors.coupon ? 'err' : 'ok' %>" data-coupon-msg><%= errors.coupon || (coupon && (coupon.error || '已套用：' + coupon.label)) || '' %></p>
+      </div>
       <button class="btn btn-primary btn-lg btn-block">確認下單</button>
       <a href="/shop/cart" class="btn btn-ghost btn-block">返回購物車</a>
     </aside>
-    <script type="application/json" id="co-data"><%- JSON.stringify({ subtotal, freeShip }) %></script>
+    <script type="application/json" id="co-data"><%- JSON.stringify({ subtotal, freeShip, coupon: coupon && !coupon.error ? coupon : null }).replace(/</g, '\\u003c') %></script>
   </form>
 </div>
 <%- include('../partials/foot') %>

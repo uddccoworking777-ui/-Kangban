@@ -9,6 +9,8 @@ const { ORDER_STATUS, PAYMENT_STATUS, toProduct, PRODUCT_SQL } = require('./stor
 const { PAYMENTS, INVOICES, SHIPPING } = require('./constants');
 const google = require('./google');
 const geo = require('./geo');
+const coupons = require('./coupons');
+const payments = require('./payments');
 
 const router = express.Router();
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -55,6 +57,9 @@ router.use((req, res, next) => {
     PAYMENTS,
     INVOICES,
     SHIPPING,
+    payInfo: payments.paymentInfo,
+    isEcpay: payments.isEcpay,
+    couponText: coupons.describe,
   });
   delete req.session.adminFlash;
   next();
@@ -217,11 +222,12 @@ function orderFilter(q) {
   else if (q.todo === 'payment') where.push("status = 'pending' AND payment_status = 'unpaid' AND payment_method != 'cod'");
   else if (q.status) where.push('status = ?'), params.push(q.status);
   if (q.payment) where.push('payment_status = ?'), params.push(q.payment);
+  if (q.coupon) where.push('coupon_code = ? COLLATE NOCASE'), params.push(q.coupon);
   if (q.from) where.push('date(created_at) >= ?'), params.push(q.from);
   if (q.to) where.push('date(created_at) <= ?'), params.push(q.to);
   if (q.q) {
-    where.push("(name LIKE ? ESCAPE '\\' OR customer_name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\')");
-    params.push(like(q.q), like(q.q), like(q.q), like(q.q));
+    where.push("(name LIKE ? ESCAPE '\\' OR customer_name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\' OR coupon_code = ? COLLATE NOCASE)");
+    params.push(like(q.q), like(q.q), like(q.q), like(q.q), String(q.q).trim());
   }
   return { sql: where.length ? 'WHERE ' + where.join(' AND ') : '', params };
 }
@@ -239,11 +245,11 @@ router.get('/orders.csv', (req, res) => {
   const byOrder = {};
   for (const i of items) (byOrder[i.order_id] ||= []).push(`${i.name}×${i.qty}`);
   const data = [
-    ['訂單編號', '日期', '狀態', '付款狀態', '客戶', 'Email', '電話', '配送', '地址／門市', '付款方式', '發票', '統編', '商品', '小計', '運費', '總計', '物流單號', '備註'],
+    ['訂單編號', '日期', '狀態', '付款狀態', '客戶', 'Email', '電話', '配送', '地址／門市', '付款方式', '發票', '統編', '商品', '小計', '折價券', '折扣', '運費', '總計', '物流單號', '備註'],
     ...rows.map((o) => [
       o.name, o.created_at, ORDER_STATUS[o.status], PAYMENT_STATUS[o.payment_status], o.customer_name, o.email, o.phone,
       SHIPPING[o.shipping_method] || o.shipping_method, o.cvs_store || `${o.zip} ${o.city}${o.street}`, PAYMENTS[o.payment_method] || o.payment_method,
-      INVOICES[o.invoice_type] || '', o.vat, (byOrder[o.id] || []).join('、'), o.subtotal, o.shipping_fee, o.total, o.tracking_number, o.note,
+      INVOICES[o.invoice_type] || '', o.vat, (byOrder[o.id] || []).join('、'), o.subtotal, o.coupon_code || '', o.discount || 0, o.shipping_fee, o.total, o.tracking_number, o.note,
     ]),
   ];
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -263,8 +269,10 @@ function changeOrder(req, o, { status = o.status, payment = o.payment_status, tr
   tx(() => {
     if (status === 'cancelled' && o.status !== 'cancelled') {
       for (const i of all('SELECT product_id, qty FROM order_items WHERE order_id = ?', o.id)) run('UPDATE products SET stock = stock + CASE WHEN track_stock = 1 THEN ? ELSE 0 END, sold_count = MAX(0, sold_count - ?) WHERE id = ?', i.qty, i.qty, i.product_id);
+      coupons.release(o.coupon_code);
     } else if (o.status === 'cancelled' && status !== 'cancelled') {
       for (const i of all('SELECT product_id, qty FROM order_items WHERE order_id = ?', o.id)) run('UPDATE products SET stock = stock - CASE WHEN track_stock = 1 THEN ? ELSE 0 END, sold_count = sold_count + ? WHERE id = ?', i.qty, i.qty, i.product_id);
+      coupons.reuse(o.coupon_code);
     }
     run(
       `UPDATE orders SET status = ?, payment_status = ?, tracking_number = ?, admin_note = ?,
@@ -331,6 +339,101 @@ router.post('/orders/:id', (req, res, next) => {
   flash(req, 'success', '訂單已更新');
   res.redirect('/admin/orders/' + o.id);
 });
+// ---------- 折價券 ----------
+router.get('/coupons', (req, res) => {
+  const f = coupons.list(req.query);
+  const pg = paginate(req, get(`SELECT COUNT(*) AS n FROM coupons ${f.sql}`, ...f.params).n, 50);
+  const rows = all(`SELECT * FROM coupons ${f.sql} ORDER BY id DESC LIMIT ? OFFSET ?`, ...f.params, pg.per, pg.offset);
+  const edit = req.query.edit ? get('SELECT * FROM coupons WHERE id = ?', Number(req.query.edit)) : null;
+  const stats = get("SELECT COUNT(*) AS n, COALESCE(SUM(discount),0) AS saved FROM orders WHERE coupon_code IS NOT NULL AND status != 'cancelled'");
+  const form = req.session.couponForm || null;
+  delete req.session.couponForm;
+  res.render('admin/coupons', { title: '折價券', rows, pg, edit, batches: coupons.batches(), TYPES: coupons.TYPES, stats, form, suggest: coupons.randomCode(8) });
+});
+// 新增／編輯單張
+router.post('/coupons', (req, res) => {
+  const { rules, errors } = coupons.rulesFromForm(req.body);
+  const id = Number(req.body.id) || null;
+  const code = coupons.normCode(req.body.code);
+  if (!id && !/^[A-Z0-9-]{3,30}$/.test(code)) errors.push('代碼只能用英文、數字、減號，3–30 個字');
+  if (!id && code && get('SELECT 1 FROM coupons WHERE code = ?', code)) errors.push(`代碼 ${code} 已經存在`);
+  if (errors.length) {
+    flash(req, 'error', errors.join('；'));
+    req.session.couponForm = req.body;
+    return res.redirect('/admin/coupons' + (id ? '?edit=' + id : '') + '#form');
+  }
+  if (id) {
+    const cols = Object.keys(rules);
+    run(`UPDATE coupons SET ${cols.map((c) => c + ' = ?').join(', ')} WHERE id = ?`, ...cols.map((c) => rules[c]), id);
+    const c = get('SELECT code FROM coupons WHERE id = ?', id);
+    log(req, '更新折價券', `${c?.code}：${coupons.describe(rules)}`);
+    flash(req, 'success', `折價券 ${c?.code} 已更新`);
+  } else {
+    coupons.insert(code, rules);
+    log(req, '新增折價券', `${code}：${coupons.describe(rules)}`);
+    flash(req, 'success', `已建立折價券 ${code}`);
+  }
+  res.redirect('/admin/coupons');
+});
+// 批次產生
+router.post('/coupons/generate', (req, res) => {
+  const { rules, errors } = coupons.rulesFromForm({ ...req.body, usage_limit: req.body.usage_limit || '1' });
+  const count = Number(req.body.count);
+  if (!(count >= 1 && count <= 1000)) errors.push('產生數量要在 1–1000 張之間');
+  if (errors.length) {
+    flash(req, 'error', errors.join('；'));
+    req.session.couponForm = { ...req.body, mode: 'batch' };
+    return res.redirect('/admin/coupons#form');
+  }
+  const r = coupons.generate({ prefix: req.body.prefix, count, rules });
+  log(req, '產生折價券', `${r.codes.length} 張（批次 ${r.batch}）：${coupons.describe(rules)}`);
+  flash(req, 'success', `已產生 ${r.codes.length} 張折價券，可按「下載 CSV」取得代碼清單`);
+  res.redirect('/admin/coupons?batch=' + r.batch);
+});
+router.get('/coupons.csv', (req, res) => {
+  const f = coupons.list(req.query);
+  const rows = all(`SELECT * FROM coupons ${f.sql} ORDER BY id`, ...f.params);
+  const data = [
+    ['代碼', '名稱', '優惠', '開始', '結束', '可用次數', '每人限用', '已使用', '狀態', '批次'],
+    ...rows.map((c) => [c.code, c.name || '', coupons.describe(c), c.starts_at || '', c.ends_at || '', c.usage_limit ?? '不限', c.per_customer ?? '不限', c.used_count, c.active ? '啟用' : '停用', c.batch || '']),
+  ];
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="coupons-${req.query.batch || new Date().toISOString().slice(0, 10)}.csv"`);
+  res.send(google.toCsv(data));
+});
+router.post('/coupons/:id/toggle', (req, res) => {
+  const c = get('SELECT * FROM coupons WHERE id = ?', Number(req.params.id));
+  if (c) {
+    run('UPDATE coupons SET active = ? WHERE id = ?', c.active ? 0 : 1, c.id);
+    log(req, c.active ? '停用折價券' : '啟用折價券', c.code);
+  }
+  res.redirect(req.get('referer') || '/admin/coupons');
+});
+router.post('/coupons/:id/delete', (req, res) => {
+  const c = get('SELECT * FROM coupons WHERE id = ?', Number(req.params.id));
+  if (c && c.used_count > 0) flash(req, 'error', `${c.code} 已被使用過，不能刪除（可改成停用）`);
+  else if (c) {
+    run('DELETE FROM coupons WHERE id = ?', c.id);
+    log(req, '刪除折價券', c.code);
+    flash(req, 'success', `已刪除 ${c.code}`);
+  }
+  res.redirect('/admin/coupons');
+});
+// 整批停用／刪除未使用的
+router.post('/coupons/batch/:batch', (req, res) => {
+  const b = String(req.params.batch);
+  if (req.body.action === 'disable') {
+    const n = run('UPDATE coupons SET active = 0 WHERE batch = ? AND active = 1', b).changes;
+    log(req, '停用折價券', `批次 ${b}：${n} 張`);
+    flash(req, 'success', `已停用 ${n} 張`);
+  } else if (req.body.action === 'delete_unused') {
+    const n = run('DELETE FROM coupons WHERE batch = ? AND used_count = 0', b).changes;
+    log(req, '刪除折價券', `批次 ${b} 未使用的 ${n} 張`);
+    flash(req, 'success', `已刪除 ${n} 張未使用的折價券`);
+  }
+  res.redirect('/admin/coupons');
+});
+
 // ---------- 商品 ----------
 router.get('/products', (req, res) => {
   const where = [];
@@ -742,7 +845,15 @@ const SETTING_GROUPS = [
     ['shipping_home', '宅配運費（元）', 'number'], ['shipping_cvs', '超商取貨運費（元）', 'number'], ['free_shipping_threshold', '免運門檻（元）', 'number'],
     ['ship_days', '付款後出貨天數（例：1–3）'], ['delivery_days', '宅配到貨天數（例：1–2）'], ['low_stock_threshold', '低庫存提醒數量', 'number'],
   ]],
-  ['付款與退款', [['bank_info', 'ATM 匯款資訊（顯示在訂單完成頁）', 'textarea'], ['payment_deadline_days', 'ATM 付款期限（天）', 'number'], ['refund_days', '退款處理天數（工作天）', 'number']]],
+  ['付款方式', [
+    ['pay_card', '信用卡（綠界）', 'onoff'], ['pay_ecpay_atm', 'ATM 虛擬帳號（綠界，自動對帳）', 'onoff'], ['pay_ecpay_cvs', '超商代碼繳費（綠界）', 'onoff'],
+    ['pay_atm', '銀行匯款（自行對帳，顧客回報後五碼）', 'onoff'], ['pay_cod', '超商取貨付款', 'onoff'],
+    ['bank_info', '銀行匯款資訊（顯示給選「銀行匯款」的顧客）', 'textarea'], ['payment_deadline_days', '付款期限（天，也用於綠界 ATM／超商代碼）', 'number'], ['refund_days', '退款處理天數（工作天）', 'number'],
+  ]],
+  ['綠界 ECPay', [
+    ['ecpay_mode', '環境', 'select', { test: '測試環境（不會真的扣款）', live: '正式環境（真的收款）' }],
+    ['ecpay_merchant_id', '特店編號 MerchantID'], ['ecpay_hash_key', 'HashKey', 'password'], ['ecpay_hash_iv', 'HashIV', 'password'],
+  ]],
   ['Google 匯入', [
     ['google_api_key', 'Google API 金鑰（公開試算表用）', 'password'],
     ['google_service_account', '服務帳戶金鑰 JSON（私人試算表用，貼上 .json 檔全部內容）', 'secret'],
@@ -768,8 +879,14 @@ router.post('/settings', ownerOnly, (req, res) => {
       return res.redirect('/admin/settings#google');
     }
   }
+  for (const k of ['ecpay_merchant_id', 'ecpay_hash_key', 'ecpay_hash_iv']) if (k in vals) vals[k] = String(vals[k]).trim();
+  const next = { ...settings(), ...vals };
+  if (next.ecpay_mode === 'live' && !(next.ecpay_merchant_id && next.ecpay_hash_key && next.ecpay_hash_iv)) {
+    flash(req, 'error', '綠界切換到「正式環境」前，請先填好特店編號、HashKey、HashIV（在綠界廠商後台「系統開發管理 → 系統介接設定」）');
+    return res.redirect('/admin/settings#ecpay');
+  }
   saveSettings(vals);
-  log(req, '更新設定', Object.keys(vals).filter((k) => !k.startsWith('google_api') && k !== 'google_service_account').join(', '));
+  log(req, '更新設定', Object.keys(vals).filter((k) => !k.startsWith('google_api') && k !== 'google_service_account' && !/hash_(key|iv)/.test(k)).join(', '));
   flash(req, 'success', '設定已儲存');
   res.redirect('/admin/settings');
 });
