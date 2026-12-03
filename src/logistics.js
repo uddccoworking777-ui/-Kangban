@@ -37,16 +37,44 @@ function config() {
   const stage = TEST_IDS.has(c.merchantId);
   return { ...c, stage, base: stage ? 'https://logistics-stage.ecpay.com.tw' : 'https://logistics.ecpay.com.tw' };
 }
-// 建議的黑貓包裹尺寸：訂單裡最大的商品尺寸（商品沒設定就用後台的預設尺寸）
+// 建議的黑貓包裹尺寸（一起買的商品合併裝一箱）
+// 每種尺寸的箱子大約裝得下多少體積：長寬高合計 S 公分，當成正方體約 (S/3)^3 立方公分
+const SPEC_CM = { '0001': 60, '0002': 90, '0003': 120, '0004': 150 };
+const SPEC_VOL = Object.fromEntries(Object.entries(SPEC_CM).map(([k, cm]) => [k, (cm / 3) ** 3]));
+// 一件商品設定「X 公分」，表示它自己要用 X 公分的箱子；估計商品本身約佔那個箱子的一半（其餘是緩衝材和空隙）
+const ITEM_FILL = 0.5;
 function suggestSpec(order) {
   const def = TCAT_SPEC[settings().lg_tcat_spec] ? settings().lg_tcat_spec : '0001';
-  let best = { spec: def, from: '' };
-  for (const i of order.items || all('SELECT * FROM order_items WHERE order_id = ?', order.id)) {
+  const items = order.items || all('SELECT * FROM order_items WHERE order_id = ?', order.id);
+  let biggest = { spec: '0001', name: '' };
+  let vol = 0;
+  let count = 0;
+  let unset = 0;
+  for (const i of items) {
     const p = get('SELECT ship_size FROM products WHERE id = ?', i.product_id);
-    const spec = TCAT_SPEC[p && p.ship_size] ? p.ship_size : def;
-    if (spec > best.spec || (spec === best.spec && !best.from && p && TCAT_SPEC[p.ship_size])) best = { spec, from: i.name || '' };
+    const own = TCAT_SPEC[p && p.ship_size] ? p.ship_size : null;
+    const spec = own || def;
+    if (!own) unset += 1;
+    const qty = Math.max(1, Number(i.qty) || 1);
+    count += qty;
+    vol += SPEC_VOL[spec] * ITEM_FILL * qty;
+    if (!biggest.name || spec > biggest.spec) biggest = { spec, name: i.name || '' };
   }
-  return best;
+  // 至少要放得下最大的那件，再依合計體積往上加
+  let spec = Object.keys(SPEC_VOL).find((k) => k >= biggest.spec && SPEC_VOL[k] >= vol);
+  const over = !spec; // 150 公分也裝不下：建議分箱
+  if (over) spec = '0004';
+  const parts = [];
+  if (count <= 1) parts.push(unset ? `商品沒設定尺寸，先用預設 ${TCAT_SPEC[spec]}` : `依商品設定建議 ${TCAT_SPEC[spec]}（${biggest.name}）`);
+  else {
+    parts.push(`共 ${count} 件一起裝箱，估計要 ${TCAT_SPEC[spec]}`);
+    if (spec !== biggest.spec) parts.push(`最大的一件是 ${TCAT_SPEC[biggest.spec]}（${biggest.name}），合併後往上加`);
+    if (unset) parts.push(`有 ${unset} 項商品沒設定尺寸，以預設 ${TCAT_SPEC[def]} 估算`);
+  }
+  if (over) parts.push('估計超過 150 公分，可能要分成兩箱寄（第二箱請改用「其他貨運」自己填單號）');
+  // 超商店到店材積上限約長寬高合計 105 公分（最長邊 45 公分）
+  const cvsTooBig = spec > '0002';
+  return { spec, from: biggest.name, count, over, cvsTooBig, note: parts.join('；') };
 }
 // 黑貓測試：綠界的 C2C 測試帳號不能建宅配單，改用 B2C 測試帳號
 function homeConfig() {

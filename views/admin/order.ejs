@@ -44,8 +44,9 @@
                 <label>郵遞區號<input name="receiver_zip" value="<%= sf.zip ?? o.zip ?? '' %>" required inputmode="numeric" size="5"></label>
                 <label class="lg-addr">地址<input name="receiver_address" value="<%= sf.address ?? ((o.city || '') + (o.street || '')) %>" required></label>
                 <label>包裹尺寸<select name="tcat_spec"><% Object.entries(TCAT_SPEC).forEach(([k, l]) => { %><option value="<%= k %>" <%= (sf.spec || lgSpec.spec) === k ? 'selected' : '' %>><%= l %><%= k === lgSpec.spec ? '（建議）' : '' %></option><% }) %></select></label>
-                <p class="small muted lg-spec-hint">長＋寬＋高合計。<%= lgSpec.from ? `依商品設定建議 ${TCAT_SPEC[lgSpec.spec]}（${lgSpec.from}）` : `商品都沒設定尺寸，先用預設 ${TCAT_SPEC[lgSpec.spec]}` %>，請依實際裝箱調整；尺寸愈大運費愈高。</p>
+                <p class="small <%= lgSpec.over ? 'hint-warn' : 'muted' %> lg-spec-hint">長＋寬＋高合計。<%= lgSpec.note %>。這是估算，請依實際裝箱調整；尺寸愈大運費愈高。</p>
               <% } %>
+              <% if (lgNeeds === 'cvs' && lgSpec.cvsTooBig) { %><p class="small hint-warn lg-spec-hint">這筆共 <%= lgSpec.count %> 件，估計要 <%= TCAT_SPEC[lgSpec.spec] %> 的箱子，可能超過超商寄件上限（長寬高合計約 105 公分、最長邊 45 公分）。裝不下的話可以分箱，或聯絡顧客改宅配。</p><% } %>
               <button class="btn btn-primary" data-lg-ship>建立託運單並出貨</button>
             </form>
             <details class="small" style="margin-top:8px"><summary>改用其他貨運（自己填單號）</summary>
