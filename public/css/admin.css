@@ -329,3 +329,23 @@ details.more summary { cursor: pointer; color: var(--link); font-size: 13px; mar
 /* 折價券、付款 */
 .lbl-ok { border-color: #cfe6d6; background: #eef8f1; color: #1d7a45; }
 #form .tabs { margin-bottom: 10px; }
+/* 付款方式頁 */
+.pay-mode { border-left: 4px solid #e0b84d; }
+.pay-mode.is-live { border-left-color: #1d7a45; }
+.pay-mode-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.pay-mode h2 { margin: 0 0 4px; }
+.switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; font-weight: 600; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch-track { width: 52px; height: 28px; border-radius: 999px; background: #e0b84d; position: relative; transition: background .2s; }
+.switch-thumb { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+.switch input:checked + .switch-track { background: #1d7a45; }
+.switch input:checked + .switch-track .switch-thumb { transform: translateX(24px); }
+.switch input:focus-visible + .switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hint-warn { color: #9a6a00; margin: 10px 0 0; }
+.pay-list { display: grid; gap: 8px; }
+.pay-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; }
+.pay-item span:nth-child(2) { flex: 1; display: grid; }
+.pay-item input { width: 18px; height: 18px; }
+details.card > summary { cursor: pointer; list-style: none; }
+details.card > summary::-webkit-details-marker { display: none; }
+.cnt:not(:empty) { white-space: nowrap; }

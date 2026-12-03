@@ -2,7 +2,7 @@
 <form method="post" class="settings">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <% groups.forEach(([gname, fields]) => { %>
-    <div class="card" id="<%= { 'Google 匯入': 'google', '綠界 ECPay': 'ecpay', '付款方式': 'payments' }[gname] || '' %>">
+    <div class="card" id="<%= { 'Google 匯入': 'google' }[gname] || '' %>">
       <h2><%= gname %></h2>
       <% if (gname === 'Google 匯入') { %>
         <details class="help"><summary>怎麼取得 Google API 金鑰／服務帳戶？</summary>
@@ -12,18 +12,6 @@
             <li><b>方法 A（簡單，試算表需公開檢視）：</b>「API 和服務 → 憑證 → 建立憑證 → API 金鑰」，複製金鑰貼到下方。建議在金鑰設定中「限制 API」只允許 Google Sheets API。試算表右上「共用」→「知道連結的任何人」→「檢視者」。</li>
             <li><b>方法 B（推薦，試算表保持私人）：</b>「憑證 → 建立憑證 → 服務帳戶」，建立後進入該服務帳戶 →「金鑰」→「新增金鑰 → JSON」，會下載一個 .json 檔。用記事本打開，把全部內容貼到下方。然後在試算表按「共用」，把服務帳戶的 Email（xxx@xxx.iam.gserviceaccount.com）加為「檢視者」。</li>
             <li>兩種都填時，優先使用服務帳戶。</li>
-          </ol>
-        </details>
-      <% } %>
-      <% if (gname === '綠界 ECPay') { %>
-        <p class="small muted">目前：<% if (s.ecpay_mode === 'live') { %><b class="ok">正式環境・真的收款</b><% } else { %><b>測試環境</b>（<%= s.ecpay_merchant_id ? '使用你填的測試帳號' : '使用綠界公開測試帳號，不會真的扣款' %>）<% } %></p>
-        <details class="help"><summary>怎麼開通綠界、拿到金鑰？</summary>
-          <ol class="small">
-            <li>到 <a href="https://www.ecpay.com.tw/" target="_blank" rel="noopener">綠界科技</a> 申請「特約商店」（公司行號或個人賣家都可以），審核通過後登入廠商後台。</li>
-            <li>廠商後台 →「系統開發管理 → 系統介接設定」，複製 <b>特店編號（MerchantID）</b>、<b>HashKey</b>、<b>HashIV</b> 貼到下方。</li>
-            <li>環境改成「正式環境」並儲存。之後顧客刷卡、ATM、超商代碼付款都會自動把訂單改成「已付款」。</li>
-            <li>網站必須是公開網址（例如 Render 上的網址），綠界才能通知付款結果；在自己電腦上測試時，顧客付款後回到網站也會自動更新。</li>
-            <li>測試環境刷卡用：卡號 4311-9522-2222-2222、有效期限填未來日期、安全碼 222。</li>
           </ol>
         </details>
       <% } %>

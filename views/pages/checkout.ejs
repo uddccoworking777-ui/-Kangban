@@ -38,7 +38,7 @@
         <% payKeys.forEach((k) => { %>
           <label class="opt opt-pay"><input type="radio" name="payment" value="<%= k %>" <%= payPick === k ? 'checked' : '' %>> <span><%= payments[k] %><% if (hints[k]) { %><small class="muted"><%= hints[k] %></small><% } %></span><% if (isEcpay(k)) { %><span class="pay-badge">綠界 ECPay</span><% } %></label>
         <% }) %>
-        <% if (ecpayTest && payKeys.some(isEcpay)) { %><p class="pay-test-note">目前線上付款為<b>測試模式</b>，選擇綠界付款不會真的扣款。</p><% } %>
+        <% if (paySimulate) { %><p class="pay-test-note">目前為<b>模擬付款</b>，不會真的扣款。</p><% } %>
         <% if (!payKeys.length) { %><p class="err">目前沒有可用的付款方式，請聯絡客服。</p><% } %>
         <%- err('payment') %>
       </fieldset>

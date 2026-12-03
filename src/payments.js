@@ -4,33 +4,32 @@ const express = require('express');
 const { get, run, settings } = require('./db');
 const { PAYMENTS } = require('./constants');
 
-// 綠界公開的測試商店（官方文件提供，只能用在測試環境，不會真的扣款）
-const STAGE = { merchantId: '3002607', hashKey: 'pwFHCqoQZGmho4w6', hashIV: 'EkRm7iFT261dpevs' };
-const ENDPOINT = {
-  test: 'https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5',
-  live: 'https://payment.ecpay.com.tw/Cashier/AioCheckOut/V5',
-};
+const ENDPOINT = 'https://payment.ecpay.com.tw/Cashier/AioCheckOut/V5';
 // 我們的付款代碼 → 綠界 ChoosePayment
 const ECPAY_METHOD = { card: 'Credit', ecpay_atm: 'ATM', ecpay_cvs: 'CVS' };
 const isEcpay = (code) => Boolean(ECPAY_METHOD[code]);
 
+// 付款模式只有一個開關：simulate（模擬，不會真的扣款）／live（啟用，真的透過綠界收款）
+const payMode = () => (settings().pay_mode === 'live' ? 'live' : 'simulate');
+const isSimulate = () => payMode() === 'simulate';
+
 function ecpayConfig() {
   const s = settings();
-  const mode = s.ecpay_mode === 'live' ? 'live' : 'test';
-  const own = { merchantId: (s.ecpay_merchant_id || '').trim(), hashKey: (s.ecpay_hash_key || '').trim(), hashIV: (s.ecpay_hash_iv || '').trim() };
-  const hasOwn = own.merchantId && own.hashKey && own.hashIV;
-  if (mode === 'live' && !hasOwn) return null; // 正式環境沒填金鑰 → 不提供綠界付款
-  return { mode, url: ENDPOINT[mode], ...(hasOwn ? own : STAGE), usingStage: !hasOwn };
+  const c = { merchantId: (s.ecpay_merchant_id || '').trim(), hashKey: (s.ecpay_hash_key || '').trim(), hashIV: (s.ecpay_hash_iv || '').trim() };
+  if (payMode() !== 'live' || !c.merchantId || !c.hashKey || !c.hashIV) return null;
+  return { mode: 'live', url: ENDPOINT, ...c };
 }
+// 線上付款（信用卡／ATM／超商代碼）目前能不能用
+const onlineReady = () => isSimulate() || Boolean(ecpayConfig());
 
 // 結帳頁可選的付款方式（後台可個別開關）
 function paymentOptions() {
   const s = settings();
-  const ec = ecpayConfig();
+  const ready = onlineReady();
   const out = {};
   for (const [code, label] of Object.entries(PAYMENTS)) {
     if (s['pay_' + code] === '0') continue;
-    if (isEcpay(code) && !ec) continue;
+    if (isEcpay(code) && !ready) continue;
     out[code] = label;
   }
   return out;
@@ -100,7 +99,7 @@ function ecpayForm(order, baseUrl) {
     else p.StoreExpireDate = String(days * 1440); // 分鐘
   }
   p.CheckMacValue = checkMac(p, cfg);
-  return { url: cfg.url, fields: p, test: cfg.mode === 'test' };
+  return { url: cfg.url, fields: p };
 }
 
 function sysLog(order, detail) {
@@ -129,7 +128,7 @@ function handleEcpay(b) {
       sysLog(order, `付款金額不符（綠界 ${b.TradeAmt}／訂單 ${Math.round(order.total)}），未自動入帳，請人工確認`);
       return { order };
     }
-    if (b.SimulatePaid === '1' && cfg.mode !== 'test') {
+    if (b.SimulatePaid === '1') {
       sysLog(order, '收到綠界「模擬付款」通知，非真實付款，未入帳');
       return { order };
     }
@@ -154,6 +153,19 @@ function handleEcpay(b) {
   return { order: get('SELECT * FROM orders WHERE id = ?', order.id) };
 }
 
+// 模擬付款：不經過綠界，直接把訂單記為已付款（只在「模擬」模式可用）
+function simulatePaid(order) {
+  if (!isSimulate() || order.payment_status === 'paid' || order.status === 'cancelled') return false;
+  const info = { ...paymentInfo(order), type: '模擬付款', simulate: true, paid_date: new Date().toISOString() };
+  run(
+    `UPDATE orders SET payment_status = 'paid', status = CASE WHEN status = 'pending' THEN 'paid' ELSE status END,
+      paid_at = COALESCE(paid_at, datetime('now','localtime')), payment_info = ?, updated_at = datetime('now','localtime') WHERE id = ?`,
+    JSON.stringify(info), order.id
+  );
+  run("INSERT INTO logs (admin_id, admin_name, action, detail) VALUES (NULL, '系統（模擬付款）', '金流通知', ?)", `${order.name} 模擬付款成功（${PAYMENTS[order.payment_method] || ''}，未真的扣款）`);
+  return true;
+}
+
 // 綠界的回呼不帶我們的 CSRF token、也不一定帶 cookie，所以掛在 CSRF 檢查之前
 const router = express.Router();
 router.post('/pay/ecpay/notify', (req, res) => {
@@ -171,4 +183,4 @@ router.post('/pay/ecpay/result', (req, res) => {
   res.redirect(303, `/pay/back/${r.order.id}`);
 });
 
-module.exports = { router, ecpayConfig, ecpayForm, paymentOptions, isEcpay, paymentInfo, checkMac, verify, handleEcpay, STAGE };
+module.exports = { router, payMode, isSimulate, onlineReady, ecpayConfig, ecpayForm, paymentOptions, isEcpay, paymentInfo, checkMac, verify, handleEcpay, simulatePaid };

@@ -166,7 +166,7 @@ const DEFAULT_SETTINGS = {
   pay_ecpay_cvs: '1',
   pay_atm: '1',
   pay_cod: '1',
-  ecpay_mode: 'test',
+  pay_mode: 'simulate', // simulate = 模擬付款（不扣款）；live = 啟用綠界收款
   ecpay_merchant_id: '',
   ecpay_hash_key: '',
   ecpay_hash_iv: '',

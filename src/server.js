@@ -300,7 +300,7 @@ function renderCheckout(res, data, status = 200) {
     const q = coupons.quote(f.coupon, { subtotal: data.subtotal, email: f.email });
     coupon = q.error ? { code: coupons.normCode(f.coupon), error: q.error } : { code: q.coupon.code, discount: q.discount, freeShip: q.freeShip, label: q.label };
   }
-  res.status(status).render('pages/checkout', { title: '結帳', payments: payments.paymentOptions(), ecpayTest: payments.ecpayConfig()?.mode === 'test', hints: PAYMENT_HINTS, invoices: INVOICES, errors: {}, coupon, ...data });
+  res.status(status).render('pages/checkout', { title: '結帳', payments: payments.paymentOptions(), paySimulate: payments.isSimulate(), hints: PAYMENT_HINTS, invoices: INVOICES, errors: {}, coupon, ...data });
 }
 // 結帳頁「套用折價券」（只試算，下單時才真的使用）
 app.post(
@@ -384,12 +384,20 @@ app.get('/shop/pay/:id', (req, res, next) => {
   if (!canViewOrder(req, order)) return next();
   const back = (req.session.myOrders || []).includes(order.id) ? `/shop/confirmation/${order.id}` : `/my/orders/${order.id}`;
   if (order.payment_status === 'paid' || order.status === 'cancelled' || !payments.isEcpay(order.payment_method)) return res.redirect(back);
+  if (payments.isSimulate()) return res.render('pages/pay', { title: '模擬付款', order, form: null, simulate: true, payments: PAYMENTS, back });
   const form = payments.ecpayForm(order, `${req.protocol}://${req.get('host')}`);
   if (!form) {
     flash(req, 'error', '線上付款暫時無法使用，請聯絡客服或改用其他付款方式');
     return res.redirect(back);
   }
-  res.render('pages/pay', { title: '前往付款', order, form, payments: PAYMENTS });
+  res.render('pages/pay', { title: '前往付款', order, form, simulate: false, payments: PAYMENTS, back });
+});
+// 模擬付款成功（只有「模擬」模式可用）
+app.post('/shop/pay/:id/simulate', (req, res, next) => {
+  const order = store.getOrder(req.params.id);
+  if (!canViewOrder(req, order) || !payments.isSimulate()) return next();
+  if (payments.simulatePaid(order)) flash(req, 'success', '模擬付款成功（沒有真的扣款），訂單已變成「已付款」');
+  res.redirect((req.session.myOrders || []).includes(order.id) ? `/shop/confirmation/${order.id}` : `/my/orders/${order.id}`);
 });
 // 從綠界回到網站
 app.get('/pay/back/:id', (req, res) => {
@@ -428,7 +436,7 @@ app.get('/shop/confirmation/:id', (req, res, next) => {
   if (!(req.session.myOrders || []).includes(id)) return next();
   const order = store.getOrder(id);
   if (!order) return next();
-  res.render('pages/confirmation', { title: '訂單已成立', order, payments: PAYMENTS, invoices: INVOICES, ship: shipOptions(), canOnlinePay: payments.ecpayConfig() != null });
+  res.render('pages/confirmation', { title: '訂單已成立', order, payments: PAYMENTS, invoices: INVOICES, ship: shipOptions(), canOnlinePay: payments.onlineReady() });
 });
 
 // ---------- 搜尋 API ----------
@@ -540,7 +548,7 @@ app.post(
 app.get('/my/orders/:id', requireUser, (req, res, next) => {
   const order = store.getOrder(req.params.id);
   if (!order || order.customer_id !== req.session.user.customerId) return next();
-  res.render('pages/order', { title: `訂單 ${order.name}`, order, states: store.ORDER_STATUS, payments: PAYMENTS, invoices: INVOICES, ship: shipOptions(), canOnlinePay: payments.ecpayConfig() != null });
+  res.render('pages/order', { title: `訂單 ${order.name}`, order, states: store.ORDER_STATUS, payments: PAYMENTS, invoices: INVOICES, ship: shipOptions(), canOnlinePay: payments.onlineReady() });
 });
 
 // ---------- 聯絡我們 ----------
@@ -585,7 +593,7 @@ app.get('/order-lookup/:id', (req, res, next) => {
   if (!(req.session.myOrders || []).includes(id)) return res.redirect('/order-lookup');
   const order = store.getOrder(id);
   if (!order) return next();
-  res.render('pages/order', { title: `訂單 ${order.name}`, order, states: store.ORDER_STATUS, payments: PAYMENTS, invoices: INVOICES, ship: shipOptions(), guest: true, canOnlinePay: payments.ecpayConfig() != null });
+  res.render('pages/order', { title: `訂單 ${order.name}`, order, states: store.ORDER_STATUS, payments: PAYMENTS, invoices: INVOICES, ship: shipOptions(), guest: true, canOnlinePay: payments.onlineReady() });
 });
 
 // ---------- SEO ----------

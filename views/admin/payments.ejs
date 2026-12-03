@@ -1,0 +1,71 @@
+<%- include('_top') %>
+<% const LABEL = { card: '信用卡', ecpay_atm: 'ATM 虛擬帳號', ecpay_cvs: '超商代碼繳費', atm: '銀行匯款', cod: '超商取貨付款' };
+   const NOTE = { card: '綠界・自動入帳', ecpay_atm: '綠界・自動對帳', ecpay_cvs: '綠界・自動對帳', atm: '自己對帳・顧客回報後五碼', cod: '取貨時付現・需選超商取貨' };
+   const hasKeys = s.ecpay_merchant_id && s.ecpay_hash_key && s.ecpay_hash_iv; %>
+<form method="post" class="pay-admin">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+  <div class="card pay-mode <%= mode === 'live' ? 'is-live' : '' %>">
+    <div class="pay-mode-row">
+      <div>
+        <h2>付款狀態：<span data-mode-text><%= mode === 'live' ? '啟用' : '模擬' %></span></h2>
+        <p class="small muted" data-mode-hint><%= mode === 'live' ? '顧客付款會透過綠界真的收款。' : '顧客可以走完整個付款流程，但不會真的扣款（按「模擬付款成功」就算付款）。' %></p>
+      </div>
+      <label class="switch" title="模擬／啟用">
+        <span class="switch-lbl">模擬</span>
+        <input type="checkbox" role="switch" name="pay_mode" value="live" <%= mode === 'live' ? 'checked' : '' %> data-mode-switch>
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+        <span class="switch-lbl">啟用</span>
+      </label>
+    </div>
+    <% if (!hasKeys) { %><p class="small hint-warn" data-live-warn <%= mode === 'live' ? '' : 'hidden' %>>要「啟用」前，請先在下方填好綠界的特店編號與金鑰。</p><% } %>
+  </div>
+
+  <div class="card">
+    <h2>顧客可以選的付款方式</h2>
+    <div class="pay-list">
+      <% methods.forEach(m => { %>
+        <label class="pay-item">
+          <input type="checkbox" name="pay_<%= m %>" value="1" <%= s['pay_' + m] !== '0' ? 'checked' : '' %>>
+          <span><b><%= LABEL[m] %></b><small class="muted"><%= NOTE[m] %></small></span>
+          <span class="faint small"><%= counts[m] || 0 %> 筆訂單</span>
+        </label>
+      <% }) %>
+    </div>
+    <div class="grid2" style="margin-top:12px">
+      <label class="full">銀行匯款資訊（顯示給選「銀行匯款」的顧客）<textarea name="bank_info" rows="3"><%= s.bank_info %></textarea></label>
+      <label>付款期限（天）<input type="number" name="payment_deadline_days" min="1" max="60" value="<%= s.payment_deadline_days %>"></label>
+    </div>
+  </div>
+
+  <details class="card" <%= mode === 'live' && !hasKeys ? 'open' : '' %>>
+    <summary><h2 style="display:inline">綠界 ECPay 帳號</h2> <span class="small <%= hasKeys ? 'ok' : 'muted' %>"><%= hasKeys ? '已設定' : '尚未設定（啟用時才需要）' %></span></summary>
+    <p class="small muted">到綠界科技申請特約商店，審核通過後在廠商後台「系統開發管理 → 系統介接設定」複製這三個值。</p>
+    <div class="grid2">
+      <label>特店編號 MerchantID<input name="ecpay_merchant_id" value="<%= s.ecpay_merchant_id %>" autocomplete="off"></label>
+      <label>HashKey<input type="password" name="ecpay_hash_key" value="<%= s.ecpay_hash_key ? '__KEEP__' : '' %>" autocomplete="off"></label>
+      <label>HashIV<input type="password" name="ecpay_hash_iv" value="<%= s.ecpay_hash_iv ? '__KEEP__' : '' %>" autocomplete="off"></label>
+    </div>
+  </details>
+
+  <div class="sticky-save"><button class="btn btn-primary">儲存</button></div>
+</form>
+<script>
+(() => {
+  const sw = document.querySelector('[data-mode-switch]');
+  const sync = () => {
+    const live = sw.checked;
+    document.querySelector('[data-mode-text]').textContent = live ? '啟用' : '模擬';
+    document.querySelector('[data-mode-hint]').textContent = live ? '儲存後，顧客付款會透過綠界真的收款。' : '顧客可以走完整個付款流程，但不會真的扣款（按「模擬付款成功」就算付款）。';
+    document.querySelector('.pay-mode').classList.toggle('is-live', live);
+    const w = document.querySelector('[data-live-warn]');
+    if (w) w.hidden = !live;
+  };
+  sw.addEventListener('change', sync);
+  const wasLive = sw.checked;
+  sw.form.addEventListener('submit', (e) => {
+    if (sw.checked && !wasLive && !confirm('確定要「啟用」付款？儲存後顧客付款會真的扣款。')) e.preventDefault();
+  });
+})();
+</script>
+<%- include('_bottom') %>

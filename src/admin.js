@@ -845,15 +845,6 @@ const SETTING_GROUPS = [
     ['shipping_home', '宅配運費（元）', 'number'], ['shipping_cvs', '超商取貨運費（元）', 'number'], ['free_shipping_threshold', '免運門檻（元）', 'number'],
     ['ship_days', '付款後出貨天數（例：1–3）'], ['delivery_days', '宅配到貨天數（例：1–2）'], ['low_stock_threshold', '低庫存提醒數量', 'number'],
   ]],
-  ['付款方式', [
-    ['pay_card', '信用卡（綠界）', 'onoff'], ['pay_ecpay_atm', 'ATM 虛擬帳號（綠界，自動對帳）', 'onoff'], ['pay_ecpay_cvs', '超商代碼繳費（綠界）', 'onoff'],
-    ['pay_atm', '銀行匯款（自行對帳，顧客回報後五碼）', 'onoff'], ['pay_cod', '超商取貨付款', 'onoff'],
-    ['bank_info', '銀行匯款資訊（顯示給選「銀行匯款」的顧客）', 'textarea'], ['payment_deadline_days', '付款期限（天，也用於綠界 ATM／超商代碼）', 'number'], ['refund_days', '退款處理天數（工作天）', 'number'],
-  ]],
-  ['綠界 ECPay', [
-    ['ecpay_mode', '環境', 'select', { test: '測試環境（不會真的扣款）', live: '正式環境（真的收款）' }],
-    ['ecpay_merchant_id', '特店編號 MerchantID'], ['ecpay_hash_key', 'HashKey', 'password'], ['ecpay_hash_iv', 'HashIV', 'password'],
-  ]],
   ['Google 匯入', [
     ['google_api_key', 'Google API 金鑰（公開試算表用）', 'password'],
     ['google_service_account', '服務帳戶金鑰 JSON（私人試算表用，貼上 .json 檔全部內容）', 'secret'],
@@ -879,14 +870,8 @@ router.post('/settings', ownerOnly, (req, res) => {
       return res.redirect('/admin/settings#google');
     }
   }
-  for (const k of ['ecpay_merchant_id', 'ecpay_hash_key', 'ecpay_hash_iv']) if (k in vals) vals[k] = String(vals[k]).trim();
-  const next = { ...settings(), ...vals };
-  if (next.ecpay_mode === 'live' && !(next.ecpay_merchant_id && next.ecpay_hash_key && next.ecpay_hash_iv)) {
-    flash(req, 'error', '綠界切換到「正式環境」前，請先填好特店編號、HashKey、HashIV（在綠界廠商後台「系統開發管理 → 系統介接設定」）');
-    return res.redirect('/admin/settings#ecpay');
-  }
   saveSettings(vals);
-  log(req, '更新設定', Object.keys(vals).filter((k) => !k.startsWith('google_api') && k !== 'google_service_account' && !/hash_(key|iv)/.test(k)).join(', '));
+  log(req, '更新設定', Object.keys(vals).filter((k) => !k.startsWith('google_api') && k !== 'google_service_account').join(', '));
   flash(req, 'success', '設定已儲存');
   res.redirect('/admin/settings');
 });
@@ -904,6 +889,35 @@ router.post(
     res.redirect('/admin/settings#google');
   })
 );
+
+// ---------- 付款方式（獨立一頁） ----------
+const PAY_METHODS = ['card', 'ecpay_atm', 'ecpay_cvs', 'atm', 'cod'];
+router.get('/payments', ownerOnly, (req, res) => {
+  const counts = Object.fromEntries(all("SELECT payment_method AS m, COUNT(*) AS n FROM orders WHERE status != 'cancelled' GROUP BY payment_method").map((r) => [r.m, r.n]));
+  res.render('admin/payments', { title: '付款方式', s: settings(), methods: PAY_METHODS, counts, mode: payments.payMode() });
+});
+router.post('/payments', ownerOnly, (req, res) => {
+  const b = req.body;
+  const vals = {};
+  for (const m of PAY_METHODS) vals['pay_' + m] = b['pay_' + m] ? '1' : '0';
+  vals.ecpay_merchant_id = String(b.ecpay_merchant_id || '').trim();
+  for (const k of ['ecpay_hash_key', 'ecpay_hash_iv']) if (b[k] !== '__KEEP__') vals[k] = String(b[k] || '').trim();
+  vals.bank_info = String(b.bank_info || '');
+  vals.payment_deadline_days = String(Math.max(1, Math.min(60, Number(b.payment_deadline_days) || 3)));
+  vals.pay_mode = b.pay_mode === 'live' ? 'live' : 'simulate';
+  const next = { ...settings(), ...vals };
+  if (vals.pay_mode === 'live' && !(next.ecpay_merchant_id && next.ecpay_hash_key && next.ecpay_hash_iv)) {
+    vals.pay_mode = 'simulate';
+    saveSettings(vals);
+    flash(req, 'error', '其他設定已儲存，但還沒填綠界的特店編號、HashKey、HashIV，所以仍維持「模擬」。填好後再切換到「啟用」。');
+    return res.redirect('/admin/payments');
+  }
+  const was = payments.payMode();
+  saveSettings(vals);
+  log(req, '更新付款方式', `${vals.pay_mode === 'live' ? '啟用（真的收款）' : '模擬'}；開啟：${PAY_METHODS.filter((m) => vals['pay_' + m] === '1').map((m) => PAYMENTS[m].split('（')[0]).join('、')}`);
+  flash(req, 'success', was !== vals.pay_mode ? (vals.pay_mode === 'live' ? '已啟用付款：顧客付款會透過綠界真的收款' : '已切換為模擬付款：不會真的扣款') : '付款設定已儲存');
+  res.redirect('/admin/payments');
+});
 
 // ---------- 管理員 ----------
 router.get('/admins', ownerOnly, (req, res) => res.render('admin/admins', { title: '帳號與權限', rows: all('SELECT id, name, email, role, active, last_login, created_at FROM admins ORDER BY id') }));
