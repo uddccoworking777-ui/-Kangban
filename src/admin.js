@@ -1055,14 +1055,33 @@ router.post('/members', ownerOnly, (req, res) => {
   res.redirect('/admin/members');
 });
 
-// ---------- 付款方式（獨立一頁） ----------
+// ---------- 付款與物流（同一頁，各自有模擬／啟用開關） ----------
 const PAY_METHODS = ['card', 'ecpay_atm', 'atm', 'cod'];
+const LG_FLAGS = ['lg_unimart', 'lg_fami', 'lg_hilife', 'lg_okmart', 'lg_tcat'];
 router.get('/payments', ownerOnly, (req, res) => {
   const counts = Object.fromEntries(all("SELECT payment_method AS m, COUNT(*) AS n FROM orders WHERE status != 'cancelled' GROUP BY payment_method").map((r) => [r.m, r.n]));
-  res.render('admin/payments', { title: '付款方式', s: settings(), methods: PAY_METHODS, counts, mode: payments.payMode() });
+  const lgCounts = Object.fromEntries(all("SELECT cvs_brand AS b, COUNT(*) AS n FROM orders WHERE cvs_brand IS NOT NULL GROUP BY cvs_brand").map((r) => ['lg_' + String(r.b).toLowerCase(), r.n]));
+  lgCounts.lg_tcat = get("SELECT COUNT(*) AS n FROM orders WHERE logistics_sub = 'TCAT'").n;
+  const cfg = logistics.config();
+  res.render('admin/payments', {
+    title: '付款與物流',
+    s: settings(),
+    methods: PAY_METHODS,
+    counts,
+    mode: payments.payMode(),
+    lgMode: logistics.lgMode(),
+    lgStage: Boolean(cfg && cfg.stage),
+    lgCounts,
+    TCAT_SPEC: logistics.TCAT_SPEC,
+    TCAT_TEMP: logistics.TCAT_TEMP,
+    TEST: logistics.TEST_ACCOUNTS,
+    base: baseUrl(req),
+  });
 });
-router.post('/payments', ownerOnly, (req, res) => {
-  const b = req.body;
+// 舊網址導到同一頁的物流區塊
+router.get('/logistics', ownerOnly, (req, res) => res.redirect('/admin/payments#logistics'));
+
+function savePayments(req, b) {
   const vals = {};
   for (const m of PAY_METHODS) vals['pay_' + m] = b['pay_' + m] ? '1' : '0';
   vals.ecpay_merchant_id = String(b.ecpay_merchant_id || '').trim();
@@ -1074,36 +1093,14 @@ router.post('/payments', ownerOnly, (req, res) => {
   if (vals.pay_mode === 'live' && !(next.ecpay_merchant_id && next.ecpay_hash_key && next.ecpay_hash_iv)) {
     vals.pay_mode = 'simulate';
     saveSettings(vals);
-    flash(req, 'error', '其他設定已儲存，但還沒填綠界的特店編號、HashKey、HashIV，所以仍維持「模擬」。填好後再切換到「啟用」。');
-    return res.redirect('/admin/payments');
+    return { error: '付款：還沒填綠界金流的特店編號、HashKey、HashIV，所以仍維持「模擬」。' };
   }
   const was = payments.payMode();
   saveSettings(vals);
   log(req, '更新付款方式', `${vals.pay_mode === 'live' ? '啟用（真的收款）' : '模擬'}；開啟：${PAY_METHODS.filter((m) => vals['pay_' + m] === '1').map((m) => PAYMENTS[m].split('（')[0]).join('、')}`);
-  flash(req, 'success', was !== vals.pay_mode ? (vals.pay_mode === 'live' ? '已啟用付款：顧客付款會透過綠界真的收款' : '已切換為模擬付款：不會真的扣款') : '付款設定已儲存');
-  res.redirect('/admin/payments');
-});
-
-// ---------- 物流設定（綠界物流） ----------
-const LG_FLAGS = ['lg_unimart', 'lg_fami', 'lg_hilife', 'lg_okmart', 'lg_tcat'];
-router.get('/logistics', ownerOnly, (req, res) => {
-  const counts = Object.fromEntries(all("SELECT cvs_brand AS b, COUNT(*) AS n FROM orders WHERE cvs_brand IS NOT NULL GROUP BY cvs_brand").map((r) => ['lg_' + String(r.b).toLowerCase(), r.n]));
-  counts.lg_tcat = get("SELECT COUNT(*) AS n FROM orders WHERE logistics_sub = 'TCAT'").n;
-  const cfg = logistics.config();
-  res.render('admin/logistics', {
-    title: '物流設定',
-    s: settings(),
-    mode: logistics.lgMode(),
-    stage: Boolean(cfg && cfg.stage),
-    counts,
-    TCAT_SPEC: logistics.TCAT_SPEC,
-    TCAT_TEMP: logistics.TCAT_TEMP,
-    TEST: logistics.TEST_ACCOUNTS,
-    base: baseUrl(req),
-  });
-});
-router.post('/logistics', ownerOnly, (req, res) => {
-  const b = req.body;
+  return { ok: was !== vals.pay_mode ? (vals.pay_mode === 'live' ? '已啟用付款：顧客付款會透過綠界真的收款' : '已切換為模擬付款') : '' };
+}
+function saveLogistics(req, b) {
   const vals = {};
   for (const k of LG_FLAGS) vals[k] = b[k] ? '1' : '0';
   vals.lg_cvs_type = b.lg_cvs_type === 'B2C' ? 'B2C' : 'C2C';
@@ -1117,22 +1114,28 @@ router.post('/logistics', ownerOnly, (req, res) => {
   const problems = [];
   if (vals.lg_mode === 'live') {
     if (!(next.lg_merchant_id && next.lg_hash_key && next.lg_hash_iv)) problems.push('還沒填綠界物流的特店編號、HashKey、HashIV');
-    if (!/^([\u4e00-\u9fff]{2,5}|[A-Za-z][A-Za-z ]{3,9})$/.test(next.lg_sender_name)) problems.push('寄件人姓名要是 2–5 個中文字或 4–10 個英文字母');
+    if (!/^([一-鿿]{2,5}|[A-Za-z][A-Za-z ]{3,9})$/.test(next.lg_sender_name)) problems.push('寄件人姓名要是 2–5 個中文字或 4–10 個英文字母');
     if (!/^09\d{8}$/.test(next.lg_sender_phone)) problems.push('寄件人手機要是 09 開頭的 10 碼');
     if (next.lg_tcat === '1' && (!/^\d{3,5}$/.test(next.lg_sender_zip) || next.lg_sender_address.length < 6)) problems.push('開啟黑貓宅配要填寄件人郵遞區號與地址');
   }
   if (problems.length) {
     vals.lg_mode = 'simulate';
     saveSettings(vals);
-    flash(req, 'error', `其他設定已儲存，但${problems.join('、')}，所以仍維持「模擬」。`);
-    return res.redirect('/admin/logistics');
+    return { error: `物流：${problems.join('、')}，所以仍維持「模擬」。` };
   }
   const was = logistics.lgMode();
   saveSettings(vals);
   const stage = logistics.config()?.stage;
   log(req, '更新物流設定', `${vals.lg_mode === 'live' ? (stage ? '啟用（綠界測試環境）' : '啟用') : '模擬'}；${vals.lg_cvs_type}；${LG_FLAGS.filter((k) => vals[k] === '1').join(', ')}`);
-  flash(req, 'success', was !== vals.lg_mode ? (vals.lg_mode === 'live' ? (stage ? '已啟用綠界物流（測試環境，不會真的出貨）' : '已啟用綠界物流：出貨會建立真的託運單') : '已切換為模擬物流') : '物流設定已儲存');
-  res.redirect('/admin/logistics');
+  return { ok: was !== vals.lg_mode ? (vals.lg_mode === 'live' ? (stage ? '已啟用綠界物流（測試環境，不會真的出貨）' : '已啟用綠界物流：出貨會建立真的託運單') : '已切換為模擬物流') : '' };
+}
+router.post('/payments', ownerOnly, (req, res) => {
+  const results = [savePayments(req, req.body), saveLogistics(req, req.body)];
+  const errors = results.map((r) => r.error).filter(Boolean);
+  const oks = results.map((r) => r.ok).filter(Boolean);
+  if (errors.length) flash(req, 'error', `其他設定已儲存。${errors.join(' ')}填好後再切換到「啟用」。`);
+  else flash(req, 'success', oks.length ? oks.join('；') : '付款與物流設定已儲存');
+  res.redirect('/admin/payments');
 });
 
 // ---------- 管理員 ----------

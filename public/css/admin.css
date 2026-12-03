@@ -389,3 +389,10 @@ details.card > summary::-webkit-details-marker { display: none; }
 .lg-events li:first-child::before { background: var(--green); }
 .lg-events li.lg-problem::before { background: var(--amber); }
 .lg-events time { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* 付款與物流同一頁 */
+.sec-tabs { position: sticky; top: 60px; z-index: 5; margin-bottom: 12px; display: inline-flex; background: var(--panel); box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.sec-tabs a { padding: 6px 16px; font-size: 14px; }
+.sec { scroll-margin-top: 110px; }
+.sec + .sec { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
+.sec-title { font-size: 18px; margin: 0 0 12px; }

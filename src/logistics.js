@@ -155,9 +155,9 @@ async function createShipment(order, input, baseUrl) {
   const sender = senderInfo();
   const sim = isSimulate();
   if (!sim) {
-    if (!NAME_RULE.test(sender.name)) errs.push('寄件人姓名要是 2–5 個中文字或 4–10 個英文字母（到「物流設定」修改）');
-    if (!/^09\d{8}$/.test(sender.cell)) errs.push('寄件人手機要是 09 開頭的 10 碼（到「物流設定」修改）');
-    if (kind === 'home' && (!/^\d{3,5}$/.test(sender.zip) || sender.address.length < 6)) errs.push('黑貓宅配要填寄件人郵遞區號與地址（到「物流設定」修改）');
+    if (!NAME_RULE.test(sender.name)) errs.push('寄件人姓名要是 2–5 個中文字或 4–10 個英文字母（到「付款與物流」修改）');
+    if (!/^09\d{8}$/.test(sender.cell)) errs.push('寄件人手機要是 09 開頭的 10 碼（到「付款與物流」修改）');
+    if (kind === 'home' && (!/^\d{3,5}$/.test(sender.zip) || sender.address.length < 6)) errs.push('黑貓宅配要填寄件人郵遞區號與地址（到「付款與物流」修改）');
   }
   const amount = Math.max(1, Math.round(order.total));
   if (kind === 'cvs' && amount > 20000) errs.push('超商取貨金額上限是 NT$ 20,000');

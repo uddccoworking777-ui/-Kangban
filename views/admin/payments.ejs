@@ -2,13 +2,16 @@
 <% const LABEL = { card: '信用卡', ecpay_atm: 'ATM 虛擬帳號', atm: '銀行匯款', cod: '超商取貨付款' };
    const NOTE = { card: '綠界・自動入帳', ecpay_atm: '綠界・自動對帳', atm: '自己對帳・顧客回報後五碼', cod: '取貨時付現・需選超商取貨' };
    const hasKeys = s.ecpay_merchant_id && s.ecpay_hash_key && s.ecpay_hash_iv; %>
+<% const lgHasKeys = s.lg_merchant_id && s.lg_hash_key && s.lg_hash_iv; const CVS = [['lg_unimart', '7-ELEVEN'], ['lg_fami', '全家'], ['lg_hilife', '萊爾富'], ['lg_okmart', 'OK超商（只有店到店）']]; %>
+<nav class="seg sec-tabs"><a href="#payments">付款</a><a href="#logistics">物流</a></nav>
 <form method="post" class="pay-admin">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
-
-  <div class="card pay-mode <%= mode === 'live' ? 'is-live' : '' %>">
+  <section id="payments" class="sec">
+    <h2 class="sec-title">付款</h2>
+  <div class="card pay-mode <%= mode === 'live' ? 'is-live' : '' %>" data-mode-card data-on="儲存後，顧客付款會透過綠界真的收款。" data-off="顧客可以走完整個付款流程，但不會真的扣款（按「模擬付款成功」就算付款）。" data-confirm-on="確定要「啟用」付款？儲存後顧客付款會真的扣款。">
     <div class="pay-mode-row">
       <div>
-        <h2>付款狀態：<span data-mode-text><%= mode === 'live' ? '啟用' : '模擬' %></span></h2>
+        <h2>付款：<span data-mode-text><%= mode === 'live' ? '啟用' : '模擬' %></span></h2>
         <p class="small muted" data-mode-hint><%= mode === 'live' ? '顧客付款會透過綠界真的收款。' : '顧客可以走完整個付款流程，但不會真的扣款（按「模擬付款成功」就算付款）。' %></p>
       </div>
       <label class="switch" title="模擬／啟用">
@@ -39,7 +42,7 @@
   </div>
 
   <details class="card" <%= mode === 'live' && !hasKeys ? 'open' : '' %>>
-    <summary><h2 style="display:inline">綠界 ECPay 帳號</h2> <span class="small <%= hasKeys ? 'ok' : 'muted' %>"><%= hasKeys ? '已設定' : '尚未設定（啟用時才需要）' %></span></summary>
+    <summary><h2 style="display:inline">綠界金流帳號</h2> <span class="small <%= hasKeys ? 'ok' : 'muted' %>"><%= hasKeys ? '已設定' : '尚未設定（啟用時才需要）' %></span></summary>
     <p class="small muted">到綠界科技申請特約商店，審核通過後在廠商後台「系統開發管理 → 系統介接設定」複製這三個值。</p>
     <div class="grid2">
       <label>特店編號 MerchantID<input name="ecpay_merchant_id" value="<%= s.ecpay_merchant_id %>" autocomplete="off"></label>
@@ -48,23 +51,113 @@
     </div>
   </details>
 
+  </section>
+  <section id="logistics" class="sec">
+    <h2 class="sec-title">物流</h2>
+  <div class="card pay-mode <%= lgMode === 'live' ? 'is-live' : '' %>" data-mode-card data-on="儲存後，出貨會透過綠界建立真的託運單。" data-off="顧客可以選門市、看到貨態，但不會真的建立託運單（示範門市、約 1 分鐘跑完貨態）。" data-confirm-on="確定要「啟用」物流？儲存後出貨會在綠界建立真的託運單。" data-skip-confirm-id="<%= TEST.C2C.merchantId %>">
+    <div class="pay-mode-row">
+      <div>
+        <h2>物流：<span data-mode-text><%= lgMode === 'live' ? '啟用' : '模擬' %></span><% if (lgStage) { %> <span class="lbl lbl-warn">綠界測試環境</span><% } %></h2>
+        <p class="small muted" data-mode-hint><%= lgMode === 'live' ? '出貨時會透過綠界建立真的託運單，貨態由綠界自動回傳。' : '顧客可以選門市、看到貨態，但不會真的建立託運單（示範門市、約 1 分鐘跑完貨態）。' %></p>
+      </div>
+      <label class="switch" title="模擬／啟用">
+        <span class="switch-lbl">模擬</span>
+        <input type="checkbox" role="switch" name="lg_mode" value="live" <%= lgMode === 'live' ? 'checked' : '' %> data-mode-switch>
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+        <span class="switch-lbl">啟用</span>
+      </label>
+    </div>
+    <% if (!lgHasKeys) { %><p class="small hint-warn" data-live-warn <%= lgMode === 'live' ? '' : 'hidden' %>>要「啟用」前，請先在下方填好綠界物流的特店編號與金鑰。</p><% } %>
+  </div>
+
+  <div class="card">
+    <h2>超商取貨</h2>
+    <label>寄件方式
+      <select name="lg_cvs_type">
+        <option value="C2C" <%= s.lg_cvs_type !== 'B2C' ? 'selected' : '' %>>店到店（C2C）：自己拿包裹到超商寄，適合剛開始</option>
+        <option value="B2C" <%= s.lg_cvs_type === 'B2C' ? 'selected' : '' %>>大宗寄倉（B2C）：送到物流中心，要另外跟綠界簽約</option>
+      </select>
+    </label>
+    <div class="pay-list" style="margin-top:10px">
+      <% CVS.forEach(([k, label]) => { %>
+        <label class="pay-item"><input type="checkbox" name="<%= k %>" value="1" <%= s[k] !== '0' ? 'checked' : '' %>><span><b><%= label %></b></span><span class="faint small"><%= lgCounts[k] || 0 %> 筆訂單</span></label>
+      <% }) %>
+    </div>
+    <p class="small muted">顧客結帳選「超商取貨」時，可以選上面勾選的超商，再從地圖挑門市。全部不勾的話，顧客要自己輸入門市名稱（不會串接綠界）。</p>
+  </div>
+
+  <div class="card">
+    <h2>宅配</h2>
+    <label class="pay-item"><input type="checkbox" name="lg_tcat" value="1" <%= s.lg_tcat !== '0' ? 'checked' : '' %>><span><b>黑貓宅急便（透過綠界）</b><small class="muted">出貨時自動取得黑貓託運單號、可列印託運單</small></span><span class="faint small"><%= lgCounts.lg_tcat || 0 %> 筆訂單</span></label>
+    <div class="grid2" style="margin-top:10px">
+      <label>包裹尺寸<select name="lg_tcat_spec"><% Object.entries(TCAT_SPEC).forEach(([k, l]) => { %><option value="<%= k %>" <%= s.lg_tcat_spec === k ? 'selected' : '' %>><%= l %></option><% }) %></select></label>
+      <label>溫層<select name="lg_tcat_temp"><% Object.entries(TCAT_TEMP).forEach(([k, l]) => { %><option value="<%= k %>" <%= s.lg_tcat_temp === k ? 'selected' : '' %>><%= l %></option><% }) %></select></label>
+    </div>
+    <p class="small muted">不勾的話，宅配訂單出貨時改成自己填物流單號（可選其他貨運公司）。</p>
+  </div>
+
+  <div class="card">
+    <h2>寄件人資料</h2>
+    <p class="small muted">會印在託運單上；退貨時包裹也會寄回這裡。啟用時必填。</p>
+    <div class="grid2">
+      <label>寄件人姓名（2–5 個中文字）<input name="lg_sender_name" value="<%= s.lg_sender_name %>" placeholder="例：王小明"></label>
+      <label>寄件人手機<input name="lg_sender_phone" value="<%= s.lg_sender_phone %>" placeholder="0912345678" inputmode="tel"></label>
+      <label>市話（選填）<input name="lg_sender_tel" value="<%= s.lg_sender_tel %>" placeholder="02-23456789"></label>
+      <label>郵遞區號（黑貓必填）<input name="lg_sender_zip" value="<%= s.lg_sender_zip %>" inputmode="numeric"></label>
+      <label class="full">寄件地址（黑貓必填）<input name="lg_sender_address" value="<%= s.lg_sender_address %>" placeholder="台北市中正區重慶南路一段122號"></label>
+    </div>
+  </div>
+
+  <details class="card" <%= lgMode === 'live' && !lgHasKeys ? 'open' : '' %>>
+    <summary><h2 style="display:inline">綠界物流帳號</h2> <span class="small <%= lgHasKeys ? 'ok' : 'muted' %>"><%= lgHasKeys ? (lgStage ? '已設定（綠界測試帳號）' : '已設定') : '尚未設定（啟用時才需要）' %></span></summary>
+    <p class="small muted">申請綠界物流服務通過後，在綠界廠商後台「系統開發管理 → 系統介接設定」複製這三個值。物流的金鑰可能跟金流不同，請以綠界給的為準。</p>
+    <div class="grid2">
+      <label>特店編號 MerchantID<input name="lg_merchant_id" value="<%= s.lg_merchant_id %>" autocomplete="off" data-lg-id></label>
+      <label>HashKey<input type="password" name="lg_hash_key" value="<%= s.lg_hash_key ? '__KEEP__' : '' %>" autocomplete="off" data-lg-key></label>
+      <label>HashIV<input type="password" name="lg_hash_iv" value="<%= s.lg_hash_iv ? '__KEEP__' : '' %>" autocomplete="off" data-lg-iv></label>
+    </div>
+    <p class="small" style="margin-top:8px">還沒申請？可以先 <button type="button" class="btn btn-sm" data-lg-test>填入綠界測試帳號</button>，再切到「啟用」試用綠界真正的門市地圖和託運單（綠界測試環境，不會真的出貨）。</p>
+  </details>
+
+  <div class="card">
+    <h2>綠界物流需要的網址</h2>
+    <p class="small muted">網站會自動把這些網址帶給綠界，不用另外設定。網站要能從網路上連到（正式網址），綠界才通知得到貨態。</p>
+    <ul class="small mono">
+      <li>貨態通知：<%= base %>/logistics/ecpay/notify</li>
+      <li>門市地圖回傳：<%= base %>/shop/cvs-map/reply</li>
+    </ul>
+  </div>
+
+  </section>
   <div class="sticky-save"><button class="btn btn-primary">儲存</button></div>
 </form>
 <script>
 (() => {
-  const sw = document.querySelector('[data-mode-switch]');
-  const sync = () => {
-    const live = sw.checked;
-    document.querySelector('[data-mode-text]').textContent = live ? '啟用' : '模擬';
-    document.querySelector('[data-mode-hint]').textContent = live ? '儲存後，顧客付款會透過綠界真的收款。' : '顧客可以走完整個付款流程，但不會真的扣款（按「模擬付款成功」就算付款）。';
-    document.querySelector('.pay-mode').classList.toggle('is-live', live);
-    const w = document.querySelector('[data-live-warn]');
-    if (w) w.hidden = !live;
-  };
-  sw.addEventListener('change', sync);
-  const wasLive = sw.checked;
-  sw.form.addEventListener('submit', (e) => {
-    if (sw.checked && !wasLive && !confirm('確定要「啟用」付款？儲存後顧客付款會真的扣款。')) e.preventDefault();
+  // 每個區塊各自的「模擬／啟用」開關
+  const cards = [...document.querySelectorAll('[data-mode-card]')].map((card) => {
+    const sw = card.querySelector('[data-mode-switch]');
+    const sync = () => {
+      const live = sw.checked;
+      card.querySelector('[data-mode-text]').textContent = live ? '啟用' : '模擬';
+      card.querySelector('[data-mode-hint]').textContent = live ? card.dataset.on : card.dataset.off;
+      card.classList.toggle('is-live', live);
+      const w = card.querySelector('[data-live-warn]');
+      if (w) w.hidden = !live;
+    };
+    sw.addEventListener('change', sync);
+    return { card, sw, wasLive: sw.checked };
+  });
+  document.querySelector('form.pay-admin').addEventListener('submit', (e) => {
+    for (const { card, sw, wasLive } of cards) {
+      const skip = card.dataset.skipConfirmId && document.querySelector('[data-lg-id]')?.value.trim() === card.dataset.skipConfirmId;
+      if (sw.checked && !wasLive && !skip && !confirm(card.dataset.confirmOn)) return e.preventDefault();
+    }
+  });
+  document.querySelector('[data-lg-test]')?.addEventListener('click', () => {
+    document.querySelector('[data-lg-id]').value = '<%= TEST.C2C.merchantId %>';
+    document.querySelector('[data-lg-key]').value = '<%= TEST.C2C.hashKey %>';
+    document.querySelector('[data-lg-iv]').value = '<%= TEST.C2C.hashIV %>';
+    document.querySelector('select[name=lg_cvs_type]').value = 'C2C';
   });
 })();
 </script>
