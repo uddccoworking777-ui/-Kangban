@@ -36,27 +36,17 @@
           <h2>下一步：出貨</h2>
           <% if (lgNeeds) { const sf = shipForm || {}; %>
             <p class="small muted">透過綠界物流<%= lgSim ? '（模擬）' : '' %>建立託運單：<b><%= lgNeeds === 'cvs' ? o.cvs_store : '黑貓宅急便' %></b><%= lgNeeds === 'cvs' && o.cvs_address ? '・' + o.cvs_address : '' %><%= o.payment_method === 'cod' && o.payment_status !== 'paid' ? `・取貨時代收 ${money(o.total)}` : '' %>。建立後會自動取得單號，顧客訂單頁就能看到貨態。</p>
-            <form method="post" action="/admin/orders/<%= o.id %>/box" class="box-form" data-box-form>
-              <input type="hidden" name="_csrf" value="<%= csrf %>">
-              <label>箱子大小<span class="hint">長＋寬＋高合計</span>
-                <select name="box_spec" data-box-spec>
-                  <option value="" <%= o.box_spec ? '' : 'selected' %>>自動（建議 <%= TCAT_SPEC[lgSpec.spec] %>）</option>
-                  <% Object.entries(TCAT_SPEC).forEach(([k, l]) => { %><option value="<%= k %>" <%= o.box_spec === k ? 'selected' : '' %>><%= l %><%= k === lgSpec.spec ? '（建議）' : '' %></option><% }) %>
-                </select></label>
-              <button class="btn btn-sm">儲存箱子大小</button>
-              <% if (o.box_spec) { %><span class="lbl lbl-ok">已手動指定 <%= TCAT_SPEC[o.box_spec] %></span><% } %>
-            </form>
-            <p class="small <%= lgSpec.over ? 'hint-warn' : 'muted' %> lg-spec-hint">系統估算：<%= lgSpec.note %>。打包後實際大小不同，就在這裡改成實際的箱子<%= lgNeeds === 'home' ? '；黑貓依這個尺寸計費' : '' %>。</p>
-            <% if (lgNeeds === 'cvs') { %><p class="small hint-warn" data-cvs-big <%= boxSpec > '0002' ? '' : 'hidden' %>>超商寄件上限約長寬高合計 105 公分、最長邊 45 公分，超過 90 公分的箱子可能寄不了。裝不下的話可以分箱，或聯絡顧客改宅配。</p><% } %>
+            <p class="small <%= lgSpec.over ? 'hint-warn' : 'muted' %> lg-spec-hint">箱子大小每筆訂單都會重新估算：<%= lgSpec.note %>。打包後實際大小不同，出貨前在下面改成實際的箱子<%= lgNeeds === 'home' ? '（黑貓依這個尺寸計費）' : '' %>。</p>
+            <% if (lgNeeds === 'cvs') { %><p class="small hint-warn" data-cvs-big <%= lgSpec.spec > '0002' ? '' : 'hidden' %>>超商寄件上限約長寬高合計 105 公分、最長邊 45 公分，超過 90 公分的箱子可能寄不了。裝不下的話可以分箱，或聯絡顧客改宅配。</p><% } %>
             <form method="post" action="/admin/orders/<%= o.id %>/ecpay-ship" class="lg-ship">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <label>箱子大小<select name="tcat_spec" data-box-spec><% Object.entries(TCAT_SPEC).forEach(([k, l]) => { %><option value="<%= k %>" <%= k === ((shipForm || {}).spec || lgSpec.spec) ? 'selected' : '' %>><%= l %><%= k === lgSpec.spec ? '（建議）' : '' %></option><% }) %></select></label>
               <label>收件人<input name="receiver_name" value="<%= sf.name ?? o.customer_name %>" required></label>
               <label>手機<input name="receiver_phone" value="<%= sf.cell ?? o.phone %>" required inputmode="tel"></label>
               <% if (lgNeeds === 'home') { %>
                 <label>郵遞區號<input name="receiver_zip" value="<%= sf.zip ?? o.zip ?? '' %>" required inputmode="numeric" size="5"></label>
                 <label class="lg-addr">地址<input name="receiver_address" value="<%= sf.address ?? ((o.city || '') + (o.street || '')) %>" required></label>
               <% } %>
-              <input type="hidden" name="tcat_spec" value="<%= boxSpec %>" data-box-sync>
               <button class="btn btn-primary" data-lg-ship>建立託運單並出貨</button>
             </form>
             <details class="small" style="margin-top:8px"><summary>改用其他貨運（自己填單號）</summary>
@@ -150,17 +140,10 @@
 </div>
 <script>
 (() => {
-  // 改箱子大小時，「建立託運單並出貨」直接用這個大小（不用先按儲存）
+  // 超商取貨：選超過 90 公分的箱子時提醒寄件上限
   const sel = document.querySelector('[data-box-spec]');
-  if (!sel) return;
-  const sync = document.querySelector('[data-box-sync]');
   const big = document.querySelector('[data-cvs-big]');
-  const auto = '<%= typeof lgSpec !== 'undefined' && lgSpec ? lgSpec.spec : '' %>';
-  sel.addEventListener('change', () => {
-    const v = sel.value || auto;
-    if (sync) sync.value = v;
-    if (big) big.hidden = !(v > '0002');
-  });
+  if (sel && big) sel.addEventListener('change', () => (big.hidden = !(sel.value > '0002')));
 })();
 </script>
 <%- include('_bottom') %>
