@@ -209,7 +209,8 @@ async function createShipment(order, input, baseUrl) {
 
   const cod = order.payment_method === 'cod' && order.payment_status !== 'paid';
   // 黑貓包裹尺寸：出貨時選的，沒選就用建議值
-  const spec = kind === 'home' ? (TCAT_SPEC[input.tcat_spec] ? input.tcat_spec : suggestSpec(order).spec) : null;
+  // 箱子大小：出貨表單送來的 → 訂單上手動指定的 → 系統建議
+  const spec = TCAT_SPEC[input.tcat_spec] ? input.tcat_spec : TCAT_SPEC[order.box_spec] ? order.box_spec : suggestSpec(order).spec;
   const tradeNo = (order.name + 'L' + Date.now().toString(36).toUpperCase()).replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
   const sub = kind === 'cvs' ? subType(order.cvs_brand) : 'TCAT';
   let res;

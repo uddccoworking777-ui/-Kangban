@@ -301,11 +301,27 @@ router.get('/orders/:id', (req, res, next) => {
     lgEvents: o.logistics_id ? logistics.events(o.id) : [],
     lgHint: o.logistics_id ? logistics.dropOffHint(o) : '',
     lgSpec: logistics.suggestSpec(o),
+    boxSpec: logistics.TCAT_SPEC[o.box_spec] ? o.box_spec : logistics.suggestSpec(o).spec,
     shipForm,
   });
 });
 const baseUrl = (req) => `${req.protocol}://${req.get('host')}`;
 // 透過綠界物流建立託運單並出貨
+// 出貨前手動調整箱子大小（空白 = 回到系統建議）
+router.post('/orders/:id/box', (req, res, next) => {
+  const o = get('SELECT * FROM orders WHERE id = ?', Number(req.params.id));
+  if (!o) return next();
+  if (o.logistics_id || ['shipped', 'completed', 'cancelled'].includes(o.status)) {
+    flash(req, 'error', '這筆訂單已經出貨或取消，不能再改箱子大小');
+    return res.redirect('/admin/orders/' + o.id);
+  }
+  const spec = logistics.TCAT_SPEC[req.body.box_spec] ? req.body.box_spec : null;
+  run('UPDATE orders SET box_spec = ? WHERE id = ?', spec, o.id);
+  const label = spec ? logistics.TCAT_SPEC[spec] : '自動（系統建議）';
+  log(req, '箱子大小', `${o.name}：${label}`);
+  flash(req, 'success', `箱子大小已設為 ${label}`);
+  res.redirect('/admin/orders/' + o.id);
+});
 router.post('/orders/:id/ecpay-ship', async (req, res, next) => {
   try {
     const o = get('SELECT * FROM orders WHERE id = ?', Number(req.params.id));
