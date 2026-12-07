@@ -11,7 +11,7 @@ const store = require('./store');
 const geo = require('./geo');
 const cms = require('./cms');
 cms.init(path.join(__dirname, '..', 'views'));
-const { settings, get, run } = require('./db');
+const { settings, get, run, hashPassword } = require('./db');
 
 const app = express();
 
@@ -36,6 +36,7 @@ const coupons = require('./coupons');
 const members = require('./members');
 const shipping = require('./shipping');
 const logistics = require('./logistics');
+const mailer = require('./mailer');
 function shipOptions() {
   const s = settings();
   return {
@@ -103,6 +104,8 @@ app.use((req, res, next) => {
   res.locals.money = money;
   res.locals.settings = settings();
   res.locals.payInfo = payments.paymentInfo;
+  res.locals.mailLive = mailer.mailMode() === 'live';
+  mailer.rememberBase(`${req.protocol}://${req.get('host')}`);
   res.locals.trackInfo = shipping.trackInfo;
   res.locals.autoCompleteAt = shipping.autoCompleteAt;
   res.locals.shipDemo = shipping.demo;
@@ -417,6 +420,8 @@ app.post(
     }
     req.session.cart = {};
     req.session.myOrders = [...(req.session.myOrders || []), order.id];
+    mailer.notify('order_created', order.id);
+    mailer.notify('admin_new_order', order.id);
     req.session.checkoutForm = { name: f.name, email: f.email, phone: f.phone, zip: f.zip, city: f.city, street: f.street };
     // 綠界付款：直接帶到綠界付款頁
     if (payments.isEcpay(order.payment_method) && order.total > 0) return res.redirect(`/shop/pay/${order.id}`);
@@ -494,6 +499,8 @@ app.post('/orders/:id/cancel', (req, res, next) => {
   if (store.cancelByCustomer(order, { reason: b.reason, note: b.note, refund })) {
     const paid = order.payment_status === 'paid';
     flash(req, 'success', paid ? `訂單已取消。我們會在 ${settings().refund_days || '7'} 個工作天內完成退款。` : '訂單已取消。');
+    mailer.notify('order_cancelled', order.id);
+    mailer.notify('admin_cancelled', order.id);
   }
   res.redirect(back);
 });
@@ -525,6 +532,7 @@ app.post('/orders/:id/transfer-report', (req, res, next) => {
     at: new Date().toISOString(),
   };
   store.saveTransferReport(order, report);
+  mailer.notify('admin_transfer', order.id, { report });
   flash(req, 'success', '已收到您的匯款回報，我們確認入帳後會盡快出貨');
   res.redirect(back);
 });
@@ -614,6 +622,50 @@ app.post(
     });
   })
 );
+// ---------- 忘記密碼：寄重設連結（1 小時內有效、只能用一次） ----------
+const forgotTries = new Map();
+const resetHash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+function findReset(token) {
+  if (!/^[0-9a-f]{64}$/.test(String(token))) return null;
+  const r = get('SELECT * FROM password_resets WHERE token_hash = ? AND used = 0 AND expires_at > ?', resetHash(token), Date.now());
+  return r ? get('SELECT id, name, email FROM customers WHERE id = ?', r.customer_id) : null;
+}
+app.get('/web/forgot', (req, res) => res.render('pages/forgot', { title: '忘記密碼', mode: 'request', form: {}, error: null, sent: false }));
+app.post('/web/forgot', (req, res) => {
+  const email = String(req.body.email || '').trim();
+  const render = (o) => res.render('pages/forgot', { title: '忘記密碼', mode: 'request', form: { email }, error: null, sent: false, ...o });
+  if (!/^\S+@\S+\.\S+$/.test(email)) return render({ error: '請填寫正確的 Email' });
+  const t = forgotTries.get(req.ip) || { n: 0, at: Date.now() };
+  if (Date.now() - t.at > 15 * 60 * 1000) (t.n = 0), (t.at = Date.now());
+  t.n += 1;
+  forgotTries.set(req.ip, t);
+  if (t.n > 5) return res.status(429).render('pages/forgot', { title: '忘記密碼', mode: 'request', form: { email }, error: '申請次數過多，請 15 分鐘後再試', sent: false });
+  const c = get('SELECT id, name, email FROM customers WHERE email = ? AND password IS NOT NULL', email);
+  if (c) {
+    const token = crypto.randomBytes(32).toString('hex');
+    run('DELETE FROM password_resets WHERE customer_id = ? OR expires_at < ?', c.id, Date.now());
+    run('INSERT INTO password_resets (token_hash, customer_id, expires_at) VALUES (?, ?, ?)', resetHash(token), c.id, Date.now() + 60 * 60 * 1000);
+    mailer.sendPasswordReset(c, token);
+  }
+  render({ sent: true }); // 不論帳號存不存在都顯示一樣的訊息，避免被拿來試 Email
+});
+app.get('/web/reset/:token', (req, res) => {
+  const c = findReset(req.params.token);
+  res.render('pages/forgot', { title: '設定新密碼', mode: 'reset', valid: Boolean(c), email: c?.email, error: null });
+});
+app.post('/web/reset/:token', (req, res) => {
+  const c = findReset(req.params.token);
+  const render = (error) => res.status(400).render('pages/forgot', { title: '設定新密碼', mode: 'reset', valid: Boolean(c), email: c?.email, error });
+  if (!c) return render(null);
+  const { password, confirm_password } = req.body;
+  if (!password || password.length < 8) return render('密碼至少 8 個字元');
+  if (password !== confirm_password) return render('兩次輸入的密碼不一樣');
+  run('UPDATE customers SET password = ? WHERE id = ?', hashPassword(password), c.id);
+  run('UPDATE password_resets SET used = 1 WHERE customer_id = ?', c.id);
+  flash(req, 'success', '新密碼已設定完成，請用新密碼登入。');
+  res.redirect('/web/login');
+});
+
 app.get('/web/session/logout', (req, res) => {
   delete req.session.user;
   delete req.session.admin; // 從前台登出時，後台也一併登出
@@ -663,7 +715,8 @@ app.post(
     if (!/^\S+@\S+\.\S+$/.test(f.email || '')) errors.email = '請填寫正確的 Email';
     if (!f.message?.trim()) errors.message = '請填寫問題內容';
     if (Object.keys(errors).length) return res.status(400).render('pages/contactus', { title: '聯絡我們', form: f, errors });
-    await store.createContact({ name: f.name.trim(), email: f.email.trim(), phone: f.phone, orderRef: f.order_ref, message: f.message.trim().slice(0, 5000) });
+    const msg = await store.createContact({ name: f.name.trim(), email: f.email.trim(), phone: f.phone, orderRef: f.order_ref, message: f.message.trim().slice(0, 5000) });
+    mailer.notifyMessage(msg);
     res.redirect('/contactus-thank-you');
   })
 );
@@ -688,6 +741,11 @@ app.post('/order-lookup', (req, res) => {
 });
 app.get('/order-lookup/:id', (req, res, next) => {
   const id = Number(req.params.id);
+  // 通知信裡的連結帶簽章，點了就能直接看訂單（不用再輸入訂單編號和 Email）
+  if (req.query.t && mailer.checkOrderToken(get('SELECT id, email FROM orders WHERE id = ?', id), req.query.t)) {
+    if (!(req.session.myOrders || []).includes(id)) req.session.myOrders = [...(req.session.myOrders || []), id];
+    return res.redirect(`/order-lookup/${id}`);
+  }
   if (!(req.session.myOrders || []).includes(id)) return res.redirect('/order-lookup');
   const order = store.getOrder(id);
   if (!order) return next();

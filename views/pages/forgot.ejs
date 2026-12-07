@@ -1,0 +1,37 @@
+<%- include('../partials/head') %>
+<div class="container page auth">
+  <div class="box">
+    <% if (mode === 'request') { %>
+      <h1 class="h2 center">忘記密碼</h1>
+      <% if (sent) { %>
+        <div class="alert ok-alert">如果 <b><%= form.email %></b> 是已註冊的會員，我們已寄出重設密碼的信，請在 1 小時內點信裡的按鈕設定新密碼。<br><span class="small muted">沒收到的話，請看一下垃圾郵件匣。</span></div>
+        <p class="center"><a href="/web/login">回到登入</a></p>
+      <% } else { %>
+        <% if (error) { %><div class="alert"><%= error %></div><% } %>
+        <p class="muted small">輸入註冊時用的 Email，我們會寄一封重設密碼的信給您。</p>
+        <form method="post" action="/web/forgot">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label>Email<input type="email" name="email" value="<%= form.email || '' %>" required autocomplete="email"></label>
+          <button class="btn btn-primary btn-block btn-lg">寄出重設密碼信</button>
+        </form>
+        <p class="center muted"><a href="/web/login">回到登入</a></p>
+      <% } %>
+    <% } else { %>
+      <h1 class="h2 center">設定新密碼</h1>
+      <% if (!valid) { %>
+        <div class="alert">這個連結已失效（超過 1 小時或已經用過），請重新申請。</div>
+        <p class="center"><a href="/web/forgot" class="btn btn-primary">重新申請</a></p>
+      <% } else { %>
+        <% if (error) { %><div class="alert"><%= error %></div><% } %>
+        <p class="muted small">帳號：<%= email %></p>
+        <form method="post">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label>新密碼（至少 8 個字元）<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+          <label>確認新密碼<input type="password" name="confirm_password" required minlength="8" autocomplete="new-password"></label>
+          <button class="btn btn-primary btn-block btn-lg">設定新密碼</button>
+        </form>
+      <% } %>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/foot') %>

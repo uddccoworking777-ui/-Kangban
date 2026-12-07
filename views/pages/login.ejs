@@ -15,7 +15,7 @@
     <p class="center muted">
       <% if (mode === 'login') { %>還不是會員？<a href="/web/signup?redirect=<%= encodeURIComponent(redirect) %>">立即註冊</a><% } else { %>已有帳號？<a href="/web/login?redirect=<%= encodeURIComponent(redirect) %>">登入</a><% } %>
     </p>
-    <% if (mode === 'login') { %><p class="center small muted">忘記密碼？請<a href="/contactus">聯絡客服</a>協助重設。</p><% } %>
+    <% if (mode === 'login') { %><p class="center small muted">忘記密碼？<% if (mailLive) { %><a href="/web/forgot">重設密碼</a><% } else { %>請<a href="/contactus">聯絡客服</a>協助重設。<% } %></p><% } %>
   </div>
 </div>
 <%- include('../partials/foot') %>

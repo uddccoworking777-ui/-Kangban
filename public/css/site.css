@@ -126,6 +126,7 @@ p { margin: 0 0 1em; }
 .flash { padding: 10px 0; background: var(--brand-l); color: var(--brand-d); }
 .flash-error { background: #fbeceb; color: var(--err); }
 .alert { background: #fbeceb; color: var(--err); padding: .7em 1em; border-radius: 6px; margin-bottom: 1em; }
+.ok-alert { background: #e8f3ec; color: #1f5b3f; line-height: 1.7; }
 
 /* ---------- 首頁 ---------- */
 .home-hero { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr); gap: 16px; margin-top: 20px; }

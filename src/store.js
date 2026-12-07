@@ -299,7 +299,8 @@ function cancelByCustomer(order, { reason, note, refund }) {
 
 // ---------------- 聯絡表單 ----------------
 async function createContact({ name, email, phone, orderRef, message }) {
-  run('INSERT INTO messages (name, email, phone, order_ref, message) VALUES (?, ?, ?, ?, ?)', name, email, phone || '', orderRef || '', message);
+  const r = run('INSERT INTO messages (name, email, phone, order_ref, message) VALUES (?, ?, ?, ?, ?)', name, email, phone || '', orderRef || '', message);
+  return { id: Number(r.lastInsertRowid), name, email, phone, order_ref: orderRef, message };
 }
 
 module.exports = {

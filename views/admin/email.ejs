@@ -1,0 +1,108 @@
+<%- include('_top') %>
+<% const ready = Boolean(smtpReady); const STATUS = { sent: ['已寄出', 'lbl-ok'], simulate: ['模擬（沒寄出）', 'lbl-warn'], failed: ['寄送失敗', 'lbl-bad'], pending: ['寄送中', ''], skipped: ['略過', ''] }; %>
+<form method="post" class="pay-admin" id="mail-form">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="card pay-mode <%= mode === 'live' ? 'is-live' : '' %>" data-mode-card data-on="儲存後，訂單通知會真的寄給顧客。" data-off="信不會真的寄出，只記在下方「寄信紀錄」，可以點開預覽內容。" data-confirm-on="確定要「啟用」Email 通知？儲存後顧客會真的收到信。">
+    <div class="pay-mode-row">
+      <div>
+        <h2>Email 通知：<span data-mode-text><%= mode === 'live' ? '啟用' : '模擬' %></span></h2>
+        <p class="small muted" data-mode-hint><%= mode === 'live' ? '訂單通知會真的寄給顧客。' : '信不會真的寄出，只記在下方「寄信紀錄」，可以點開預覽內容。' %></p>
+      </div>
+      <label class="switch" title="模擬／啟用">
+        <span class="switch-lbl">模擬</span>
+        <input type="checkbox" role="switch" name="mail_mode" value="live" <%= mode === 'live' ? 'checked' : '' %> data-mode-switch>
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+        <span class="switch-lbl">啟用</span>
+      </label>
+    </div>
+    <% if (!ready) { %><p class="small hint-warn" data-live-warn <%= mode === 'live' ? '' : 'hidden' %>>要「啟用」前，請先在下方填好寄信帳號，並按「寄測試信」確認收得到。</p><% } %>
+  </div>
+
+  <div class="card">
+    <h2>寄信帳號（SMTP） <span class="small <%= ready ? 'ok' : 'muted' %>"><%= ready ? '已設定' : '尚未設定' %></span></h2>
+    <p class="small muted">用 Gmail 最簡單：到 Google 帳戶 →「安全性」→ 開啟「兩步驟驗證」→ 搜尋「應用程式密碼」，產生一組 16 碼密碼貼到下面（不是 Gmail 的登入密碼）。Gmail 一天最多寄約 500 封；訂單量大可以改用 SendGrid、Brevo 等寄信服務。</p>
+    <div class="grid2">
+      <label>寄信伺服器<input name="smtp_host" value="<%= s.smtp_host %>" placeholder="smtp.gmail.com" autocomplete="off" data-smtp-host></label>
+      <label>連接埠<select name="smtp_port"><% ['465', '587'].forEach((p) => { %><option <%= String(s.smtp_port) === p ? 'selected' : '' %>><%= p %></option><% }) %></select></label>
+      <label>帳號（寄件信箱）<input name="smtp_user" value="<%= s.smtp_user %>" placeholder="yourshop@gmail.com" autocomplete="off"></label>
+      <label>密碼（Gmail 請用應用程式密碼）<input type="password" name="smtp_pass" value="<%= s.smtp_pass ? '__KEEP__' : '' %>" autocomplete="new-password"></label>
+      <label>寄件人名稱<span class="hint">顧客收件匣看到的名字</span><input name="mail_from_name" value="<%= s.mail_from_name %>" placeholder="<%= s.store_name %>"></label>
+      <label>寄件信箱<span class="hint">選填，沒填就用上面的帳號</span><input type="email" name="mail_from" value="<%= s.mail_from %>" placeholder="<%= s.smtp_user || '和帳號相同' %>"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>通知設定</h2>
+    <div class="grid2">
+      <label>店家收通知的信箱<span class="hint">新訂單、顧客取消、匯款回報、客服訊息會寄到這裡</span><input type="email" name="notify_email" value="<%= s.notify_email %>" placeholder="<%= adminEmail || 'boss@example.com' %>"></label>
+      <label>網站網址<span class="hint">信裡「查看訂單」的連結會用這個網址</span><input name="site_url" value="<%= s.site_url %>" placeholder="<%= base %>"></label>
+    </div>
+    <% [['customer', '寄給顧客'], ['admin', '寄給店家']].forEach(([who, title]) => { %>
+      <h3 class="mail-group"><%= title %></h3>
+      <div class="pay-list">
+        <% Object.entries(EVENTS).filter(([, e]) => e.to === who).forEach(([k, e]) => { %>
+          <label class="pay-item">
+            <input type="checkbox" name="mail_<%= k %>" value="1" <%= s['mail_' + k] !== '0' ? 'checked' : '' %>>
+            <span><b><%= e.label %></b><small class="muted"><%= e.when %></small></span>
+            <a class="small" href="/admin/email/preview/<%= k %>" target="_blank" rel="noopener" data-preview>預覽</a>
+          </label>
+        <% }) %>
+        <% if (who === 'customer') { %>
+          <div class="pay-item"><span class="mail-always">✓</span><span><b>重設密碼</b><small class="muted">會員按「忘記密碼」時（一定會寄，不能關）</small></span><a class="small" href="/admin/email/preview/password_reset" target="_blank" rel="noopener">預覽</a></div>
+        <% } %>
+      </div>
+    <% }) %>
+  </div>
+  <div class="sticky-save"><button class="btn btn-primary">儲存</button></div>
+</form>
+
+<div class="card">
+  <h2>寄測試信</h2>
+  <p class="small muted">先儲存寄信帳號，再寄一封測試信確認收得到（不論「模擬」或「啟用」都會真的寄出）。</p>
+  <form method="post" action="/admin/email/test" class="mail-test">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="email" name="to" value="<%= adminEmail %>" placeholder="收件信箱" required>
+    <button class="btn" <%= ready ? '' : 'disabled title="請先儲存寄信帳號"' %>>寄測試信</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>寄信紀錄</h2><span class="small muted">最近 <%= logs.length %> 封<%= mode === 'live' ? '' : '・模擬模式的信只記在這裡，沒有真的寄出' %></span></div>
+  <% if (!logs.length) { %>
+    <p class="small muted">還沒有寄過信。顧客下單、付款、出貨時，通知信會出現在這裡。</p>
+  <% } else { %>
+    <table class="table mail-log">
+      <thead><tr><th>時間</th><th>收件人</th><th>主旨</th><th>狀態</th><th></th></tr></thead>
+      <tbody>
+        <% logs.forEach((m) => { const st = STATUS[m.status] || [m.status, '']; %>
+          <tr>
+            <td class="nowrap small"><%= m.created_at.slice(5, 16) %></td>
+            <td class="small"><%= m.to_addr %></td>
+            <td><%= m.subject %><% if (m.error) { %><div class="small bad-text"><%= m.error %></div><% } %></td>
+            <td><span class="lbl <%= st[1] %>"><%= st[0] %></span></td>
+            <td><a class="small" href="/admin/email/log/<%= m.id %>" target="_blank" rel="noopener">看內容</a></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+</div>
+<script>
+(() => {
+  const card = document.querySelector('[data-mode-card]');
+  const sw = card.querySelector('[data-mode-switch]');
+  const wasLive = sw.checked;
+  sw.addEventListener('change', () => {
+    const live = sw.checked;
+    card.querySelector('[data-mode-text]').textContent = live ? '啟用' : '模擬';
+    card.querySelector('[data-mode-hint]').textContent = live ? card.dataset.on : card.dataset.off;
+    card.classList.toggle('is-live', live);
+    const w = card.querySelector('[data-live-warn]');
+    if (w) w.hidden = !live;
+  });
+  document.getElementById('mail-form').addEventListener('submit', (e) => {
+    if (sw.checked && !wasLive && !confirm(card.dataset.confirmOn)) e.preventDefault();
+  });
+})();
+</script>
+<%- include('_bottom') %>

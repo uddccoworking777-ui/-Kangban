@@ -138,13 +138,17 @@ function handleEcpay(b) {
         JSON.stringify(info), order.id
       );
       sysLog(order, `付款成功（${b.PaymentType || ''}，綠界交易 ${b.TradeNo || ''}）${b.SimulatePaid === '1' ? '［測試模擬］' : ''}`);
+      require('./mailer').notify('order_paid', order.id);
     }
   } else if (code === '2' && b.vAccount) {
     // ATM 虛擬帳號取號成功：記下帳號給顧客看
     const fresh = info.v_account !== b.vAccount;
     Object.assign(info, { bank_code: b.BankCode, v_account: b.vAccount, expire: b.ExpireDate, type: b.PaymentType });
     run('UPDATE orders SET payment_info = ? WHERE id = ?', JSON.stringify(info), order.id);
-    if (fresh) sysLog(order, `ATM 虛擬帳號取號：(${b.BankCode}) ${b.vAccount}，期限 ${b.ExpireDate}`);
+    if (fresh) {
+      sysLog(order, `ATM 虛擬帳號取號：(${b.BankCode}) ${b.vAccount}，期限 ${b.ExpireDate}`);
+      require('./mailer').notify('atm_account', order.id);
+    }
   } else if (code !== '1') {
     sysLog(order, `付款未完成（${code} ${b.RtnMsg || ''}）`);
   }
@@ -161,6 +165,7 @@ function simulatePaid(order) {
     JSON.stringify(info), order.id
   );
   run("INSERT INTO logs (admin_id, admin_name, action, detail) VALUES (NULL, '系統（模擬付款）', '金流通知', ?)", `${order.name} 模擬付款成功（${PAYMENTS[order.payment_method] || ''}，未真的扣款）`);
+  require('./mailer').notify('order_paid', order.id);
   return true;
 }
 

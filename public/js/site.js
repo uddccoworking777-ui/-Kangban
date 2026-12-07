@@ -471,7 +471,7 @@
         co.querySelectorAll(`[name="${CSS.escape(name)}"]`).forEach((el) => {
           if (el.type === 'radio') el.checked = el.value === val;
           else if (el.type === 'checkbox') el.checked = Boolean(val);
-          else if (!el.value) el.value = val;
+          else el.value = val; // 剛剛填的比預先帶入的舊資料新，直接蓋過
         });
       }
       co.querySelector('input[name="shipping"]:checked')?.dispatchEvent(new Event('change', { bubbles: true }));

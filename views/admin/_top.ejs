@@ -18,6 +18,7 @@
   tag: 'M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9zM8 8h.01',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   inbox: 'M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z',
+  mail: 'M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3.5 7l8.5 6 8.5-6',
   upload: 'M12 16V4m0 0L7 9m5-5 5 5M4 20h16',
   cog: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   team: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
@@ -41,7 +42,7 @@ const groups = [
   ['銷售', [['/admin/orders', '訂單', 'order', badge.orders], ['/admin/customers', '顧客', 'user'], ['/admin/members', '會員等級', 'crown'], ['/admin/coupons', '折價券', 'ticket'], ['/admin/messages', '客服訊息', 'inbox', badge.messages]]],
   ['商品', [['/admin/products', '商品', 'product'], ['/admin/categories', '分類', 'folder'], ['/admin/brands', '品牌', 'tag'], ['/admin/import', '匯入／匯出', 'upload']]],
   ['網站', [['/admin/cms/edit?on=1&back=/', '前台編輯', 'edit'], ['/admin/pages', '頁面', 'page'], ['/admin/menus', '選單', 'menu'], ['/admin/geo', 'AI 搜尋優化', 'spark'], ...(admin.role === 'owner' ? [['/admin/payments', '付款與物流', 'card', payBadge || lgBadge]] : [])]],
-  ...(admin.role === 'owner' ? [['系統', [['/admin/settings', '商店設定', 'cog'], ['/admin/admins', '帳號與權限', 'team'], ['/admin/logs', '操作紀錄', 'clock']]]] : []),
+  ...(admin.role === 'owner' ? [['系統', [['/admin/settings', '商店設定', 'cog'], ['/admin/email', 'Email 通知', 'mail', settings.mail_mode === 'live' ? '' : '模擬'], ['/admin/admins', '帳號與權限', 'team'], ['/admin/logs', '操作紀錄', 'clock']]]] : []),
 ];
 const isActive = (href) => href === '/admin' ? path === '/' : ('/admin' + path).startsWith(href);
 const ico = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`; %>

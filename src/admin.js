@@ -14,6 +14,7 @@ const payments = require('./payments');
 const members = require('./members');
 const shipping = require('./shipping');
 const logistics = require('./logistics');
+const mailer = require('./mailer');
 
 const router = express.Router();
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -362,6 +363,11 @@ function changeOrder(req, o, { status = o.status, payment = o.payment_status, tr
   if (tracking != null && (tracking || '') !== (o.tracking_number || '')) changes.push(`物流單號：${tracking}`);
   if (carrier !== undefined && (carrier || null) !== (o.carrier || null) && (carrier === '' || shipping.CARRIERS[carrier])) changes.push(`貨運：${shipping.CARRIERS[carrier]?.name || '未指定'}`);
   if (changes.length) log(req, '更新訂單', `${o.name} ${changes.join('；')}`);
+  // 狀態有變就寄信通知顧客
+  if (payment === 'paid' && o.payment_status !== 'paid' && !['cancelled', 'completed'].includes(status)) mailer.notify('order_paid', o.id);
+  if (status === 'shipped' && !['shipped', 'completed'].includes(o.status)) mailer.notify('order_shipped', o.id);
+  if (status === 'cancelled' && o.status !== 'cancelled') mailer.notify('order_cancelled', o.id);
+  if (payment === 'refunded' && o.payment_status !== 'refunded') mailer.notify('order_refunded', o.id);
   return changes;
 }
 
@@ -1061,6 +1067,67 @@ router.post('/members', ownerOnly, (req, res) => {
 // ---------- 付款與物流（同一頁，各自有模擬／啟用開關） ----------
 const PAY_METHODS = ['card', 'ecpay_atm', 'atm', 'cod'];
 const LG_FLAGS = ['lg_unimart', 'lg_fami', 'lg_hilife', 'lg_okmart', 'lg_tcat'];
+// ---------- Email 通知 ----------
+router.get('/email', ownerOnly, (req, res) => {
+  mailer.prune();
+  res.render('admin/email', {
+    title: 'Email 通知',
+    s: settings(),
+    mode: mailer.mailMode(),
+    smtpReady: Boolean(mailer.smtpConfig()),
+    EVENTS: mailer.EVENTS,
+    adminEmail: mailer.adminEmail(),
+    base: mailer.baseUrl(),
+    logs: all('SELECT id, kind, to_addr, subject, status, error, created_at FROM mail_log ORDER BY id DESC LIMIT 100'),
+  });
+});
+router.post('/email', ownerOnly, (req, res) => {
+  const b = req.body;
+  const vals = {};
+  for (const k of ['smtp_host', 'smtp_user', 'mail_from_name', 'mail_from', 'notify_email', 'site_url']) vals[k] = String(b[k] || '').trim();
+  vals.smtp_port = b.smtp_port === '587' ? '587' : '465';
+  vals.site_url = vals.site_url.replace(/\/+$/, '');
+  if (vals.site_url && !/^https?:\/\//.test(vals.site_url)) vals.site_url = 'https://' + vals.site_url;
+  if (b.smtp_pass !== '__KEEP__') vals.smtp_pass = String(b.smtp_pass || '').replace(/\s+/g, ''); // Gmail 應用程式密碼常被複製成「abcd efgh …」
+  for (const k of Object.keys(mailer.EVENTS)) vals['mail_' + k] = b['mail_' + k] ? '1' : '0';
+  const problems = [];
+  for (const k of ['notify_email', 'mail_from']) if (vals[k] && !mailer.validEmail(vals[k])) problems.push(k === 'notify_email' ? '店家收通知的信箱格式不對' : '寄件信箱格式不對');
+  vals.mail_mode = b.mail_mode === 'live' ? 'live' : 'simulate';
+  if (vals.mail_mode === 'live' && !mailer.smtpConfig({ ...settings(), ...vals })) problems.push('還沒填好寄信帳號（伺服器、帳號、密碼）');
+  if (problems.length) {
+    vals.mail_mode = 'simulate';
+    for (const k of ['notify_email', 'mail_from']) if (vals[k] && !mailer.validEmail(vals[k])) delete vals[k];
+  }
+  const was = mailer.mailMode();
+  saveSettings(vals);
+  log(req, '更新 Email 通知', `${vals.mail_mode === 'live' ? '啟用（真的寄信）' : '模擬'}；關閉：${Object.entries(mailer.EVENTS).filter(([k]) => vals['mail_' + k] === '0').map(([, e]) => e.label).join('、') || '無'}`);
+  if (problems.length) flash(req, 'error', `其他設定已儲存。${problems.join('、')}，所以仍維持「模擬」。`);
+  else flash(req, 'success', was !== vals.mail_mode ? (vals.mail_mode === 'live' ? '已啟用 Email 通知：顧客會真的收到信' : '已切換為模擬：信不會真的寄出') : '已儲存');
+  res.redirect('/admin/email');
+});
+router.post('/email/test', ownerOnly, async (req, res, next) => {
+  try {
+    const to = String(req.body.to || '').trim();
+    if (!mailer.validEmail(to)) flash(req, 'error', '請填寫正確的收件信箱');
+    else {
+      const r = await mailer.sendTest(to);
+      if (r.status === 'sent') flash(req, 'success', `測試信已寄到 ${to}，請到信箱確認（沒看到的話看一下垃圾郵件匣）。`);
+      else {
+        const gmail = /gmail/i.test(settings().smtp_host || '');
+        const auth = /auth|535|534|Invalid login|Username and Password/i.test(r.error || '');
+        flash(req, 'error', `寄送失敗：${r.error}${auth && gmail ? '。Gmail 要用「應用程式密碼」（16 碼），不是登入密碼，而且要先開啟兩步驟驗證。' : ''}`);
+      }
+    }
+    res.redirect('/admin/email');
+  } catch (e) {
+    next(e);
+  }
+});
+// 預覽信件內容（sandbox：信裡的內容不能執行程式）
+const mailPage = (res, html) => res.set('Content-Security-Policy', 'sandbox allow-popups allow-popups-to-escape-sandbox').type('html').send(html || '<p>找不到這封信</p>');
+router.get('/email/log/:id', ownerOnly, (req, res) => mailPage(res, get('SELECT html FROM mail_log WHERE id = ?', Number(req.params.id))?.html));
+router.get('/email/preview/:event', ownerOnly, (req, res) => mailPage(res, mailer.preview(req.params.event)));
+
 router.get('/payments', ownerOnly, (req, res) => {
   const counts = Object.fromEntries(all("SELECT payment_method AS m, COUNT(*) AS n FROM orders WHERE status != 'cancelled' GROUP BY payment_method").map((r) => [r.m, r.n]));
   const lgCounts = Object.fromEntries(all("SELECT cvs_brand AS b, COUNT(*) AS n FROM orders WHERE cvs_brand IS NOT NULL GROUP BY cvs_brand").map((r) => ['lg_' + String(r.b).toLowerCase(), r.n]));

@@ -81,6 +81,13 @@ CREATE TABLE IF NOT EXISTS shipment_events (
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_shipment_events_order ON shipment_events(order_id);
+CREATE TABLE IF NOT EXISTS mail_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, to_addr TEXT, subject TEXT, html TEXT,
+  status TEXT NOT NULL DEFAULT 'pending', error TEXT, order_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
+CREATE INDEX IF NOT EXISTS idx_mail_log_order ON mail_log(order_id);
+CREATE TABLE IF NOT EXISTS password_resets (
+  token_hash TEXT PRIMARY KEY, customer_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS coupons (
   id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT,
   type TEXT NOT NULL DEFAULT 'amount', value REAL NOT NULL DEFAULT 0, min_spend REAL NOT NULL DEFAULT 0, max_discount REAL,
@@ -210,6 +217,16 @@ const DEFAULT_SETTINGS = {
   lg_sender_address: '',
   lg_tcat_spec: '0001',
   lg_tcat_temp: '0001',
+  // Email 通知（mailer.js）：simulate＝不真的寄、只記在寄信紀錄；live＝用 SMTP 寄出
+  mail_mode: 'simulate',
+  smtp_host: 'smtp.gmail.com',
+  smtp_port: '465',
+  smtp_user: '',
+  smtp_pass: '',
+  mail_from_name: '',
+  mail_from: '',
+  notify_email: '',
+  site_url: '',
   member_tiers_on: '1',
   member_tiers: JSON.stringify([
     { name: '一般會員', min: 0, discount: 0 },

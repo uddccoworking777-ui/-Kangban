@@ -314,6 +314,7 @@ function recordEvent(order, { code, msg, at, source, state }) {
   const when = String(at || twTime()).replace(/\//g, '-');
   if (get('SELECT id FROM shipment_events WHERE order_id = ? AND code = ? AND msg = ?', order.id, String(code), String(msg))) return false;
   const st = state || classify(code, msg);
+  const prevState = get('SELECT logistics_state FROM orders WHERE id = ?', order.id)?.logistics_state;
   run('INSERT INTO shipment_events (order_id, code, msg, state, status_at, source) VALUES (?, ?, ?, ?, ?, ?)', order.id, String(code), String(msg), st, when, source || '');
   run('UPDATE orders SET logistics_status = ?, logistics_state = ? WHERE id = ?', String(msg), st, order.id);
   const fresh = get('SELECT * FROM orders WHERE id = ?', order.id);
@@ -329,6 +330,11 @@ function recordEvent(order, { code, msg, at, source, state }) {
     logLine(fresh, '自動完成', `${fresh.shipping_method === 'cvs' ? '顧客已取件' : '已送達'}，訂單完成${fresh.payment_method === 'cod' ? '（貨到付款已收款）' : ''}`, source === 'simulate' ? '系統（模擬物流）' : '系統（綠界物流）');
   } else if (st === 'problem') {
     logLine(fresh, '物流異常', msg);
+  }
+  // 超商包裹到店：寄信請顧客取貨（模擬物流在「啟用」寄信時不寄，免得寄出假的到店通知）
+  if (st === 'store' && prevState !== 'store' && fresh.shipping_method === 'cvs') {
+    const mailer = require('./mailer');
+    if (fresh.logistics_mode !== 'simulate' || mailer.mailMode() !== 'live') mailer.notify('order_at_store', fresh.id);
   }
   return true;
 }
