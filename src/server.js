@@ -533,7 +533,7 @@ app.get('/shop/confirmation/:id', (req, res, next) => {
   if (!(req.session.myOrders || []).includes(id)) return next();
   const order = store.getOrder(id);
   if (!order) return next();
-  res.render('pages/confirmation', { title: '訂單已成立', order, payments: PAYMENTS, invoices: INVOICES, ship: shipOptions(), canOnlinePay: payments.onlineReady() });
+  res.render('pages/confirmation', { title: '訂單已成立', confirmationPage: true, order, payments: PAYMENTS, invoices: INVOICES, ship: shipOptions(), canOnlinePay: payments.onlineReady() });
 });
 
 // ---------- 搜尋 API ----------

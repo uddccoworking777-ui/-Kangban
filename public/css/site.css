@@ -55,6 +55,8 @@ p { margin: 0 0 1em; }
 .link-btn:hover { color: var(--brand); }
 .link-btn svg { width: 18px; height: 18px; }
 .link-btn.on { color: var(--price); }
+.text-link { display: inline; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.text-link:hover { color: #b3261e; }
 .pill { display: inline-block; padding: .05em .6em; border-radius: 4px; background: var(--soft); border: 1px solid var(--line); color: var(--text); font-size: .85rem; text-decoration: none; margin-right: .3em; }
 
 /* ---------- 頁首 ---------- */
@@ -715,11 +717,12 @@ legend { padding: 0 .4em; font-weight: 700; }
 
 /* 取消訂單 */
 .cancel-box h3 { color: #b3261e; }
-.order-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line, #e8e8e8); }
-.order-actions .btn { min-width: 120px; justify-content: center; }
+.order-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding: 14px 16px; border: 1px solid var(--line, #e8e8e8); border-radius: 10px; background: #fff; }
+.order-actions > p { margin: 0; }
+.order-actions-btns { display: flex; gap: 10px; flex: none; }
+.order-actions .btn { min-width: 110px; justify-content: center; height: 38px; }
 .order-actions [data-open-dialog] { border-color: #cfcfcf; color: #555; }
 .order-actions [data-open-dialog]:hover { border-color: #b3261e; color: #b3261e; background: #fff; }
-.order-actions-note { text-align: right; margin-top: 6px; }
 .sheet-dialog { border: 0; border-radius: 14px; padding: 0; width: min(440px, calc(100% - 32px)); box-shadow: 0 12px 40px rgba(0,0,0,.18); }
 .sheet-dialog::backdrop { background: rgba(0,0,0,.4); }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #eee; }
@@ -730,8 +733,8 @@ legend { padding: 0 .4em; font-weight: 700; }
 .btn-danger { background: #b3261e; border-color: #b3261e; color: #fff; }
 .btn-danger:hover { background: #8f1e18; }
 @media (max-width: 600px) {
-  .order-actions .btn { flex: 1; min-width: 0; }
-  .order-actions-note { text-align: center; }
+  .order-actions { flex-direction: column; align-items: stretch; }
+  .order-actions-btns .btn { flex: 1; min-width: 0; }
   .sheet-dialog { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 16px 16px 0 0; }
   .cancel-btns .btn { flex: 1; }
 }
@@ -762,3 +765,9 @@ legend { padding: 0 .4em; font-weight: 700; }
 .cvs-sim-store:hover { border-color: var(--brand); background: var(--brand-l); }
 .cvs-sim-store span { font-size: .9rem; color: var(--muted); }
 .cvs-sim-store small { font-size: .75rem; color: var(--muted); }
+
+/* 訂單成立頁：繼續購物放在標題下方 */
+.confirm-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 14px 0 6px; }
+@media (max-width: 600px) { .confirm-actions .btn { flex: 1 1 140px; } }
+.btn-arrow { width: 16px; height: 16px; flex: none; transition: transform .15s; }
+.btn:hover .btn-arrow { transform: translateX(3px); }
