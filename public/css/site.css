@@ -769,3 +769,5 @@ legend { padding: 0 .4em; font-weight: 700; }
 .back-link svg { width: 18px; height: 18px; transition: transform .15s; }
 .back-link:hover svg { transform: translateX(-3px); }
 .back-link:hover { text-decoration: underline; }
+.confirm-note { margin: 18px 0 0; }
+.confirm-note + .order-actions { margin-top: 12px; }

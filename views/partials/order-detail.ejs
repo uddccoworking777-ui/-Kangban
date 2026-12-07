@@ -119,6 +119,9 @@
   </div>
 <% } %>
 <% if (order.status !== 'cancelled') { const cc = canCancel(order); %>
+<% if (typeof confirmNote !== 'undefined' && confirmNote) { %>
+  <p class="muted small confirm-note">付款完成後 <%= settings.ship_days %> 個工作天內出貨，出貨後會通知您物流單號。有任何問題，歡迎透過 <a href="/contactus">聯絡我們</a> 詢問，請附上訂單編號。</p>
+<% } %>
 <div class="order-actions">
   <a class="btn btn-outline" href="<%= settings.line_url || '/contactus' %>" <%- settings.line_url ? 'target="_blank" rel="noopener"' : '' %>>聯絡客服</a>
   <% if (cc) { %><button type="button" class="btn btn-outline" data-open-dialog="cancel-dialog">取消訂單</button><% } %>
