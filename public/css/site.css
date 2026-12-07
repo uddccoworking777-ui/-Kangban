@@ -715,17 +715,26 @@ legend { padding: 0 .4em; font-weight: 700; }
 
 /* 取消訂單 */
 .cancel-box h3 { color: #b3261e; }
-.cancel-open { padding-top: 12px; padding-bottom: 12px; border: 1px solid #f0c9c5; background: #fff8f7; }
-.cancel-open > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 12px; }
-.cancel-open > summary::-webkit-details-marker { display: none; }
-.cancel-ic { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #fde3e0; color: #b3261e; font-size: 15px; font-weight: 700; }
-.cancel-t { flex: 1; display: grid; gap: 2px; min-width: 0; }
-.cancel-t b { color: #b3261e; font-size: 1rem; }
-.cancel-t small { color: var(--muted); font-size: .85rem; }
-.cancel-go { flex: none; padding: 7px 14px; border: 1px solid #b3261e; border-radius: 999px; color: #b3261e; font-size: .88rem; font-weight: 600; background: #fff; }
-.cancel-open > summary:hover .cancel-go { background: #b3261e; color: #fff; }
-.cancel-open[open] > summary { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #f0c9c5; }
-.cancel-open[open] .cancel-go { display: none; }
+.order-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line, #e8e8e8); }
+.order-actions .btn { min-width: 120px; justify-content: center; }
+.order-actions [data-open-dialog] { border-color: #cfcfcf; color: #555; }
+.order-actions [data-open-dialog]:hover { border-color: #b3261e; color: #b3261e; background: #fff; }
+.order-actions-note { text-align: right; margin-top: 6px; }
+.sheet-dialog { border: 0; border-radius: 14px; padding: 0; width: min(440px, calc(100% - 32px)); box-shadow: 0 12px 40px rgba(0,0,0,.18); }
+.sheet-dialog::backdrop { background: rgba(0,0,0,.4); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #eee; }
+.sheet-head h3 { margin: 0; font-size: 1.05rem; }
+.sheet-x { border: 0; background: none; font-size: 18px; color: #888; cursor: pointer; padding: 4px 8px; }
+.sheet-dialog .cancel-form { padding: 16px 18px 18px; }
+.cancel-btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 4px; }
+.btn-danger { background: #b3261e; border-color: #b3261e; color: #fff; }
+.btn-danger:hover { background: #8f1e18; }
+@media (max-width: 600px) {
+  .order-actions .btn { flex: 1; min-width: 0; }
+  .order-actions-note { text-align: center; }
+  .sheet-dialog { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 16px 16px 0 0; }
+  .cancel-btns .btn { flex: 1; }
+}
 .cancel-form { display: grid; gap: 10px; }
 .cancel-form label { display: grid; gap: 4px; font-size: .9rem; }
 .cancel-form input, .cancel-form select { height: 40px; border: 1px solid #d8d8d8; border-radius: 8px; padding: 0 10px; font: inherit; background: #fff; }

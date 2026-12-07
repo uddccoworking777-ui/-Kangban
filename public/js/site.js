@@ -397,6 +397,14 @@
 
 // 訂單頁：確認收貨、複製物流單號、查件前先複製單號
 (() => {
+  // 彈出視窗（取消訂單等）：手機是從底部滑出的面板
+  document.querySelectorAll('[data-open-dialog]').forEach((b) =>
+    b.addEventListener('click', () => document.getElementById(b.dataset.openDialog)?.showModal())
+  );
+  document.querySelectorAll('dialog.sheet-dialog').forEach((d) => {
+    d.querySelectorAll('[data-close-dialog]').forEach((x) => x.addEventListener('click', () => d.close()));
+    d.addEventListener('click', (e) => { if (e.target === d) d.close(); }); // 點背景關閉
+  });
   document.querySelectorAll('[data-confirm]').forEach((b) =>
     b.addEventListener('click', (e) => { if (!confirm(b.dataset.confirm)) e.preventDefault(); })
   );
