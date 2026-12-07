@@ -62,7 +62,7 @@
 </div>
 <% } else if (canCancel(order)) { const needAcct = needsRefundAccount(order); %>
 <details class="box cancel-box cancel-open">
-  <summary>需要取消訂單？</summary>
+  <summary><span class="cancel-ic" aria-hidden="true">✕</span><span class="cancel-t"><b>需要取消訂單？</b><small>出貨前可直接線上取消</small></span><span class="cancel-go">取消訂單</span></summary>
   <form method="post" action="/orders/<%= order.id %>/cancel" class="cancel-form">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <p class="small muted">商品出貨前都可以直接取消<%= order.payment_status === 'paid' ? `，已付款的金額會在 ${settings.refund_days || '7'} 個工作天內退款` : '' %>。</p>

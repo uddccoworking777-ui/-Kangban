@@ -715,9 +715,17 @@ legend { padding: 0 .4em; font-weight: 700; }
 
 /* 取消訂單 */
 .cancel-box h3 { color: #b3261e; }
-.cancel-open { padding-top: 12px; padding-bottom: 12px; }
-.cancel-open > summary { cursor: pointer; color: var(--muted); font-size: .92rem; }
-.cancel-open[open] > summary { margin-bottom: 10px; }
+.cancel-open { padding-top: 12px; padding-bottom: 12px; border: 1px solid #f0c9c5; background: #fff8f7; }
+.cancel-open > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 12px; }
+.cancel-open > summary::-webkit-details-marker { display: none; }
+.cancel-ic { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #fde3e0; color: #b3261e; font-size: 15px; font-weight: 700; }
+.cancel-t { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.cancel-t b { color: #b3261e; font-size: 1rem; }
+.cancel-t small { color: var(--muted); font-size: .85rem; }
+.cancel-go { flex: none; padding: 7px 14px; border: 1px solid #b3261e; border-radius: 999px; color: #b3261e; font-size: .88rem; font-weight: 600; background: #fff; }
+.cancel-open > summary:hover .cancel-go { background: #b3261e; color: #fff; }
+.cancel-open[open] > summary { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #f0c9c5; }
+.cancel-open[open] .cancel-go { display: none; }
 .cancel-form { display: grid; gap: 10px; }
 .cancel-form label { display: grid; gap: 4px; font-size: .9rem; }
 .cancel-form input, .cancel-form select { height: 40px; border: 1px solid #d8d8d8; border-radius: 8px; padding: 0 10px; font: inherit; background: #fff; }
