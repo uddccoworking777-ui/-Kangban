@@ -119,15 +119,11 @@
   </div>
 <% } %>
 <% if (order.status !== 'cancelled') { const cc = canCancel(order); %>
-<% if (typeof confirmationPage === 'undefined') { %>
 <div class="order-actions">
-  <p class="small muted"><%= cc ? '商品出貨前可以直接取消訂單。' : order.status === 'shipped' || order.status === 'completed' ? '商品已出貨，如需退換貨請聯絡客服。' : '訂單處理中，如需更改請聯絡客服。' %></p>
-  <div class="order-actions-btns">
-    <a class="btn btn-outline" href="<%= settings.line_url || '/contactus' %>" <%- settings.line_url ? 'target="_blank" rel="noopener"' : '' %>>聯絡客服</a>
-    <% if (cc) { %><button type="button" class="btn btn-outline" data-open-dialog="cancel-dialog">取消訂單</button><% } %>
-  </div>
+  <a class="btn btn-outline" href="<%= settings.line_url || '/contactus' %>" <%- settings.line_url ? 'target="_blank" rel="noopener"' : '' %>>聯絡客服</a>
+  <% if (cc) { %><button type="button" class="btn btn-outline" data-open-dialog="cancel-dialog">取消訂單</button><% } %>
 </div>
-<% } %>
+<p class="small muted order-actions-note"><%= cc ? '商品出貨前可以直接取消訂單。' : order.status === 'shipped' || order.status === 'completed' ? '商品已出貨，如需退換貨請聯絡客服。' : '訂單處理中，如需更改請聯絡客服。' %></p>
 <% if (cc) { const needAcct = needsRefundAccount(order); %>
 <dialog class="sheet-dialog" id="cancel-dialog" aria-labelledby="cancel-dialog-t">
   <div class="sheet-head"><h3 id="cancel-dialog-t">取消訂單 <%= order.name %></h3><button type="button" class="sheet-x" data-close-dialog aria-label="關閉">✕</button></div>

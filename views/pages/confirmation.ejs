@@ -1,13 +1,16 @@
 <%- include('../partials/head') %>
 <div class="container page narrow">
+  <div class="confirm-top">
+    <a href="/shop" class="back-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>繼續購物</a>
+    <% if (user) { %><a href="/my" class="back-link">查看我的訂單</a><% } else { %><a href="/web/signup" class="back-link">註冊會員，查詢訂單</a><% } %>
+  </div>
   <ol class="steps"><li class="done">購物車</li><li class="done">填寫資料</li><li class="on">完成訂購</li></ol>
   <div class="center">
     <div class="check-circle">✓</div>
     <h1 class="h2">感謝您的訂購！</h1>
     <p>訂單編號 <strong><%= order.name %></strong> 已成立。</p>
-    <div class="confirm-actions"><a href="/shop" class="btn btn-primary">繼續購物<svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a><% if (user) { %><a href="/my" class="btn btn-outline">查看我的訂單</a><% } else { %><a href="/web/signup" class="btn btn-outline">用這個 Email 註冊會員，查詢訂單</a><% } %></div>
   </div>
   <%- include('../partials/order-detail') %>
-  <p class="muted small">付款完成後 <%= settings.ship_days %> 個工作天內出貨，出貨後會通知您物流單號。有任何問題，歡迎透過 <a href="/contactus">聯絡我們</a> 詢問，請附上訂單編號。<% if (order.status !== 'cancelled' && canCancel(order)) { %>出貨前需要取消，可以<button type="button" class="text-link" data-open-dialog="cancel-dialog">取消訂單</button>。<% } %></p>
+  <p class="muted small">付款完成後 <%= settings.ship_days %> 個工作天內出貨，出貨後會通知您物流單號。有任何問題，歡迎透過 <a href="/contactus">聯絡我們</a> 詢問，請附上訂單編號。</p>
 </div>
 <%- include('../partials/foot') %>
