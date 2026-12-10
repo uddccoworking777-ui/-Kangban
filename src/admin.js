@@ -1077,43 +1077,8 @@ router.post('/members', ownerOnly, (req, res) => {
 const PAY_METHODS = ['card', 'ecpay_atm', 'atm', 'cod'];
 const LG_FLAGS = ['lg_unimart', 'lg_fami', 'lg_hilife', 'lg_okmart', 'lg_tcat'];
 // ---------- 電子發票 ----------
-router.get('/invoice', ownerOnly, (req, res) => {
-  const cfg = invoice.config();
-  res.render('admin/invoice', {
-    title: '電子發票',
-    s: settings(),
-    mode: invoice.mode(),
-    ready: invoice.hasAccount(),
-    stage: Boolean(cfg && cfg.stage),
-    issueOn: invoice.issueOn(),
-    ISSUE_ON: invoice.ISSUE_ON,
-    TEST: invoice.TEST,
-    recent: all('SELECT id, name, total, invoice_status, invoice_no, invoice_date, invoice_sim, invoice_error FROM orders WHERE invoice_status IS NOT NULL ORDER BY COALESCE(invoice_date, updated_at) DESC LIMIT 50'),
-  });
-});
-router.post('/invoice', ownerOnly, (req, res) => {
-  const b = req.body;
-  const vals = { invoice_merchant_id: String(b.invoice_merchant_id || '').trim() };
-  for (const k of ['invoice_hash_key', 'invoice_hash_iv']) if (b[k] !== '__KEEP__') vals[k] = String(b[k] || '').trim();
-  vals.invoice_issue_on = invoice.ISSUE_ON[b.invoice_issue_on] ? b.invoice_issue_on : 'paid';
-  vals.invoice_love_name = String(b.invoice_love_name || '').trim().slice(0, 40);
-  const love = String(b.invoice_love_code || '').trim();
-  const problems = [];
-  if (love && !/^\d{3,7}$/.test(love)) problems.push('捐贈碼為 3–7 位數字');
-  else vals.invoice_love_code = love;
-  vals.invoice_mode = b.invoice_mode === 'live' ? 'live' : 'simulate';
-  const next = { ...settings(), ...vals };
-  if (vals.invoice_mode === 'live') {
-    if (!invoice.hasAccount(next)) problems.push('還沒填好綠界電子發票帳號（特店編號、HashKey、HashIV 各 16 碼）');
-    if (problems.length) vals.invoice_mode = 'simulate';
-  }
-  const was = invoice.mode();
-  saveSettings(vals);
-  log(req, '更新電子發票設定', `${vals.invoice_mode === 'live' ? '啟用' + (invoice.isTestId(next.invoice_merchant_id) ? '（綠界測試帳號）' : '') : '模擬'}；${invoice.ISSUE_ON[vals.invoice_issue_on]}`);
-  if (problems.length) flash(req, 'error', `其他設定已儲存。${problems.join('、')}${b.invoice_mode === 'live' ? '，所以仍維持「模擬」' : ''}。`);
-  else flash(req, 'success', was !== vals.invoice_mode ? (vals.invoice_mode === 'live' ? '已啟用電子發票：之後會透過綠界開立' : '已切換為模擬：不會開立正式發票') : '已儲存');
-  res.redirect('/admin/invoice');
-});
+// 舊網址導到「付款與物流」的發票區塊
+router.get('/invoice', ownerOnly, (req, res) => res.redirect('/admin/payments#invoice'));
 // 訂單頁：手動開立／作廢
 router.post('/orders/:id/invoice', async (req, res, next) => {
   try {
@@ -1217,6 +1182,12 @@ router.get('/payments', ownerOnly, (req, res) => {
     TCAT_TEMP: logistics.TCAT_TEMP,
     TEST: logistics.TEST_ACCOUNTS,
     base: baseUrl(req),
+    invMode: invoice.mode(),
+    invReady: invoice.hasAccount(),
+    invStage: Boolean(invoice.config()?.stage),
+    invIssueOn: invoice.issueOn(),
+    ISSUE_ON: invoice.ISSUE_ON,
+    invRecent: all('SELECT id, name, total, invoice_status, invoice_no, invoice_date, invoice_sim, invoice_error FROM orders WHERE invoice_status IS NOT NULL ORDER BY COALESCE(invoice_date, updated_at) DESC LIMIT 20'),
   });
 });
 // 舊網址導到同一頁的物流區塊
@@ -1274,12 +1245,35 @@ function saveLogistics(req, b) {
   log(req, '更新物流設定', `${vals.lg_mode === 'live' ? (stage ? '啟用（綠界測試環境）' : '啟用') : '模擬'}；${vals.lg_cvs_type}；${LG_FLAGS.filter((k) => vals[k] === '1').join(', ')}`);
   return { ok: was !== vals.lg_mode ? (vals.lg_mode === 'live' ? (stage ? '已啟用綠界物流（測試環境，不會真的出貨）' : '已啟用綠界物流：出貨會建立真的託運單') : '已切換為模擬物流') : '' };
 }
+function saveInvoice(req, b) {
+  const vals = {};
+  for (const k of ['invoice_hash_key', 'invoice_hash_iv']) if (b[k] !== '__KEEP__') vals[k] = String(b[k] || '').trim();
+  vals.invoice_issue_on = invoice.ISSUE_ON[b.invoice_issue_on] ? b.invoice_issue_on : 'paid';
+  vals.invoice_love_name = String(b.invoice_love_name || '').trim().slice(0, 40);
+  const love = String(b.invoice_love_code || '').trim();
+  const problems = [];
+  if (love && !/^\d{3,7}$/.test(love)) problems.push('捐贈碼為 3–7 位數字');
+  else vals.invoice_love_code = love;
+  vals.invoice_mode = b.invoice_mode === 'live' ? 'live' : 'simulate';
+  const next = { ...settings(), ...vals };
+  let blocked = false;
+  if (vals.invoice_mode === 'live' && !invoice.hasAccount(next)) {
+    problems.push('還沒在最上方填綠界特店編號與電子發票的 HashKey、HashIV');
+    vals.invoice_mode = 'simulate';
+    blocked = true;
+  }
+  const was = invoice.mode();
+  saveSettings(vals);
+  log(req, '更新電子發票設定', `${vals.invoice_mode === 'live' ? (invoice.config()?.stage ? '啟用（綠界測試環境）' : '啟用') : '模擬'}；${invoice.ISSUE_ON[vals.invoice_issue_on]}`);
+  if (problems.length) return { error: `電子發票：${problems.join('、')}${blocked ? '，所以仍維持「模擬」，填好後再切到「啟用」' : ''}。` };
+  return { ok: was !== vals.invoice_mode ? (vals.invoice_mode === 'live' ? (invoice.config()?.stage ? '已啟用電子發票（綠界測試環境，不是正式發票）' : '已啟用電子發票：之後會透過綠界開立') : '已切換為模擬發票') : '' };
+}
 router.post('/payments', ownerOnly, (req, res) => {
-  const results = [savePayments(req, req.body), saveLogistics(req, req.body)];
+  const results = [savePayments(req, req.body), saveLogistics(req, req.body), saveInvoice(req, req.body)];
   const errors = results.map((r) => r.error).filter(Boolean);
   const oks = results.map((r) => r.ok).filter(Boolean);
   if (errors.length) flash(req, 'error', `其他設定已儲存。${errors.join(' ')}`);
-  else flash(req, 'success', oks.length ? oks.join('；') : '付款與物流設定已儲存');
+  else flash(req, 'success', oks.length ? oks.join('；') : '付款、物流與發票設定已儲存');
   res.redirect('/admin/payments');
 });
 

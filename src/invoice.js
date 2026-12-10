@@ -4,7 +4,9 @@ const { get, all, run, settings } = require('./db');
 
 // 綠界電子發票測試帳號（官方文件公開的測試資料）
 const TEST = { merchantId: '2000132', hashKey: 'ejCk326UnaZWKisg', hashIV: 'q9jcZX8Ib9LM8wYk' };
-const isTestId = (id) => String(id || '').trim() === TEST.merchantId;
+// 綠界測試帳號（2000132、2000933）一律改用電子發票測試帳號，走綠界測試環境
+const TEST_IDS = new Set(['2000132', '2000933']);
+const isTestId = (id) => TEST_IDS.has(String(id || '').trim());
 
 const STATUS = { issued: '已開立', void: '已作廢', failed: '開立失敗' };
 const ISSUE_ON = { paid: '付款完成後自動開立', shipped: '出貨時自動開立', manual: '不自動開立（在訂單頁手動開立）' };
@@ -13,8 +15,11 @@ const mode = () => (settings().invoice_mode === 'live' ? 'live' : 'simulate');
 const isSimulate = () => mode() === 'simulate';
 const issueOn = () => (ISSUE_ON[settings().invoice_issue_on] ? settings().invoice_issue_on : 'paid');
 
+// 特店編號和付款、物流共用（後台「付款與物流」最上方的綠界帳號）；電子發票的 HashKey、HashIV 是另外一組
 function account(s = settings()) {
-  return { merchantId: (s.invoice_merchant_id || '').trim(), hashKey: (s.invoice_hash_key || '').trim(), hashIV: (s.invoice_hash_iv || '').trim() };
+  const merchantId = (s.ecpay_merchant_id || '').trim();
+  if (isTestId(merchantId)) return { ...TEST, test: true };
+  return { merchantId, hashKey: (s.invoice_hash_key || '').trim(), hashIV: (s.invoice_hash_iv || '').trim() };
 }
 const hasAccount = (s = settings()) => {
   const a = account(s);
@@ -23,8 +28,7 @@ const hasAccount = (s = settings()) => {
 function config() {
   const a = account();
   if (!hasAccount()) return null;
-  const stage = isTestId(a.merchantId);
-  return { ...a, stage, base: stage ? 'https://einvoice-stage.ecpay.com.tw/B2CInvoice/' : 'https://einvoice.ecpay.com.tw/B2CInvoice/' };
+  return { ...a, stage: Boolean(a.test), base: a.test ? 'https://einvoice-stage.ecpay.com.tw/B2CInvoice/' : 'https://einvoice.ecpay.com.tw/B2CInvoice/' };
 }
 
 // 加密：JSON → 網址編碼 → AES-128-CBC → Base64

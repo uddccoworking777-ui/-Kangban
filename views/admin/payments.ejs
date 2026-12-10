@@ -6,16 +6,19 @@
 <form method="post" class="pay-admin">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <div class="card" id="ecpay-account">
-    <h2>綠界帳號 <span class="small <%= hasKeys ? 'ok' : 'muted' %>"><%= hasKeys ? (lgStage ? '已設定（綠界物流測試帳號）' : '已設定') : '尚未設定（付款或物流要「啟用」時才需要）' %></span></h2>
-    <p class="small muted">綠界一個商家只有一組特店編號、HashKey、HashIV，付款和物流共用這一組。申請綠界特約商店（並開通物流服務）後，在綠界廠商後台「系統開發管理 → 系統介接設定」複製這三個值。</p>
+    <h2>綠界帳號 <span class="small <%= hasKeys ? 'ok' : 'muted' %>"><%= hasKeys ? (lgStage || invStage ? '已設定（綠界測試帳號）' : '已設定') : '尚未設定（付款、物流、發票要「啟用」時才需要）' %></span></h2>
+    <p class="small muted">付款、物流、電子發票共用同一個特店編號。申請綠界特約商店後，在綠界廠商後台「系統開發管理 → 系統介接設定」複製下面的值。</p>
     <div class="grid2">
       <label>特店編號 MerchantID<input name="ecpay_merchant_id" value="<%= s.ecpay_merchant_id %>" autocomplete="off" data-ec-id></label>
-      <label>HashKey<input type="password" name="ecpay_hash_key" value="<%= s.ecpay_hash_key ? '__KEEP__' : '' %>" autocomplete="off" data-ec-key></label>
-      <label>HashIV<input type="password" name="ecpay_hash_iv" value="<%= s.ecpay_hash_iv ? '__KEEP__' : '' %>" autocomplete="off" data-ec-iv></label>
+      <span></span>
+      <label>HashKey（付款、物流）<input type="password" name="ecpay_hash_key" value="<%= s.ecpay_hash_key ? '__KEEP__' : '' %>" autocomplete="off" data-ec-key></label>
+      <label>HashIV（付款、物流）<input type="password" name="ecpay_hash_iv" value="<%= s.ecpay_hash_iv ? '__KEEP__' : '' %>" autocomplete="off" data-ec-iv></label>
+      <label>HashKey（電子發票）<span class="hint">綠界的電子發票金鑰和付款不同，在同一頁的「電子發票」那一組</span><input type="password" name="invoice_hash_key" value="<%= s.invoice_hash_key ? '__KEEP__' : '' %>" autocomplete="off" data-iv-key></label>
+      <label>HashIV（電子發票）<span class="hint">&nbsp;</span><input type="password" name="invoice_hash_iv" value="<%= s.invoice_hash_iv ? '__KEEP__' : '' %>" autocomplete="off" data-iv-iv></label>
     </div>
-    <p class="small" style="margin-top:8px">還沒申請？可以先 <button type="button" class="btn btn-sm" data-lg-test>填入綠界物流測試帳號</button>，再把物流切到「啟用」，試用綠界真正的門市地圖和託運單（綠界測試環境，不會真的出貨）。測試帳號只能測物流，付款請維持「模擬」。</p>
+    <p class="small" style="margin-top:8px">還沒申請？可以先 <button type="button" class="btn btn-sm" data-lg-test>填入綠界測試帳號</button>，再把物流或發票切到「啟用」，試用綠界測試環境的門市地圖、託運單和電子發票（不會真的出貨，也不是正式發票）。測試帳號不能收款，付款請維持「模擬」。</p>
   </div>
-  <nav class="seg sec-tabs"><a href="#payments">付款</a><a href="#logistics">物流</a></nav>
+  <nav class="seg sec-tabs"><a href="#payments">付款</a><a href="#logistics">物流</a><a href="#invoice">電子發票</a></nav>
   <section id="payments" class="sec">
     <h2 class="sec-title">付款</h2>
   <div class="card pay-mode <%= mode === 'live' ? 'is-live' : '' %>" data-mode-card data-on="儲存後，顧客付款會透過綠界真的收款。" data-off="顧客可以走完整個付款流程，但不會真的扣款（按「模擬付款成功」就算付款）。" data-confirm-on="確定要「啟用」付款？儲存後顧客付款會真的扣款。">
@@ -121,6 +124,62 @@
   </div>
 
   </section>
+  <section id="invoice" class="sec">
+    <h2 class="sec-title">電子發票</h2>
+  <% const ISTAT = { issued: ['已開立', 'lbl-ok'], void: ['已作廢', ''], failed: ['開立失敗', 'lbl-bad'] }; %>
+  <div class="card pay-mode <%= invMode === 'live' ? 'is-live' : '' %>" data-mode-card data-on="儲存後，發票會透過綠界開立並上傳財政部。" data-off="發票只在網站內模擬開立（號碼 ZZ 開頭），不是正式發票，也不會上傳財政部。" data-confirm-on="確定要「啟用」電子發票？儲存後會透過綠界開立正式發票。" data-skip-confirm-test="1">
+    <div class="pay-mode-row">
+      <div>
+        <h2>電子發票：<span data-mode-text><%= invMode === 'live' ? '啟用' : '模擬' %></span><% if (invMode === 'live' && invStage) { %> <span class="lbl lbl-warn">綠界測試環境</span><% } %></h2>
+        <p class="small muted" data-mode-hint><%= invMode === 'live' ? '發票會透過綠界開立並上傳財政部。' : '發票只在網站內模擬開立（號碼 ZZ 開頭），不是正式發票，也不會上傳財政部。' %></p>
+      </div>
+      <label class="switch" title="模擬／啟用">
+        <span class="switch-lbl">模擬</span>
+        <input type="checkbox" role="switch" name="invoice_mode" value="live" <%= invMode === 'live' ? 'checked' : '' %> data-mode-switch>
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+        <span class="switch-lbl">啟用</span>
+      </label>
+    </div>
+    <% if (!invReady) { %><p class="small hint-warn" data-live-warn <%= invMode === 'live' ? '' : 'hidden' %>>要「啟用」前，請先在最上方填好特店編號與電子發票的 HashKey、HashIV。</p><% } %>
+  </div>
+
+  <div class="card">
+    <h2>開立設定</h2>
+    <div class="grid2">
+      <label>什麼時候開立
+        <select name="invoice_issue_on">
+          <% Object.entries(ISSUE_ON).forEach(([k, label]) => { %><option value="<%= k %>" <%= invIssueOn === k ? 'selected' : '' %>><%= label %></option><% }) %>
+        </select>
+        <span class="hint">超商取貨付款的訂單，選「付款完成後」時會在出貨時開立。訂單取消會自動作廢發票。</span>
+      </label>
+      <span></span>
+      <label>預設捐贈碼（愛心碼）<span class="hint">顧客選「捐贈發票」但沒填捐贈碼時，捐給這個單位</span><input name="invoice_love_code" value="<%= s.invoice_love_code %>" inputmode="numeric" maxlength="7" placeholder="例如 919"></label>
+      <label>受捐單位名稱<span class="hint">結帳頁顯示用</span><input name="invoice_love_name" value="<%= s.invoice_love_name %>" placeholder="例如 創世基金會"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>最近的發票</h2>
+    <% if (!invRecent.length) { %>
+      <p class="muted small">還沒有開立過發票。</p>
+    <% } else { %>
+      <table class="table">
+        <thead><tr><th>訂單</th><th>發票號碼</th><th>開立時間</th><th>金額</th><th>狀態</th></tr></thead>
+        <tbody>
+          <% invRecent.forEach((o) => { const st = ISTAT[o.invoice_status] || ['', '']; %>
+            <tr>
+              <td><a href="/admin/orders/<%= o.id %>"><%= o.name %></a></td>
+              <td class="nowrap"><%= o.invoice_no || '—' %><% if (o.invoice_sim) { %> <span class="lbl lbl-warn">模擬</span><% } %></td>
+              <td class="nowrap small"><%= (o.invoice_date || '').slice(0, 16) %></td>
+              <td>NT$ <%= Math.round(o.total).toLocaleString('en-US') %></td>
+              <td><span class="lbl <%= st[1] %>"><%= st[0] %></span><% if (o.invoice_error) { %><div class="small bad-text"><%= o.invoice_error %></div><% } %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    <% } %>
+  </div>
+  </section>
   <div class="sticky-save"><button class="btn btn-primary">儲存</button></div>
 </form>
 <script>
@@ -141,7 +200,8 @@
   });
   document.querySelector('form.pay-admin').addEventListener('submit', (e) => {
     for (const { card, sw, wasLive } of cards) {
-      const skip = card.dataset.skipConfirmId && document.querySelector('[data-ec-id]')?.value.trim() === card.dataset.skipConfirmId;
+      const id = document.querySelector('[data-ec-id]')?.value.trim();
+      const skip = (card.dataset.skipConfirmId && id === card.dataset.skipConfirmId) || (card.dataset.skipConfirmTest && ['2000132', '2000933'].includes(id));
       if (sw.checked && !wasLive && !skip && !confirm(card.dataset.confirmOn)) return e.preventDefault();
     }
   });
@@ -150,6 +210,9 @@
     document.querySelector('[data-ec-key]').value = '<%= TEST.C2C.hashKey %>';
     document.querySelector('[data-ec-iv]').value = '<%= TEST.C2C.hashIV %>';
     document.querySelector('select[name=lg_cvs_type]').value = 'C2C';
+    // 測試帳號的電子發票自動用綠界電子發票測試金鑰，這兩格不用填
+    document.querySelector('[data-iv-key]').value = '';
+    document.querySelector('[data-iv-iv]').value = '';
   });
 })();
 </script>

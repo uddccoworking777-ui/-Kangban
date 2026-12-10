@@ -249,7 +249,6 @@ const DEFAULT_SETTINGS = {
   ecpay_hash_iv: '',
   invoice_mode: 'simulate', // simulate = 模擬開立（不是真的發票）；live = 透過綠界開立
   invoice_issue_on: 'paid', // paid 付款後自動開立／shipped 出貨時自動開立／manual 手動
-  invoice_merchant_id: '',
   invoice_hash_key: '',
   invoice_hash_iv: '',
   invoice_love_code: '',
