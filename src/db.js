@@ -150,6 +150,12 @@ addColumn('orders', 'invoice_sim', 'INTEGER NOT NULL DEFAULT 0'); // 1 = 模擬�
 addColumn('orders', 'invoice_seq', 'INTEGER NOT NULL DEFAULT 0'); // 作廢後重開要換新的自訂編號
 addColumn('orders', 'invoice_error', 'TEXT');
 addColumn('orders', 'invoice_void_reason', 'TEXT');
+addColumn('orders', 'invoice_void_at', 'TEXT');
+addColumn('orders', 'invoice_upload', 'TEXT'); // 待上傳財政部：issue 開立／void 作廢／both 開立和作廢都還沒上傳；NULL 已上傳或不需上傳
+db.exec(`CREATE TABLE IF NOT EXISTS invoice_tracks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, period TEXT NOT NULL, track TEXT NOT NULL,
+  start_no INTEGER NOT NULL, end_no INTEGER NOT NULL, next_no INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))`);
 
 
 
@@ -249,6 +255,7 @@ const DEFAULT_SETTINGS = {
   ecpay_merchant_id: '',
   ecpay_hash_key: '',
   ecpay_hash_iv: '',
+  invoice_provider: 'self', // self = 網站自行開立（財政部字軌）；ecpay = 透過綠界 API 開立
   invoice_mode: 'simulate', // simulate = 模擬開立（不是真的發票）；live = 透過綠界開立
   invoice_issue_on: 'paid', // paid 付款後自動開立／shipped 出貨時自動開立／manual 手動
   invoice_hash_key: '',

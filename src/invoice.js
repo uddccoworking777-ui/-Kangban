@@ -1,6 +1,7 @@
-// 電子發票：綠界 B2C 電子發票 API v3（開立、作廢、驗證手機條碼／捐贈碼）
+// 電子發票：預設由網站自行開立（向財政部領字軌、自己配號、列印證明聯，再交給 Turnkey 上傳）；
+// 另保留綠界 B2C 電子發票 API v3（invoice_provider = ecpay）
 const crypto = require('crypto');
-const { get, all, run, settings } = require('./db');
+const { get, all, run, tx, settings } = require('./db');
 
 // 綠界電子發票測試帳號（官方文件公開的測試資料）
 const TEST = { merchantId: '2000132', hashKey: 'ejCk326UnaZWKisg', hashIV: 'q9jcZX8Ib9LM8wYk' };
@@ -11,8 +12,66 @@ const isTestId = (id) => TEST_IDS.has(String(id || '').trim());
 const STATUS = { issued: '已開立', void: '已作廢', failed: '開立失敗' };
 const ISSUE_ON = { paid: '付款完成後自動開立', shipped: '出貨時自動開立', manual: '不自動開立（在訂單頁手動開立）' };
 
+// 開立方式：self 網站自行開立（預設）；ecpay 透過綠界 API
+const provider = () => (settings().invoice_provider === 'ecpay' ? 'ecpay' : 'self');
+const isSelf = () => provider() === 'self';
 const mode = () => (settings().invoice_mode === 'live' ? 'live' : 'simulate');
 const isSimulate = () => mode() === 'simulate';
+
+// ---------- 字軌（財政部配給的發票號碼） ----------
+// 期別用該期第一個月表示：202611 = 民國 115 年 11–12 月
+const periodOf = (date) => {
+  const [y, m] = String(date).slice(0, 7).split('-').map(Number);
+  return `${y}${String(m % 2 ? m : m - 1).padStart(2, '0')}`;
+};
+const periodLabel = (p) => {
+  const y = Number(String(p).slice(0, 4)) - 1911;
+  const m = Number(String(p).slice(4, 6));
+  return `${y} 年 ${m}–${m + 1} 月`;
+};
+const pad8 = (n) => String(n).padStart(8, '0');
+function listTracks() {
+  return all('SELECT * FROM invoice_tracks ORDER BY period DESC, track, start_no').map((r) => ({
+    ...r,
+    label: periodLabel(r.period),
+    used: r.next_no - r.start_no,
+    total: r.end_no - r.start_no + 1,
+    left: Math.max(0, r.end_no - r.next_no + 1),
+    range: `${r.track}${pad8(r.start_no)} – ${r.track}${pad8(r.end_no)}`,
+  }));
+}
+function addTrack(b) {
+  const period = String(b.period || '').trim();
+  const track = String(b.track || '').toUpperCase().trim();
+  const start = Number(String(b.start_no || '').trim());
+  const end = Number(String(b.end_no || '').trim());
+  if (!/^\d{6}$/.test(period) || Number(period.slice(4)) % 2 !== 1 || Number(period.slice(4)) > 11) return { error: '請選擇期別' };
+  if (!/^[A-Z]{2}$/.test(track)) return { error: '字軌是 2 個英文字母，例如 AB' };
+  if (!/^\d{8}$/.test(String(b.start_no || '').trim()) || !/^\d{8}$/.test(String(b.end_no || '').trim())) return { error: '起訖號碼是 8 位數字，例如 00000000、00000999' };
+  if (end < start) return { error: '迄號要大於或等於起號' };
+  const overlap = get('SELECT id FROM invoice_tracks WHERE period = ? AND track = ? AND NOT (end_no < ? OR start_no > ?)', period, track, start, end);
+  if (overlap) return { error: '這段號碼和已登記的字軌重疊' };
+  run('INSERT INTO invoice_tracks (period, track, start_no, end_no, next_no) VALUES (?, ?, ?, ?, ?)', period, track, start, end, start);
+  return { ok: `已新增 ${periodLabel(period)} 字軌 ${track}${pad8(start)}–${track}${pad8(end)}（${end - start + 1} 個號碼）` };
+}
+function deleteTrack(id) {
+  const r = get('SELECT * FROM invoice_tracks WHERE id = ?', Number(id));
+  if (!r) return { error: '找不到字軌' };
+  if (r.next_no !== r.start_no) return { error: '這段字軌已經用過，不能刪除' };
+  run('DELETE FROM invoice_tracks WHERE id = ?', r.id);
+  return { ok: '已刪除字軌' };
+}
+// 取下一個號碼（同一期內依登記順序用完一段再用下一段）
+function takeNumber(date) {
+  const period = periodOf(date);
+  return tx(() => {
+    const r = get('SELECT * FROM invoice_tracks WHERE period = ? AND next_no <= end_no ORDER BY id LIMIT 1', period);
+    if (!r) return null;
+    run('UPDATE invoice_tracks SET next_no = next_no + 1 WHERE id = ?', r.id);
+    return r.track + pad8(r.next_no);
+  });
+}
+const numbersLeft = (date) => get('SELECT COALESCE(SUM(end_no - next_no + 1), 0) AS n FROM invoice_tracks WHERE period = ? AND next_no <= end_no', periodOf(date)).n;
 const issueOn = () => (ISSUE_ON[settings().invoice_issue_on] ? settings().invoice_issue_on : 'paid');
 
 // 特店編號和付款、物流共用（後台「付款與物流」最上方的綠界帳號）；電子發票的 HashKey、HashIV 是另外一組
@@ -102,16 +161,71 @@ function issueData(o) {
   return d;
 }
 
+// 金額轉中文大寫（證明聯「總計新臺幣」用）：6888 → 陸仟捌佰捌拾捌元整
+function chineseAmount(n) {
+  n = Math.round(Math.abs(Number(n) || 0));
+  if (!n) return '零元整';
+  const D = '零壹貳參肆伍陸柒捌玖', U = ['', '拾', '佰', '仟'], B = ['', '萬', '億'];
+  let out = '', zero = false;
+  const groups = [];
+  while (n > 0) { groups.push(n % 10000); n = Math.floor(n / 10000); }
+  for (let g = groups.length - 1; g >= 0; g--) {
+    const v = groups[g];
+    if (!v) { zero = out !== ''; continue; }
+    if (out && (zero || v < 1000)) out += '零';
+    zero = false;
+    let part = '', z = false;
+    for (let i = 3; i >= 0; i--) {
+      const d = Math.floor(v / 10 ** i) % 10;
+      if (!d) { z = part !== ''; continue; }
+      if (z) part += '零';
+      z = false;
+      part += D[d] + U[i];
+    }
+    out += part + B[g];
+  }
+  return out + '元整';
+}
+// 電子發票證明聯（A4，格式 25）要顯示的資料
+function printData(o) {
+  const s = settings();
+  const d = issueData(o);
+  const total = Math.round(o.total);
+  const b2b = o.invoice_type === 'company';
+  // 有統編：未稅銷售額＋5% 營業稅；沒統編：含稅總額
+  const sales = b2b ? Math.round(total / 1.05) : total;
+  const tax = b2b ? total - sales : 0;
+  let items = d.Items.map((i) => ({ name: i.ItemName, qty: i.ItemCount, price: i.ItemPrice, amount: i.ItemAmount }));
+  if (b2b) {
+    items = items.map((i) => ({ ...i, price: Math.round(i.price / 1.05), amount: Math.round(i.amount / 1.05) }));
+    const diff = sales - items.reduce((n, i) => n + i.amount, 0);
+    if (diff && items.length) { const last = items[items.length - 1]; last.amount += diff; if (last.qty === 1) last.price = last.amount; }
+  }
+  const pend = (v) => (v && !String(v).startsWith('【') ? v : '');
+  return {
+    o, items, sales, tax, total, b2b,
+    words: chineseAmount(total),
+    period: periodLabel(periodOf(String(o.invoice_date || '').slice(0, 10))),
+    buyer: b2b ? (o.company_name || o.customer_name) : o.customer_name,
+    buyerVat: b2b ? o.vat : '',
+    buyerAddr: b2b ? `${o.zip || ''} ${o.city || ''}${o.street || ''}`.trim() : '',
+    seller: { name: pend(s.company_name) || s.store_name, vat: pend(s.tax_id), addr: pend(s.address) },
+    sim: Boolean(o.invoice_sim),
+    voided: o.invoice_status === 'void',
+    remark: `訂單 ${o.name}`,
+  };
+}
+
 function sysLog(o, detail) {
-  run("INSERT INTO logs (admin_id, admin_name, action, detail) VALUES (NULL, ?, '電子發票', ?)", isSimulate() ? '系統（模擬發票）' : '系統（綠界發票）', `${o.name} ${detail}`.slice(0, 500));
+  run("INSERT INTO logs (admin_id, admin_name, action, detail) VALUES (NULL, ?, '電子發票', ?)", isSimulate() ? '系統（模擬發票）' : isSelf() ? '系統（電子發票）' : '系統（綠界發票）', `${o.name} ${detail}`.slice(0, 500));
 }
 const loadOrder = (id) => get('SELECT * FROM orders WHERE id = ?', Number(id));
 const twNow = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 19).replace('T', ' ');
 
 function saveIssued(o, r, sim) {
   run(
-    "UPDATE orders SET invoice_status = 'issued', invoice_no = ?, invoice_date = ?, invoice_random = ?, invoice_sim = ?, invoice_error = NULL, invoice_void_reason = NULL WHERE id = ?",
-    r.InvoiceNo, r.InvoiceDate, r.RandomNumber || '', sim ? 1 : 0, o.id
+    "UPDATE orders SET invoice_status = 'issued', invoice_no = ?, invoice_date = ?, invoice_random = ?, invoice_sim = ?, invoice_error = NULL, invoice_void_reason = NULL, invoice_upload = ? WHERE id = ?",
+    r.InvoiceNo, r.InvoiceDate, r.RandomNumber || '', sim ? 1 : 0, !sim && isSelf() ? 'issue' : null, o.id
   );
   sysLog(o, `開立發票 ${r.InvoiceNo}${sim ? '（模擬，不是真的發票）' : ''}`);
   require('./mailer').notify('invoice_issued', o.id);
@@ -129,6 +243,14 @@ async function issue(orderId) {
   if (isSimulate()) {
     const no = 'ZZ' + String(o.id * 7919 + (o.invoice_seq || 0)).padStart(8, '0').slice(-8);
     saveIssued(o, { InvoiceNo: no, InvoiceDate: twNow(), RandomNumber: String(1000 + ((o.id * 37) % 9000)) }, true);
+    return { ok: true, order: loadOrder(o.id) };
+  }
+  if (isSelf()) {
+    // 網站自行開立：從字軌取號、產生 4 位隨機碼
+    const date = twNow();
+    const no = takeNumber(date);
+    if (!no) return fail(o, `${periodLabel(periodOf(date))}沒有可用的發票號碼，請到「付款與物流 → 電子發票」新增字軌`);
+    saveIssued(o, { InvoiceNo: no, InvoiceDate: date, RandomNumber: String(crypto.randomInt(0, 10000)).padStart(4, '0') }, false);
     return { ok: true, order: loadOrder(o.id) };
   }
   try {
@@ -156,7 +278,7 @@ async function voidInvoice(orderId, reason = '訂單取消') {
   const o = loadOrder(orderId);
   if (!o || o.invoice_status !== 'issued') return { ok: false, error: '這筆訂單沒有已開立的發票' };
   reason = clip(reason, 20) || '訂單取消';
-  if (!o.invoice_sim) {
+  if (!o.invoice_sim && !isSelf()) {
     if (isSimulate()) return { ok: false, error: '這是正式發票，請先把電子發票切到「啟用」再作廢' };
     try {
       const r = await call('Invalid', { InvoiceNo: o.invoice_no, InvoiceDate: String(o.invoice_date).slice(0, 10), Reason: reason });
@@ -169,7 +291,9 @@ async function voidInvoice(orderId, reason = '訂單取消') {
       return { ok: false, error: String(e.message || e) };
     }
   }
-  run("UPDATE orders SET invoice_status = 'void', invoice_void_reason = ?, invoice_error = NULL, invoice_seq = invoice_seq + 1 WHERE id = ?", reason, o.id);
+  // 自行開立的正式發票：記下要上傳財政部的作廢訊息
+  const upload = !o.invoice_sim && isSelf() ? (o.invoice_upload === 'issue' ? 'both' : 'void') : o.invoice_upload;
+  run("UPDATE orders SET invoice_status = 'void', invoice_void_reason = ?, invoice_void_at = ?, invoice_error = NULL, invoice_seq = invoice_seq + 1, invoice_upload = ? WHERE id = ?", reason, twNow(), upload, o.id);
   sysLog(o, `作廢發票 ${o.invoice_no}（${reason}）`);
   return { ok: true, order: loadOrder(o.id) };
 }
@@ -202,7 +326,7 @@ function onEvent(orderId, event) {
 
 // 驗證手機條碼、捐贈碼（只在啟用時呼叫綠界；連不上就先放行，開立時再擋）
 async function checkCarrier(type, value) {
-  const cfg = !isSimulate() && config();
+  const cfg = !isSelf() && !isSimulate() && config();
   if (!cfg) return { ok: true };
   try {
     if (type === 'mobile') {
@@ -219,4 +343,4 @@ async function checkCarrier(type, value) {
   return { ok: true };
 }
 
-module.exports = { TEST, STATUS, ISSUE_ON, isTestId, mode, isSimulate, issueOn, account, hasAccount, config, call, encrypt, decrypt, issueData, issue, voidInvoice, onEvent, flush, checkCarrier, relateNumber };
+module.exports = { chineseAmount, printData, provider, isSelf, periodOf, periodLabel, listTracks, addTrack, deleteTrack, numbersLeft, TEST, STATUS, ISSUE_ON, isTestId, mode, isSimulate, issueOn, account, hasAccount, config, call, encrypt, decrypt, issueData, issue, voidInvoice, onEvent, flush, checkCarrier, relateNumber };

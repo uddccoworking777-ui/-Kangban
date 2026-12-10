@@ -181,6 +181,13 @@ function canViewOrder(req, o) {
   return Boolean(o) && ((req.session.myOrders || []).includes(o.id) || (req.session.user && req.session.user.customerId === o.customer_id));
 }
 
+// 電子發票證明聯（顧客自己的訂單才看得到）
+app.get('/invoice/:id', (req, res, next) => {
+  const o = get('SELECT * FROM orders WHERE id = ?', Number(req.params.id));
+  if (!canViewOrder(req, o) || !o.invoice_no || o.invoice_status === 'failed') return next();
+  res.render('pages/invoice-print', require('./invoice').printData(o));
+});
+
 // ---------- 首頁 ----------
 app.get(
   '/',

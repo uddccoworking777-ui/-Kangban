@@ -2,6 +2,8 @@
 <div class="todo">
   <a href="/admin/orders?todo=payment"><span>待確認付款</span><b class="<%= todo.awaitingPayment ? '' : 'zero' %>"><%= todo.awaitingPayment %></b></a>
   <a href="/admin/orders?todo=ship"><span>待出貨</span><b class="<%= todo.toShip ? '' : 'zero' %>"><%= todo.toShip %></b></a>
+  <a href="/admin/orders?todo=invoice"><span>待開發票</span><b class="<%= todo.toInvoice ? '' : 'zero' %>"><%= todo.toInvoice %></b></a>
+  <% if (todo.toVoid) { %><a href="/admin/orders?todo=void" class="todo-alert"><span>取消待作廢發票</span><b><%= todo.toVoid %></b></a><% } %>
   <% if (todo.toRefund) { %><a href="/admin/orders?todo=refund" class="todo-alert"><span>取消待退款</span><b><%= todo.toRefund %></b></a><% } %>
   <a href="/admin/messages"><span>未處理客服訊息</span><b class="<%= todo.messages ? '' : 'zero' %>"><%= todo.messages %></b></a>
   <a href="/admin/products?status=low"><span>低庫存商品</span><b class="<%= todo.lowStock ? '' : 'zero' %>"><%= todo.lowStock %></b></a>

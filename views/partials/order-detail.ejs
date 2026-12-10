@@ -97,7 +97,7 @@
     <% if (order.cvs_store) { %><span>取貨門市</span><span><%= order.cvs_store %><% if (order.cvs_address) { %><br><small class="muted"><%= order.cvs_address %></small><% } %></span><% } else { %><span>地址</span><span><%= order.zip %> <%= order.city %><%= order.street %></span><% } %>
     <span>付款方式</span><span><%= payments[order.payment_method] || order.payment_method %>（<%= order.payment_status === 'paid' ? '已付款' : order.payment_status === 'refunded' ? '已退款' : '未付款' %>）</span>
     <span>發票</span><span><%= invoices[order.invoice_type] || '' %> <%= order.vat %> <%= order.company_name %> <%= order.invoice_detail %>
-      <% if (order.invoice_status === 'issued') { %><br><b>發票號碼 <%= order.invoice_no %></b><small class="muted">（<%= String(order.invoice_date || '').slice(0, 10) %>・隨機碼 <%= order.invoice_random %><%= order.invoice_sim ? '・模擬發票，非正式發票' : '' %>）</small>
+      <% if (order.invoice_status === 'issued') { %><br><b>發票號碼 <%= order.invoice_no %></b><small class="muted">（<%= String(order.invoice_date || '').slice(0, 10) %>・隨機碼 <%= order.invoice_random %><%= order.invoice_sim ? '・模擬發票，非正式發票' : '' %>）</small><br><a class="small" href="/invoice/<%= order.id %>" target="_blank" data-inv-print>列印電子發票證明聯 ↗</a>
       <% } else if (order.invoice_status === 'void') { %><br><small class="muted">發票 <%= order.invoice_no %> 已作廢</small>
       <% } else if (order.status !== 'cancelled') { %><br><small class="muted">電子發票開立後會寄到您的 Email</small><% } %></span>
     <% if (order.note) { %><span>備註</span><span><%= order.note %></span><% } %>

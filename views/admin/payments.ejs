@@ -7,16 +7,18 @@
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <div class="card" id="ecpay-account">
     <h2>綠界帳號 <span class="small <%= hasKeys ? 'ok' : 'muted' %>"><%= hasKeys ? (lgStage || invStage ? '已設定（綠界測試帳號）' : '已設定') : '尚未設定（付款、物流、發票要「啟用」時才需要）' %></span></h2>
-    <p class="small muted">付款、物流、電子發票共用同一個特店編號。申請綠界特約商店後，在綠界廠商後台「系統開發管理 → 系統介接設定」複製下面的值。</p>
+    <p class="small muted"><%= invSelf ? '付款和物流共用同一組帳號。' : '付款、物流、電子發票共用同一個特店編號。' %>申請綠界特約商店後，在綠界廠商後台「系統開發管理 → 系統介接設定」複製下面的值。</p>
     <div class="grid2">
       <label>特店編號 MerchantID<input name="ecpay_merchant_id" value="<%= s.ecpay_merchant_id %>" autocomplete="off" data-ec-id></label>
       <span></span>
       <label>HashKey（付款、物流）<input type="password" name="ecpay_hash_key" value="<%= s.ecpay_hash_key ? '__KEEP__' : '' %>" autocomplete="off" data-ec-key></label>
       <label>HashIV（付款、物流）<input type="password" name="ecpay_hash_iv" value="<%= s.ecpay_hash_iv ? '__KEEP__' : '' %>" autocomplete="off" data-ec-iv></label>
+<% if (!invSelf) { %>
       <label>HashKey（電子發票）<span class="hint">綠界的電子發票金鑰和付款不同，在同一頁的「電子發票」那一組</span><input type="password" name="invoice_hash_key" value="<%= s.invoice_hash_key ? '__KEEP__' : '' %>" autocomplete="off" data-iv-key></label>
       <label>HashIV（電子發票）<span class="hint">&nbsp;</span><input type="password" name="invoice_hash_iv" value="<%= s.invoice_hash_iv ? '__KEEP__' : '' %>" autocomplete="off" data-iv-iv></label>
+<% } %>
     </div>
-    <p class="small" style="margin-top:8px">還沒申請？可以先 <button type="button" class="btn btn-sm" data-lg-test>填入綠界測試帳號</button>，再把物流或發票切到「啟用」，試用綠界測試環境的門市地圖、託運單和電子發票（不會真的出貨，也不是正式發票）。測試帳號不能收款，付款請維持「模擬」。</p>
+    <p class="small" style="margin-top:8px">還沒申請？可以先 <button type="button" class="btn btn-sm" data-lg-test>填入綠界測試帳號</button>，再把物流<%= invSelf ? '' : '或發票' %>切到「啟用」，試用綠界測試環境的門市地圖、託運單<%= invSelf ? '' : '和電子發票' %>（不會真的出貨<%= invSelf ? '' : '，也不是正式發票' %>）。測試帳號不能收款，付款請維持「模擬」。</p>
   </div>
   <nav class="seg sec-tabs"><a href="#payments">付款</a><a href="#logistics">物流</a><a href="#invoice">電子發票</a></nav>
   <section id="payments" class="sec">
@@ -127,6 +129,73 @@
   <section id="invoice" class="sec">
     <h2 class="sec-title">電子發票</h2>
   <% const ISTAT = { issued: ['已開立', 'lbl-ok'], void: ['已作廢', ''], failed: ['開立失敗', 'lbl-bad'] }; %>
+  <% if (invSelf) { const periods = (() => { const [y, m] = invPeriodNow.match(/^(\d{4})(\d{2})$/).slice(1).map(Number); const out = []; for (let i = -1; i <= 1; i++) { let mm = m + i * 2, yy = y; if (mm < 1) { mm += 12; yy--; } if (mm > 12) { mm -= 12; yy++; } out.push(`${yy}${String(mm).padStart(2, '0')}`); } return out; })(); %>
+  <div class="card pay-mode <%= invMode === 'live' ? 'is-live' : '' %>" data-mode-card data-on="儲存後，網站會用登記的字軌開立正式發票。" data-off="發票只在網站內模擬開立（號碼 ZZ 開頭），不是正式發票，不會用掉字軌號碼。" data-confirm-on="確定要「啟用」電子發票？儲存後會用財政部配給的號碼開立正式發票。">
+    <div class="pay-mode-row">
+      <div>
+        <h2>電子發票：<span data-mode-text><%= invMode === 'live' ? '啟用' : '模擬' %></span></h2>
+        <p class="small muted" data-mode-hint><%= invMode === 'live' ? '網站會用登記的字軌開立正式發票。' : '發票只在網站內模擬開立（號碼 ZZ 開頭），不是正式發票，不會用掉字軌號碼。' %></p>
+      </div>
+      <label class="switch" title="模擬／啟用">
+        <span class="switch-lbl">模擬</span>
+        <input type="checkbox" role="switch" name="invoice_mode" value="live" <%= invMode === 'live' ? 'checked' : '' %> data-mode-switch>
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+        <span class="switch-lbl">啟用</span>
+      </label>
+    </div>
+    <% if (!invLeft) { %><p class="small hint-warn" data-live-warn <%= invMode === 'live' ? '' : 'hidden' %>>要「啟用」前，請先在下面登記本期（<%= invPeriodLabel(invPeriodNow) %>）的字軌。</p><% } %>
+    <p class="small muted" style="margin-top:8px">開立方式：網站自行開立（像 PChome）。顧客付款後網站自動取號、開立，寄通知信，顧客可以在訂單頁列印「電子發票證明聯」。</p>
+  </div>
+
+  <div class="card" id="invoice-tracks">
+    <h2>字軌（發票號碼） <span class="small <%= invLeft ? 'ok' : 'bad-text' %>">本期 <%= invPeriodLabel(invPeriodNow) %> 剩 <%= invLeft %> 個號碼</span></h2>
+    <p class="small muted">每兩個月一期，到財政部電子發票整合服務平台「營業人功能 → 字軌取號」取得號碼後登記在這裡，網站依序使用。</p>
+    <% if (invTracks.length) { %>
+    <table class="table">
+      <thead><tr><th>期別</th><th>號碼範圍</th><th>已用／共</th><th>下一個</th><th></th></tr></thead>
+      <tbody>
+        <% invTracks.forEach((r) => { %>
+        <tr>
+          <td class="nowrap"><%= r.label %><% if (r.period === invPeriodNow) { %> <span class="lbl lbl-ok">本期</span><% } %></td>
+          <td class="mono nowrap"><%= r.range %></td>
+          <td><%= r.used %>／<%= r.total %></td>
+          <td class="mono"><%= r.left ? r.track + String(r.next_no).padStart(8, '0') : '已用完' %></td>
+          <td><% if (!r.used) { %><button class="btn btn-sm" form="track-form" name="delete" value="<%= r.id %>" formnovalidate onclick="return confirm('刪除這段字軌？')">刪除</button><% } %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+    <% } %>
+    <div class="track-add">
+      <label>期別<select name="period" form="track-form"><% periods.forEach((p) => { %><option value="<%= p %>" <%= p === invPeriodNow ? 'selected' : '' %>><%= invPeriodLabel(p) %></option><% }) %></select></label>
+      <label>字軌<input name="track" form="track-form" maxlength="2" placeholder="AB" style="text-transform:uppercase" data-track></label>
+      <label>起號<input name="start_no" form="track-form" maxlength="8" inputmode="numeric" placeholder="00000000" data-track></label>
+      <label>迄號<input name="end_no" form="track-form" maxlength="8" inputmode="numeric" placeholder="00000049" data-track></label>
+      <button class="btn" form="track-form" name="add" value="1">新增字軌</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>開立設定</h2>
+    <div class="grid2">
+      <label>什麼時候開立
+        <select name="invoice_issue_on">
+          <% Object.entries(ISSUE_ON).forEach(([k, label]) => { %><option value="<%= k %>" <%= invIssueOn === k ? 'selected' : '' %>><%= label %></option><% }) %>
+        </select>
+        <span class="hint">超商取貨付款的訂單，選「付款完成後」時會在出貨時開立。訂單取消會自動作廢發票。</span>
+      </label>
+      <span></span>
+      <label>預設捐贈碼（愛心碼）<span class="hint">顧客選「捐贈發票」但沒填捐贈碼時，捐給這個單位</span><input name="invoice_love_code" value="<%= s.invoice_love_code %>" inputmode="numeric" maxlength="7" placeholder="例如 919"></label>
+      <label>受捐單位名稱<span class="hint">結帳頁顯示用</span><input name="invoice_love_name" value="<%= s.invoice_love_name %>" placeholder="例如 創世基金會"></label>
+    </div>
+    <p class="small muted" style="margin-top:8px">證明聯上的賣方名稱、統一編號、地址取自「商店設定」。</p>
+  </div>
+
+  <div class="card">
+    <h2>上傳財政部 <span class="small <%= invPendingUpload ? 'bad-text' : 'ok' %>">待上傳 <%= invPendingUpload %> 筆</span></h2>
+    <p class="small muted">正式發票要在開立後 48 小時內上傳財政部（透過 Turnkey）。網站已記錄每張發票待上傳的開立／作廢資料；Turnkey 上傳檔（MIG F0401／F0501）在拿到財政部規格書後接上。</p>
+  </div>
+  <% } else { %>
   <div class="card pay-mode <%= invMode === 'live' ? 'is-live' : '' %>" data-mode-card data-on="儲存後，發票會透過綠界開立並上傳財政部。" data-off="發票只在網站內模擬開立（號碼 ZZ 開頭），不是正式發票，也不會上傳財政部。" data-confirm-on="確定要「啟用」電子發票？儲存後會透過綠界開立正式發票。" data-skip-confirm-test="1">
     <div class="pay-mode-row">
       <div>
@@ -158,6 +227,7 @@
     </div>
   </div>
 
+  <% } %>
   <div class="card">
     <h2>最近的發票</h2>
     <% if (!invRecent.length) { %>
@@ -182,6 +252,7 @@
   </section>
   <div class="sticky-save"><button class="btn btn-primary">儲存</button></div>
 </form>
+<form method="post" action="/admin/invoice/tracks" id="track-form"><input type="hidden" name="_csrf" value="<%= csrf %>"></form>
 <script>
 (() => {
   // 每個區塊各自的「模擬／啟用」開關
@@ -211,8 +282,8 @@
     document.querySelector('[data-ec-iv]').value = '<%= TEST.C2C.hashIV %>';
     document.querySelector('select[name=lg_cvs_type]').value = 'C2C';
     // 測試帳號的電子發票自動用綠界電子發票測試金鑰，這兩格不用填
-    document.querySelector('[data-iv-key]').value = '';
-    document.querySelector('[data-iv-iv]').value = '';
+    const ivk = document.querySelector('[data-iv-key]'); if (ivk) ivk.value = '';
+    const ivv = document.querySelector('[data-iv-iv]'); if (ivv) ivv.value = '';
   });
 })();
 </script>

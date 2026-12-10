@@ -198,6 +198,8 @@ router.get('/', (req, res) => {
     awaitingPayment: get("SELECT COUNT(*) AS n FROM orders WHERE status = 'pending' AND payment_status = 'unpaid' AND payment_method != 'cod'").n,
     toShip: get("SELECT COUNT(*) AS n FROM orders WHERE status = 'paid' OR (status = 'pending' AND payment_method = 'cod')").n,
     toRefund: get("SELECT COUNT(*) AS n FROM orders WHERE (status = 'cancelled' AND payment_status = 'paid')").n,
+    toInvoice: get(`SELECT COUNT(*) AS n FROM orders WHERE ${INVOICE_TODO}`).n,
+    toVoid: get("SELECT COUNT(*) AS n FROM orders WHERE status = 'cancelled' AND invoice_status = 'issued'").n,
     messages: get("SELECT COUNT(*) AS n FROM messages WHERE status = 'new'").n,
     lowStock: get('SELECT COUNT(*) AS n FROM products WHERE track_stock = 1 AND published = 1 AND stock <= ?', threshold).n,
   };
@@ -244,11 +246,15 @@ router.get('/search', (req, res) => {
 });
 
 // ---------- 訂單 ----------
+// 待開發票：已付款（貨到付款要已出貨）、沒取消、還沒有有效發票
+const INVOICE_TODO = "status != 'cancelled' AND total > 0 AND (invoice_status IS NULL OR invoice_status IN ('void', 'failed')) AND (payment_status = 'paid' OR (payment_method = 'cod' AND status IN ('shipped', 'completed')))";
 function orderFilter(q) {
   const where = [];
   const params = [];
   if (q.todo === 'ship') where.push("(status = 'paid' OR (status = 'pending' AND payment_method = 'cod'))");
   else if (q.todo === 'refund') where.push("(status = 'cancelled' AND payment_status = 'paid')");
+  else if (q.todo === 'invoice') where.push(`(${INVOICE_TODO})`);
+  else if (q.todo === 'void') where.push("(status = 'cancelled' AND invoice_status = 'issued')");
   else if (q.todo === 'payment') where.push("status = 'pending' AND payment_status = 'unpaid' AND payment_method != 'cod'");
   else if (q.status) where.push('status = ?'), params.push(q.status);
   if (q.payment) where.push('payment_status = ?'), params.push(q.payment);
@@ -299,6 +305,7 @@ router.get('/orders/:id', (req, res, next) => {
     o,
     invIssueOn: invoice.issueOn(),
     invSimulate: invoice.isSimulate(),
+    invNeeded: o.status !== 'cancelled' && o.total > 0 && (o.payment_status === 'paid' || (o.payment_method === 'cod' && ['shipped', 'completed'].includes(o.status))),
     history,
     lgNeeds: logistics.shipmentNeeds(o),
     lgSim: logistics.isSimulate(),
@@ -1077,6 +1084,19 @@ router.post('/members', ownerOnly, (req, res) => {
 const PAY_METHODS = ['card', 'ecpay_atm', 'atm', 'cod'];
 const LG_FLAGS = ['lg_unimart', 'lg_fami', 'lg_hilife', 'lg_okmart', 'lg_tcat'];
 // ---------- 電子發票 ----------
+// 字軌：新增／刪除
+router.post('/invoice/tracks', ownerOnly, (req, res) => {
+  const r = req.body.delete ? invoice.deleteTrack(req.body.delete) : invoice.addTrack(req.body);
+  if (r.ok) log(req, '電子發票字軌', r.ok);
+  flash(req, r.ok ? 'success' : 'error', r.ok || r.error);
+  res.redirect('/admin/payments#invoice');
+});
+// 列印電子發票證明聯
+router.get('/orders/:id/invoice/print', (req, res, next) => {
+  const o = get('SELECT * FROM orders WHERE id = ?', Number(req.params.id));
+  if (!o || !o.invoice_no) return next();
+  res.render('pages/invoice-print', invoice.printData(o));
+});
 // 舊網址導到「付款與物流」的發票區塊
 router.get('/invoice', ownerOnly, (req, res) => res.redirect('/admin/payments#invoice'));
 // 訂單頁：手動開立／作廢
@@ -1183,8 +1203,14 @@ router.get('/payments', ownerOnly, (req, res) => {
     TEST: logistics.TEST_ACCOUNTS,
     base: baseUrl(req),
     invMode: invoice.mode(),
+    invSelf: invoice.isSelf(),
+    invTracks: invoice.listTracks(),
+    invLeft: invoice.numbersLeft(new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)),
+    invPeriodNow: invoice.periodOf(new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)),
+    invPeriodLabel: invoice.periodLabel,
+    invPendingUpload: get("SELECT COUNT(*) AS n FROM orders WHERE invoice_upload IS NOT NULL AND invoice_sim = 0").n,
     invReady: invoice.hasAccount(),
-    invStage: Boolean(invoice.config()?.stage),
+    invStage: !invoice.isSelf() && Boolean(invoice.config()?.stage),
     invIssueOn: invoice.issueOn(),
     ISSUE_ON: invoice.ISSUE_ON,
     invRecent: all('SELECT id, name, total, invoice_status, invoice_no, invoice_date, invoice_sim, invoice_error FROM orders WHERE invoice_status IS NOT NULL ORDER BY COALESCE(invoice_date, updated_at) DESC LIMIT 20'),
@@ -1247,7 +1273,7 @@ function saveLogistics(req, b) {
 }
 function saveInvoice(req, b) {
   const vals = {};
-  for (const k of ['invoice_hash_key', 'invoice_hash_iv']) if (b[k] !== '__KEEP__') vals[k] = String(b[k] || '').trim();
+  for (const k of ['invoice_hash_key', 'invoice_hash_iv']) if (k in b && b[k] !== '__KEEP__') vals[k] = String(b[k] || '').trim();
   vals.invoice_issue_on = invoice.ISSUE_ON[b.invoice_issue_on] ? b.invoice_issue_on : 'paid';
   vals.invoice_love_name = String(b.invoice_love_name || '').trim().slice(0, 40);
   const love = String(b.invoice_love_code || '').trim();
@@ -1257,16 +1283,20 @@ function saveInvoice(req, b) {
   vals.invoice_mode = b.invoice_mode === 'live' ? 'live' : 'simulate';
   const next = { ...settings(), ...vals };
   let blocked = false;
-  if (vals.invoice_mode === 'live' && !invoice.hasAccount(next)) {
+  if (vals.invoice_mode === 'live' && invoice.isSelf() && !invoice.numbersLeft(new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10))) {
+    problems.push('本期還沒有登記字軌（財政部配給的發票號碼）');
+    vals.invoice_mode = 'simulate';
+    blocked = true;
+  } else if (vals.invoice_mode === 'live' && !invoice.isSelf() && !invoice.hasAccount(next)) {
     problems.push('還沒在最上方填綠界特店編號與電子發票的 HashKey、HashIV');
     vals.invoice_mode = 'simulate';
     blocked = true;
   }
   const was = invoice.mode();
   saveSettings(vals);
-  log(req, '更新電子發票設定', `${vals.invoice_mode === 'live' ? (invoice.config()?.stage ? '啟用（綠界測試環境）' : '啟用') : '模擬'}；${invoice.ISSUE_ON[vals.invoice_issue_on]}`);
+  log(req, '更新電子發票設定', `${vals.invoice_mode === 'live' ? (!invoice.isSelf() && invoice.config()?.stage ? '啟用（綠界測試環境）' : '啟用') : '模擬'}；${invoice.ISSUE_ON[vals.invoice_issue_on]}`);
   if (problems.length) return { error: `電子發票：${problems.join('、')}${blocked ? '，所以仍維持「模擬」，填好後再切到「啟用」' : ''}。` };
-  return { ok: was !== vals.invoice_mode ? (vals.invoice_mode === 'live' ? (invoice.config()?.stage ? '已啟用電子發票（綠界測試環境，不是正式發票）' : '已啟用電子發票：之後會透過綠界開立') : '已切換為模擬發票') : '' };
+  return { ok: was !== vals.invoice_mode ? (vals.invoice_mode === 'live' ? (invoice.isSelf() ? '已啟用電子發票：之後會用登記的字軌開立正式發票' : invoice.config()?.stage ? '已啟用電子發票（綠界測試環境，不是正式發票）' : '已啟用電子發票：之後會透過綠界開立') : '已切換為模擬發票') : '' };
 }
 router.post('/payments', ownerOnly, (req, res) => {
   const results = [savePayments(req, req.body), saveLogistics(req, req.body), saveInvoice(req, req.body)];

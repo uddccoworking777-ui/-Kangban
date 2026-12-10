@@ -128,6 +128,7 @@
       <% if (o.invoice_no && o.invoice_status !== 'failed') { %>
         <p class="inv-no"><%= o.invoice_no %></p>
         <p class="small faint">開立 <%= String(o.invoice_date || '').slice(0, 16) %>・隨機碼 <%= o.invoice_random %><% if (o.invoice_status === 'void') { %><br>作廢原因：<%= o.invoice_void_reason %><% } %></p>
+        <% if (o.invoice_status === 'issued') { %><p><a class="btn btn-sm" href="/admin/orders/<%= o.id %>/invoice/print" target="_blank">列印證明聯</a><% if (o.invoice_upload) { %> <span class="small faint">待上傳財政部</span><% } %></p><% } %>
       <% } %>
       <% if (o.invoice_error) { %><p class="small bad-text"><%= o.invoice_error %></p><% } %>
       <% if (o.invoice_status === 'issued') { %>

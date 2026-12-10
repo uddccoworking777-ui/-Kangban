@@ -317,7 +317,7 @@ const BUILD = {
   invoice_issued(o, s) {
     if (!o.invoice_no) return null;
     const carrier = {
-      member: '綠界會員載具（中獎時以 Email 通知）',
+      member: s.invoice_provider === 'ecpay' ? '綠界會員載具（中獎時以 Email 通知）' : '會員載具（中獎時以 Email 通知）',
       mobile: `手機條碼 ${esc(o.invoice_detail)}`,
       cert: `自然人憑證 ${esc(o.invoice_detail)}`,
       company: `統一編號 ${esc(o.vat)}${o.company_name ? '（' + esc(o.company_name) + '）' : ''}`,
