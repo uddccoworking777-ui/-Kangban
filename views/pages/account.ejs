@@ -63,6 +63,18 @@
         <label>郵遞區號<input name="zip" value="<%= customer?.zip || '' %>"></label>
         <label>縣市<input name="city" value="<%= customer?.city || '' %>"></label>
         <label>地址<input name="street" value="<%= customer?.street || '' %>"></label>
+        <fieldset class="inv-profile" id="invoice">
+          <legend>發票載具</legend>
+          <p class="small muted">存好後結帳會自動帶入。</p>
+          <label>預設發票類型<select name="invoice">
+            <% Object.entries(invoices).forEach(([k, label]) => { %><option value="<%= k %>" <%= (customer?.inv_type || 'member') === k ? 'selected' : '' %>><%= label %></option><% }) %>
+          </select></label>
+          <label>手機條碼<input name="carrier" value="<%= customer?.inv_carrier || '' %>" placeholder="/ABC1234" autocapitalize="characters" autocomplete="off" maxlength="8"></label>
+          <label>自然人憑證條碼<input name="cert" value="<%= customer?.inv_cert || '' %>" placeholder="AB12345678901234" autocapitalize="characters" autocomplete="off" maxlength="16"></label>
+          <label>統一編號<input name="vat" value="<%= customer?.inv_vat || '' %>" inputmode="numeric" maxlength="8"></label>
+          <label>公司抬頭<input name="company_name" value="<%= customer?.inv_company || '' %>"></label>
+          <label>捐贈碼（愛心碼）<input name="donate_code" value="<%= customer?.inv_donate || '' %>" inputmode="numeric" maxlength="7"></label>
+        </fieldset>
         <button class="btn btn-primary btn-block">儲存</button>
       </form>
       <a href="/web/session/logout" class="btn btn-ghost btn-block">登出</a>

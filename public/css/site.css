@@ -774,3 +774,7 @@ legend { padding: 0 .4em; font-weight: 700; }
 .confirm-note + .order-actions { margin-top: 12px; }
 .fields .hint { display: block; font-size: .8rem; color: var(--muted); font-weight: 400; }
 .fields p.hint { margin: 0; grid-column: 1 / -1; }
+.inv-profile { border: 0; border-top: 1px solid var(--line, #e5e9e6); margin: 16px 0 12px; padding: 12px 0 0; }
+.inv-profile legend { font-weight: 700; padding: 0 6px 0 0; }
+.inv-profile p { margin: 0 0 8px; }
+.inv-saved-note { margin: 4px 0 0; font-size: .8rem; }

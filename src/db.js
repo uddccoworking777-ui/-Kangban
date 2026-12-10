@@ -131,6 +131,8 @@ for (const c of ['cvs_brand', 'cvs_store_id', 'cvs_address', 'logistics_id', 'lo
 addColumn('orders', 'member_discount', 'REAL NOT NULL DEFAULT 0'); // 會員等級折扣
 addColumn('orders', 'member_level', 'TEXT'); // 下單當時的會員等級名稱
 addColumn('customers', 'level_override', 'INTEGER'); // 後台手動指定的保底等級（0–3）
+// 會員記住的發票設定（結帳自動帶入）
+for (const c of ['inv_type', 'inv_carrier', 'inv_cert', 'inv_vat', 'inv_company', 'inv_donate']) addColumn('customers', c, 'TEXT');
 addColumn('customers', 'registered_at', 'TEXT'); // 註冊成為會員的時間（新會員折價券從這裡開始算天數）
 addColumn('coupons', 'new_member_days', 'INTEGER'); // 新會員專屬：註冊後幾天內可用（NULL = 所有人）
 addColumn('coupons', 'description', 'TEXT'); // 給顧客看的說明

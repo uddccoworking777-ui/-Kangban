@@ -353,8 +353,8 @@ app.get(
       return res.redirect('/shop/checkout');
     }
     const customer = req.session.user ? await store.getCustomer(req.session.user.customerId) : null;
-    const form = { ...(customer || {}), ...(req.session.checkoutForm || {}) };
-    renderCheckout(res, { lines, subtotal, form });
+    const form = { ...(customer || {}), ...store.invoiceForm(customer), ...(req.session.checkoutForm || {}) };
+    renderCheckout(res, { lines, subtotal, form, invSaved: Boolean(customer && customer.inv_type) });
   })
 );
 app.post(
@@ -439,6 +439,9 @@ app.post(
     mailer.notify('order_created', order.id);
     mailer.notify('admin_new_order', order.id);
     req.session.checkoutForm = { name: f.name, email: f.email, phone: f.phone, zip: f.zip, city: f.city, street: f.street };
+    // 記住發票設定：會員存進會員資料，訪客只留在這次瀏覽
+    if (req.session.user && f.remember_invoice) store.rememberInvoice(req.session.user.customerId, f);
+    else if (!req.session.user) Object.assign(req.session.checkoutForm, { invoice: f.invoice, carrier: f.carrier, cert: f.cert, vat: f.vat, company_name: f.company_name, donate_code: f.donate_code });
     // 綠界付款：直接帶到綠界付款頁
     if (payments.isEcpay(order.payment_method) && order.total > 0) return res.redirect(`/shop/pay/${order.id}`);
     res.redirect(`/shop/confirmation/${order.id}`);
@@ -698,8 +701,11 @@ app.get(
   requireUser,
   ah(async (req, res) => {
     const id = req.session.user.customerId;
-    const [customer, orders] = await Promise.all([store.getCustomer(id), store.listOrders(id)]);
-    res.render('pages/account', { title: '我的帳戶', customer, orders, states: store.ORDER_STATUS, lv: members.levelOf(id), tiersOn: members.enabled(), discountText: members.discountText, offers: coupons.newMemberOffers(id) });
+    const [saved, orders] = await Promise.all([store.getCustomer(id), store.listOrders(id)]);
+    // 發票載具沒存成功時，保留剛剛填的內容讓顧客修正
+    const customer = saved && req.session.invoiceDraft ? { ...saved, ...req.session.invoiceDraft } : saved;
+    delete req.session.invoiceDraft;
+    res.render('pages/account', { title: '我的帳戶', invoices: INVOICES, customer, orders, states: store.ORDER_STATUS, lv: members.levelOf(id), tiersOn: members.enabled(), discountText: members.discountText, offers: coupons.newMemberOffers(id) });
   })
 );
 app.post(
@@ -708,7 +714,10 @@ app.post(
   ah(async (req, res) => {
     await store.updateCustomer(req.session.user.customerId, req.body);
     if (req.body.name) req.session.user.name = req.body.name;
-    flash(req, 'success', '資料已更新');
+    const inv = req.body.invoice ? store.saveInvoiceProfile(req.session.user.customerId, req.body) : { errors: {} };
+    const bad = Object.values(inv.errors);
+    if (bad.length) req.session.invoiceDraft = { inv_type: req.body.invoice, inv_carrier: req.body.carrier, inv_cert: req.body.cert, inv_vat: req.body.vat, inv_company: req.body.company_name, inv_donate: req.body.donate_code };
+    flash(req, bad.length ? 'error' : 'success', bad.length ? `個人資料已更新，但發票載具沒有儲存：${bad.join('、')}` : '資料已更新');
     res.redirect('/my');
   })
 );

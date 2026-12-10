@@ -153,8 +153,47 @@ async function login(email, password) {
 }
 
 async function getCustomer(id) {
-  return get('SELECT id, name, email, phone, zip, city, street FROM customers WHERE id = ?', id) || null;
+  return get('SELECT id, name, email, phone, zip, city, street, inv_type, inv_carrier, inv_cert, inv_vat, inv_company, inv_donate FROM customers WHERE id = ?', id) || null;
 }
+// 發票載具格式檢查；回傳 { vals, errors }（vals 只含填了且格式正確的欄位）
+const INV_TYPES = ['member', 'mobile', 'cert', 'company', 'donate'];
+function checkInvoiceFields(b) {
+  const vals = {};
+  const errors = {};
+  const carrier = String(b.carrier || '').toUpperCase().replace(/\s+/g, '');
+  const cert = String(b.cert || '').toUpperCase().replace(/\s+/g, '');
+  const vat = String(b.vat || '').trim();
+  const donate = String(b.donate_code || '').trim();
+  if (carrier) /^\/[0-9A-Z.+-]{7}$/.test(carrier) ? (vals.inv_carrier = carrier) : (errors.carrier = '手機條碼格式為 / 開頭共 8 碼');
+  if (cert) /^[A-Z]{2}\d{14}$/.test(cert) ? (vals.inv_cert = cert) : (errors.cert = '自然人憑證條碼為 2 個英文字母加 14 個數字');
+  if (vat) /^\d{8}$/.test(vat) ? (vals.inv_vat = vat) : (errors.vat = '統一編號為 8 位數字');
+  if (donate) /^\d{3,7}$/.test(donate) ? (vals.inv_donate = donate) : (errors.donate_code = '捐贈碼為 3–7 位數字');
+  if (b.company_name !== undefined) vals.inv_company = String(b.company_name || '').trim().slice(0, 60);
+  if (INV_TYPES.includes(b.invoice)) vals.inv_type = b.invoice;
+  return { vals, errors };
+}
+// 結帳後記住這次的發票設定：只更新這次有填的欄位，其他載具保留
+function rememberInvoice(id, f) {
+  const { vals } = checkInvoiceFields({ invoice: f.invoice, ...(f.invoice === 'mobile' ? { carrier: f.carrier } : {}), ...(f.invoice === 'cert' ? { cert: f.cert } : {}), ...(f.invoice === 'company' ? { vat: f.vat, company_name: f.company_name } : {}), ...(f.invoice === 'donate' ? { donate_code: f.donate_code } : {}) });
+  const keys = Object.keys(vals);
+  if (keys.length) run(`UPDATE customers SET ${keys.map((k) => k + ' = ?').join(', ')} WHERE id = ?`, ...keys.map((k) => vals[k]), id);
+}
+// 會員資料頁：整組覆蓋（清空的欄位就刪掉）
+function saveInvoiceProfile(id, b) {
+  const { vals, errors } = checkInvoiceFields(b);
+  const need = { mobile: ['inv_carrier', '預設是手機條碼，請填手機條碼'], cert: ['inv_cert', '預設是自然人憑證，請填憑證條碼'], company: ['inv_vat', '預設是公司統編，請填統一編號'] }[vals.inv_type];
+  if (need && !vals[need[0]] && !Object.keys(errors).length) errors.invoice = need[1];
+  if (vals.inv_type === 'company' && !vals.inv_company && !errors.invoice) errors.company_name = '預設是公司統編，請填公司抬頭';
+  if (Object.keys(errors).length) return { errors };
+  run(
+    'UPDATE customers SET inv_type = ?, inv_carrier = ?, inv_cert = ?, inv_vat = ?, inv_company = ?, inv_donate = ? WHERE id = ?',
+    vals.inv_type || 'member', vals.inv_carrier || null, vals.inv_cert || null, vals.inv_vat || null, vals.inv_company || null, vals.inv_donate || null, id
+  );
+  return { errors: {} };
+}
+// 會員記住的發票設定 → 結帳表單欄位
+const invoiceForm = (c) =>
+  c ? Object.fromEntries(Object.entries({ invoice: c.inv_type, carrier: c.inv_carrier, cert: c.inv_cert, vat: c.inv_vat, company_name: c.inv_company, donate_code: c.inv_donate }).filter(([, v]) => v)) : {};
 async function updateCustomer(id, { name, phone, zip, city, street }) {
   run('UPDATE customers SET name = COALESCE(NULLIF(?, \'\'), name), phone = ?, zip = ?, city = ?, street = ? WHERE id = ?', name || '', phone || '', zip || '', city || '', street || '', id);
 }
@@ -304,6 +343,10 @@ async function createContact({ name, email, phone, orderRef, message }) {
 }
 
 module.exports = {
+  checkInvoiceFields,
+  rememberInvoice,
+  saveInvoiceProfile,
+  invoiceForm,
   CANCEL_REASONS,
   needsRefundAccount,
   canCustomerCancel,

@@ -72,6 +72,7 @@
           <p class="hint full">電子發票會寄到上面填的 Email，可自行列印作為報帳憑證。</p>
         </div>
         <div class="fields" data-inv="donate"><label class="full">捐贈碼（愛心碼）<% if (loveCode) { %><span class="hint">不填就捐給 <%= loveName || '本店指定單位' %>（<%= loveCode %>）</span><% } %><input name="donate_code" value="<%= v('donate_code') %>" inputmode="numeric" maxlength="7" placeholder="<%= loveCode || '例如 919' %>"><%- err('donate_code') %></label></div>
+        <% if (user) { %><label class="check"><input type="checkbox" name="remember_invoice" value="1" <%= v('remember_invoice') || !Object.keys(errors).length ? 'checked' : '' %>> 記住這次的發票設定，下次結帳自動帶入</label><% if (invSaved) { %><p class="small muted inv-saved-note">已帶入您上次的發票設定，也可以到<a href="/my#invoice">我的帳戶</a>修改。</p><% } %><% } %>
         <% if (invSimulate) { %><p class="pay-test-note">電子發票目前為<b>模擬開立</b>，不會開出正式發票。</p><% } %>
       </fieldset>
       <fieldset>
