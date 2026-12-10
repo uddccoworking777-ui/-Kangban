@@ -34,7 +34,19 @@ const rememberBase = (url) => {
 };
 const baseUrl = () => (settings().site_url || '').trim().replace(/\/+$/, '') || seenBase || 'http://localhost:3000';
 
+// 主機環境變數 SMTP_USER + SMTP_PASS 有設定時，優先使用（密碼不必存進資料庫或程式碼）
+function envSmtp() {
+  const user = String(process.env.SMTP_USER || '').trim();
+  const pass = String(process.env.SMTP_PASS || '').replace(/\s+/g, '');
+  if (!user || !pass) return null;
+  return { smtp_host: String(process.env.SMTP_HOST || 'smtp.gmail.com').trim(), smtp_port: String(process.env.SMTP_PORT || '465').trim(), smtp_user: user, smtp_pass: pass };
+}
+const withEnv = (s) => {
+  const e = envSmtp();
+  return e ? { ...s, ...e } : s;
+};
 function smtpConfig(s = settings()) {
+  s = withEnv(s);
   const host = (s.smtp_host || '').trim();
   const user = (s.smtp_user || '').trim();
   const pass = (s.smtp_pass || '').trim();
@@ -53,6 +65,7 @@ function getTransport(cfg) {
   return transport;
 }
 function fromAddress(s = settings()) {
+  s = withEnv(s);
   const name = (s.mail_from_name || s.store_name || '').replace(/["<>]/g, '');
   const addr = validEmail(s.mail_from) ? s.mail_from.trim() : (s.smtp_user || '').trim();
   return name ? `"${name}" <${addr}>` : addr;
@@ -401,6 +414,7 @@ module.exports = {
   EVENTS,
   mailMode,
   smtpConfig,
+  envSmtp,
   validEmail,
   adminEmail,
   rememberBase,

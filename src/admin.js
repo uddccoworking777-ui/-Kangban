@@ -1075,6 +1075,7 @@ router.get('/email', ownerOnly, (req, res) => {
     s: settings(),
     mode: mailer.mailMode(),
     smtpReady: Boolean(mailer.smtpConfig()),
+    smtpEnv: mailer.envSmtp(),
     EVENTS: mailer.EVENTS,
     adminEmail: mailer.adminEmail(),
     base: mailer.baseUrl(),
@@ -1089,6 +1090,7 @@ router.post('/email', ownerOnly, (req, res) => {
   vals.site_url = vals.site_url.replace(/\/+$/, '');
   if (vals.site_url && !/^https?:\/\//.test(vals.site_url)) vals.site_url = 'https://' + vals.site_url;
   if (b.smtp_pass !== '__KEEP__') vals.smtp_pass = String(b.smtp_pass || '').replace(/\s+/g, ''); // Gmail 應用程式密碼常被複製成「abcd efgh …」
+  if (mailer.envSmtp()) for (const k of ['smtp_host', 'smtp_user', 'smtp_port', 'smtp_pass']) delete vals[k]; // 由主機環境變數設定，表單不覆蓋
   for (const k of Object.keys(mailer.EVENTS)) vals['mail_' + k] = b['mail_' + k] ? '1' : '0';
   const problems = [];
   for (const k of ['notify_email', 'mail_from']) if (vals[k] && !mailer.validEmail(vals[k])) problems.push(k === 'notify_email' ? '店家收通知的信箱格式不對' : '寄件信箱格式不對');
@@ -1113,7 +1115,7 @@ router.post('/email/test', ownerOnly, async (req, res, next) => {
       const r = await mailer.sendTest(to);
       if (r.status === 'sent') flash(req, 'success', `測試信已寄到 ${to}，請到信箱確認（沒看到的話看一下垃圾郵件匣）。`);
       else {
-        const gmail = /gmail/i.test(settings().smtp_host || '');
+        const gmail = /gmail/i.test(mailer.smtpConfig()?.host || settings().smtp_host || '');
         const auth = /auth|535|534|Invalid login|Username and Password/i.test(r.error || '');
         flash(req, 'error', `寄送失敗：${r.error}${auth && gmail ? '。Gmail 要用「應用程式密碼」（16 碼），不是登入密碼，而且要先開啟兩步驟驗證。' : ''}`);
       }

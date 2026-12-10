@@ -32,3 +32,8 @@ services:
         sync: false
       - key: TEST_USER_PASSWORD
         sync: false
+      # Email 通知的寄信帳號（Gmail 帳號 + 16 碼應用程式密碼）。設定後後台不用再填 SMTP
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
