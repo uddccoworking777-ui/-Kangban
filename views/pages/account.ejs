@@ -63,20 +63,41 @@
         <label>郵遞區號<input name="zip" value="<%= customer?.zip || '' %>"></label>
         <label>縣市<input name="city" value="<%= customer?.city || '' %>"></label>
         <label>地址<input name="street" value="<%= customer?.street || '' %>"></label>
-        <fieldset class="inv-profile" id="invoice">
-          <legend>發票載具</legend>
-          <p class="small muted">存好後結帳會自動帶入。</p>
-          <label>預設發票類型<select name="invoice">
-            <% Object.entries(invoices).forEach(([k, label]) => { %><option value="<%= k %>" <%= (customer?.inv_type || 'member') === k ? 'selected' : '' %>><%= label %></option><% }) %>
-          </select></label>
-          <label>手機條碼<input name="carrier" value="<%= customer?.inv_carrier || '' %>" placeholder="/ABC1234" autocapitalize="characters" autocomplete="off" maxlength="8"></label>
-          <label>自然人憑證條碼<input name="cert" value="<%= customer?.inv_cert || '' %>" placeholder="AB12345678901234" autocapitalize="characters" autocomplete="off" maxlength="16"></label>
-          <label>統一編號<input name="vat" value="<%= customer?.inv_vat || '' %>" inputmode="numeric" maxlength="8"></label>
-          <label>公司抬頭<input name="company_name" value="<%= customer?.inv_company || '' %>"></label>
-          <label>捐贈碼（愛心碼）<input name="donate_code" value="<%= customer?.inv_donate || '' %>" inputmode="numeric" maxlength="7"></label>
-        </fieldset>
         <button class="btn btn-primary btn-block">儲存</button>
       </form>
+      <% const it = customer?.inv_type || 'member';
+         const invVal = { member: customer?.email || user.email, mobile: customer?.inv_carrier, cert: customer?.inv_cert, company: customer?.inv_vat ? customer.inv_vat + (customer.inv_company ? '・' + customer.inv_company : '') : '', donate: customer?.inv_donate ? '捐贈碼 ' + customer.inv_donate : '由本店指定單位' }[it]; %>
+      <section class="inv-profile" id="invoice">
+        <div class="inv-head"><h3>發票載具</h3><button type="button" class="link-btn" data-inv-edit <%= invEditing ? 'hidden' : '' %>>修改</button></div>
+        <div class="inv-summary" data-inv-summary <%= invEditing ? 'hidden' : '' %>>
+          <b><%= invoices[it] %></b>
+          <% if (invVal) { %><span class="muted"><%= invVal %></span><% } %>
+          <small class="muted">結帳時會自動帶入</small>
+        </div>
+        <form method="post" action="/my/invoice" class="inv-form" data-inv-form <%= invEditing ? '' : 'hidden' %>>
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label>預設發票<select name="invoice" data-inv-type>
+            <% Object.entries(invoices).forEach(([k, label]) => { %><option value="<%= k %>" <%= it === k ? 'selected' : '' %>><%= label %></option><% }) %>
+          </select></label>
+          <p class="small muted" data-inv="member">電子發票寄到 <%= customer?.email || user.email %>，中獎會通知您。</p>
+          <label data-inv="mobile">手機條碼<input name="carrier" value="<%= customer?.inv_carrier || '' %>" placeholder="/ABC1234" autocapitalize="characters" autocomplete="off" maxlength="8"></label>
+          <label data-inv="cert">自然人憑證條碼<input name="cert" value="<%= customer?.inv_cert || '' %>" placeholder="AB12345678901234" autocapitalize="characters" autocomplete="off" maxlength="16"></label>
+          <label data-inv="company">統一編號<input name="vat" value="<%= customer?.inv_vat || '' %>" inputmode="numeric" maxlength="8"></label>
+          <label data-inv="company">公司抬頭<input name="company_name" value="<%= customer?.inv_company || '' %>"></label>
+          <label data-inv="donate">捐贈碼（愛心碼）<input name="donate_code" value="<%= customer?.inv_donate || '' %>" inputmode="numeric" maxlength="7" placeholder="不填就捐給本店指定單位"></label>
+          <div class="inv-actions"><button class="btn btn-primary">儲存</button><button type="button" class="btn btn-ghost" data-inv-cancel>取消</button></div>
+        </form>
+      </section>
+      <script>
+      (() => {
+        const box = document.getElementById('invoice'), form = box.querySelector('[data-inv-form]'), sel = box.querySelector('[data-inv-type]');
+        const sync = () => box.querySelectorAll('[data-inv]').forEach((el) => (el.hidden = el.dataset.inv !== sel.value));
+        const open = (on) => { form.hidden = !on; box.querySelector('[data-inv-summary]').hidden = on; box.querySelector('[data-inv-edit]').hidden = on; };
+        sel.addEventListener('change', sync); sync();
+        box.querySelector('[data-inv-edit]').addEventListener('click', () => open(true));
+        box.querySelector('[data-inv-cancel]').addEventListener('click', () => { form.reset(); sync(); open(false); });
+      })();
+      </script>
       <a href="/web/session/logout" class="btn btn-ghost btn-block">登出</a>
     </aside>
   </div>

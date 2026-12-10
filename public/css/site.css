@@ -774,7 +774,14 @@ legend { padding: 0 .4em; font-weight: 700; }
 .confirm-note + .order-actions { margin-top: 12px; }
 .fields .hint { display: block; font-size: .8rem; color: var(--muted); font-weight: 400; }
 .fields p.hint { margin: 0; grid-column: 1 / -1; }
-.inv-profile { border: 0; border-top: 1px solid var(--line, #e5e9e6); margin: 16px 0 12px; padding: 12px 0 0; }
-.inv-profile legend { font-weight: 700; padding: 0 6px 0 0; }
-.inv-profile p { margin: 0 0 8px; }
+.inv-profile { border-top: 1px solid var(--line); margin: 18px 0 12px; padding-top: 14px; }
+.inv-head { display: flex; justify-content: space-between; align-items: center; }
+.inv-head h3 { margin: 0; }
+.inv-head .link-btn { color: var(--brand, #2f6b4f); }
+.inv-summary { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding: 10px 12px; background: var(--soft); border-radius: 8px; }
+.inv-summary span { word-break: break-all; }
+.inv-form { margin-top: 10px; }
+.inv-form p { margin: 0 0 8px; }
+.inv-actions { display: flex; gap: 8px; }
+.inv-actions .btn { flex: 1; }
 .inv-saved-note { margin: 4px 0 0; font-size: .8rem; }

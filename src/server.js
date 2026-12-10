@@ -703,9 +703,10 @@ app.get(
     const id = req.session.user.customerId;
     const [saved, orders] = await Promise.all([store.getCustomer(id), store.listOrders(id)]);
     // 發票載具沒存成功時，保留剛剛填的內容讓顧客修正
+    const invEditing = Boolean(req.session.invoiceDraft);
     const customer = saved && req.session.invoiceDraft ? { ...saved, ...req.session.invoiceDraft } : saved;
     delete req.session.invoiceDraft;
-    res.render('pages/account', { title: '我的帳戶', invoices: INVOICES, customer, orders, states: store.ORDER_STATUS, lv: members.levelOf(id), tiersOn: members.enabled(), discountText: members.discountText, offers: coupons.newMemberOffers(id) });
+    res.render('pages/account', { title: '我的帳戶', invoices: INVOICES, invEditing, customer, orders, states: store.ORDER_STATUS, lv: members.levelOf(id), tiersOn: members.enabled(), discountText: members.discountText, offers: coupons.newMemberOffers(id) });
   })
 );
 app.post(
@@ -714,13 +715,17 @@ app.post(
   ah(async (req, res) => {
     await store.updateCustomer(req.session.user.customerId, req.body);
     if (req.body.name) req.session.user.name = req.body.name;
-    const inv = req.body.invoice ? store.saveInvoiceProfile(req.session.user.customerId, req.body) : { errors: {} };
-    const bad = Object.values(inv.errors);
-    if (bad.length) req.session.invoiceDraft = { inv_type: req.body.invoice, inv_carrier: req.body.carrier, inv_cert: req.body.cert, inv_vat: req.body.vat, inv_company: req.body.company_name, inv_donate: req.body.donate_code };
-    flash(req, bad.length ? 'error' : 'success', bad.length ? `個人資料已更新，但發票載具沒有儲存：${bad.join('、')}` : '資料已更新');
+    flash(req, 'success', '資料已更新');
     res.redirect('/my');
   })
 );
+app.post('/my/invoice', requireUser, (req, res) => {
+  const inv = store.saveInvoiceProfile(req.session.user.customerId, req.body);
+  const bad = Object.values(inv.errors);
+  if (bad.length) req.session.invoiceDraft = { inv_type: req.body.invoice, inv_carrier: req.body.carrier, inv_cert: req.body.cert, inv_vat: req.body.vat, inv_company: req.body.company_name, inv_donate: req.body.donate_code };
+  flash(req, bad.length ? 'error' : 'success', bad.length ? `發票載具沒有儲存：${bad.join('、')}` : '發票載具已儲存，下次結帳會自動帶入');
+  res.redirect('/my#invoice');
+});
 app.get('/my/orders/:id', requireUser, (req, res, next) => {
   const order = store.getOrder(req.params.id);
   if (!order || order.customer_id !== req.session.user.customerId) return next();
