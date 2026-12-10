@@ -403,3 +403,5 @@ details.card > summary::-webkit-details-marker { display: none; }
 .mail-log td { vertical-align: top; }
 .mail-test { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .mail-test input { flex: 0 1 320px; min-width: 0; }
+.inv-no { font-size: 1.25rem; font-weight: 700; letter-spacing: .04em; margin: 4px 0 0; }
+.inv-card form { margin-top: 8px; }

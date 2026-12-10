@@ -139,6 +139,7 @@ function handleEcpay(b) {
       );
       sysLog(order, `付款成功（${b.PaymentType || ''}，綠界交易 ${b.TradeNo || ''}）${b.SimulatePaid === '1' ? '［測試模擬］' : ''}`);
       require('./mailer').notify('order_paid', order.id);
+      require('./invoice').onEvent(order.id, 'paid');
     }
   } else if (code === '2' && b.vAccount) {
     // ATM 虛擬帳號取號成功：記下帳號給顧客看
@@ -166,6 +167,7 @@ function simulatePaid(order) {
   );
   run("INSERT INTO logs (admin_id, admin_name, action, detail) VALUES (NULL, '系統（模擬付款）', '金流通知', ?)", `${order.name} 模擬付款成功（${PAYMENTS[order.payment_method] || ''}，未真的扣款）`);
   require('./mailer').notify('order_paid', order.id);
+  require('./invoice').onEvent(order.id, 'paid');
   return true;
 }
 

@@ -16,6 +16,7 @@ const EVENTS = {
   order_at_store: { to: 'customer', label: '包裹已到門市', when: '超商取貨的包裹到店（綠界貨態）' },
   order_cancelled: { to: 'customer', label: '訂單取消', when: '顧客自行取消或後台取消' },
   order_refunded: { to: 'customer', label: '退款完成', when: '後台按「已完成退款」' },
+  invoice_issued: { to: 'customer', label: '電子發票開立', when: '電子發票開立後' },
   admin_new_order: { to: 'admin', label: '新訂單', when: '有人下單' },
   admin_cancelled: { to: 'admin', label: '顧客取消訂單', when: '顧客在訂單頁取消' },
   admin_transfer: { to: 'admin', label: '顧客回報匯款', when: '顧客回報匯款後五碼' },
@@ -313,6 +314,24 @@ const BUILD = {
       body: p(`${esc(o.customer_name)} 您好，訂單 <b>${esc(o.name)}</b> 的退款 <b>${money(o.total)}</b> 已處理完成。`) + (how ? p(how) : '') + button(orderUrl(o), '查看訂單'),
     };
   },
+  invoice_issued(o, s) {
+    if (!o.invoice_no) return null;
+    const carrier = {
+      member: '綠界會員載具（中獎時以 Email 通知）',
+      mobile: `手機條碼 ${esc(o.invoice_detail)}`,
+      cert: `自然人憑證 ${esc(o.invoice_detail)}`,
+      company: `統一編號 ${esc(o.vat)}${o.company_name ? '（' + esc(o.company_name) + '）' : ''}`,
+      donate: `捐贈（捐贈碼 ${esc(o.invoice_detail || s.invoice_love_code)}${!o.invoice_detail && s.invoice_love_name ? ' ' + esc(s.invoice_love_name) : ''}）`,
+    }[o.invoice_type] || '';
+    return {
+      subject: `【${s.store_name}】電子發票開立通知 ${o.name}`,
+      body:
+        p(`${esc(o.customer_name)} 您好，訂單 <b>${esc(o.name)}</b> 的電子發票已開立：`) +
+        (o.invoice_sim ? p('<span style="color:#b42318">※ 這是測試用的模擬發票，不是正式發票。</span>') : '') +
+        kv([['發票號碼', `<b>${esc(o.invoice_no)}</b>`], ['開立日期', esc(String(o.invoice_date || '').slice(0, 10))], ['隨機碼', esc(o.invoice_random)], ['金額', money(o.total)], ['發票存放', carrier]]) +
+        button(orderUrl(o), '查看訂單'),
+    };
+  },
   // ---- 給店家 ----
   admin_new_order(o, s) {
     return {
@@ -429,6 +448,10 @@ function preview(event) {
     payment_info: event === 'atm_account' ? JSON.stringify({ bank_code: '822', v_account: '9103522175887271', expire: '2026/01/04' }) : sample.payment_info,
     shipping_method: event === 'order_at_store' ? 'cvs' : sample.shipping_method,
     cvs_store: sample.cvs_store || '7-ELEVEN 建新門市',
+    invoice_no: sample.invoice_no || 'AB12345678',
+    invoice_date: sample.invoice_date || '2026-01-02 10:00:00',
+    invoice_random: sample.invoice_random || '1234',
+    invoice_type: sample.invoice_type || 'member',
   };
   const m = BUILD[event] && BUILD[event](demo, s, { report: { last5: '54321', amount: demo.total, date: '2026-01-02' } });
   return m ? layout(m.subject.replace(/^【[^】]*】/, ''), m.body, s) : '';

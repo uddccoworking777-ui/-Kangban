@@ -772,3 +772,5 @@ legend { padding: 0 .4em; font-weight: 700; }
 .back-link:hover { text-decoration: underline; }
 .confirm-note { margin: 18px 0 0; }
 .confirm-note + .order-actions { margin-top: 12px; }
+.fields .hint { display: block; font-size: .8rem; color: var(--muted); font-weight: 400; }
+.fields p.hint { margin: 0; grid-column: 1 / -1; }

@@ -139,6 +139,15 @@ addColumn('orders', 'coupon_code', 'TEXT');
 addColumn('orders', 'payment_ref', 'TEXT'); // 綠界交易編號（MerchantTradeNo）
 addColumn('orders', 'payment_info', 'TEXT'); // 綠界回傳資訊（JSON）：虛擬帳號、繳費代碼、交易序號
 addColumn('orders', 'transfer_report', 'TEXT'); // 顧客匯款回報（JSON）
+// 電子發票（綠界）
+addColumn('orders', 'invoice_status', 'TEXT'); // NULL 未開立／issued 已開立／void 已作廢／failed 開立失敗
+addColumn('orders', 'invoice_no', 'TEXT');
+addColumn('orders', 'invoice_date', 'TEXT');
+addColumn('orders', 'invoice_random', 'TEXT');
+addColumn('orders', 'invoice_sim', 'INTEGER NOT NULL DEFAULT 0'); // 1 = 模擬開立，不是真的發票
+addColumn('orders', 'invoice_seq', 'INTEGER NOT NULL DEFAULT 0'); // 作廢後重開要換新的自訂編號
+addColumn('orders', 'invoice_error', 'TEXT');
+addColumn('orders', 'invoice_void_reason', 'TEXT');
 
 
 
@@ -238,6 +247,13 @@ const DEFAULT_SETTINGS = {
   ecpay_merchant_id: '',
   ecpay_hash_key: '',
   ecpay_hash_iv: '',
+  invoice_mode: 'simulate', // simulate = 模擬開立（不是真的發票）；live = 透過綠界開立
+  invoice_issue_on: 'paid', // paid 付款後自動開立／shipped 出貨時自動開立／manual 手動
+  invoice_merchant_id: '',
+  invoice_hash_key: '',
+  invoice_hash_iv: '',
+  invoice_love_code: '',
+  invoice_love_name: '',
   bank_info: '銀行：【銀行名稱與代碼】\n帳號：【帳號】\n戶名：【戶名】',
   low_stock_threshold: '5',
   announcement: '此網站目前為測試版本，商品資訊與內容僅供參考，正式上線後將以最新公告為準。',

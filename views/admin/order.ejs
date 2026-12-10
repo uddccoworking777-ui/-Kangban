@@ -123,6 +123,29 @@
         <% if (o.source) { %><dt>來源</dt><dd><span class="lbl lbl-ok">從 <%= o.source %> 點進來</span></dd><% } %>
       </dl>
     </div>
+    <div class="card inv-card">
+      <h2>電子發票 <% if (o.invoice_status === 'issued') { %><span class="lbl lbl-ok">已開立</span><% } else if (o.invoice_status === 'void') { %><span class="lbl">已作廢</span><% } else if (o.invoice_status === 'failed') { %><span class="lbl lbl-bad">開立失敗</span><% } else { %><span class="lbl">未開立</span><% } %><% if (o.invoice_sim && o.invoice_no) { %> <span class="lbl lbl-warn">模擬</span><% } %></h2>
+      <% if (o.invoice_no && o.invoice_status !== 'failed') { %>
+        <p class="inv-no"><%= o.invoice_no %></p>
+        <p class="small faint">開立 <%= String(o.invoice_date || '').slice(0, 16) %>・隨機碼 <%= o.invoice_random %><% if (o.invoice_status === 'void') { %><br>作廢原因：<%= o.invoice_void_reason %><% } %></p>
+      <% } %>
+      <% if (o.invoice_error) { %><p class="small bad-text"><%= o.invoice_error %></p><% } %>
+      <% if (o.invoice_status === 'issued') { %>
+        <form method="post" action="/admin/orders/<%= o.id %>/invoice">
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="do" value="void">
+          <details class="more"><summary>作廢發票</summary>
+            <label>作廢原因<input name="reason" maxlength="20" placeholder="例如：統編填錯"></label>
+            <button class="btn btn-sm btn-danger" data-confirm="確定作廢發票 <%= o.invoice_no %>？作廢後可以重新開立。">確定作廢</button>
+          </details>
+        </form>
+      <% } else if (o.status !== 'cancelled' && o.total > 0) { %>
+        <p class="small muted"><%= o.invoice_status === 'void' ? '發票已作廢，可以用目前的資料重新開立。' : invIssueOn === 'manual' ? '設定為手動開立。' : invIssueOn === 'shipped' || o.payment_method === 'cod' ? '出貨時會自動開立，也可以現在手動開立。' : '付款完成後會自動開立，也可以現在手動開立。' %></p>
+        <form method="post" action="/admin/orders/<%= o.id %>/invoice">
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="do" value="issue">
+          <button class="btn btn-sm"><%= o.invoice_status === 'failed' ? '重新開立' : '開立發票' %><%= invSimulate ? '（模擬）' : '' %></button>
+        </form>
+      <% } %>
+    </div>
     <form class="card" method="post" action="/admin/orders/<%= o.id %>">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <h2>內部備註</h2>

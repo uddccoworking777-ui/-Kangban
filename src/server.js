@@ -37,6 +37,7 @@ const members = require('./members');
 const shipping = require('./shipping');
 const logistics = require('./logistics');
 const mailer = require('./mailer');
+const invoice = require('./invoice');
 function shipOptions() {
   const s = settings();
   return {
@@ -324,7 +325,7 @@ function renderCheckout(res, data, status = 200) {
   const offers = coupons.newMemberOffers(res.locals.user?.customerId);
   const cvsBrands = logistics.brands();
   const cvsPick = res.req.session.cvsPick || null;
-  res.status(status).render('pages/checkout', { title: '結帳', cvsBrands, cvsPick, lgSimulate: logistics.isSimulate(), member, offers, tiersOn: members.enabled(), bestTier: members.discountText(Math.max(...members.tiers().map((t) => t.discount))), payments: payments.paymentOptions(), paySimulate: payments.isSimulate(), hints: PAYMENT_HINTS, invoices: INVOICES, errors: {}, coupon, ...data });
+  res.status(status).render('pages/checkout', { title: '結帳', cvsBrands, cvsPick, lgSimulate: logistics.isSimulate(), member, offers, tiersOn: members.enabled(), bestTier: members.discountText(Math.max(...members.tiers().map((t) => t.discount))), payments: payments.paymentOptions(), paySimulate: payments.isSimulate(), hints: PAYMENT_HINTS, invoices: INVOICES, invSimulate: invoice.isSimulate(), loveCode: /^\d{3,7}$/.test(settings().invoice_love_code || '') ? settings().invoice_love_code : '', loveName: settings().invoice_love_name || '', errors: {}, coupon, ...data });
 }
 // 結帳頁「套用折價券」（只試算，下單時才真的使用）
 app.post(
@@ -381,7 +382,22 @@ app.post(
     if (f.payment === 'cod' && f.shipping !== 'cvs') errors.payment = '超商取貨付款需選擇超商取貨';
     if (!INVOICES[f.invoice]) errors.invoice = '請選擇發票類型';
     if (f.invoice === 'company' && !/^\d{8}$/.test(f.vat || '')) errors.vat = '統一編號為 8 位數字';
-    if (f.invoice === 'mobile' && !/^\/[0-9A-Z.+-]{7}$/.test(f.carrier || '')) errors.carrier = '手機條碼格式為 / 開頭共 8 碼';
+    f.carrier = String(f.carrier || '').toUpperCase().replace(/\s+/g, '');
+    f.cert = String(f.cert || '').toUpperCase().replace(/\s+/g, '');
+    if (f.invoice === 'mobile' && !/^\/[0-9A-Z.+-]{7}$/.test(f.carrier)) errors.carrier = '手機條碼格式為 / 開頭共 8 碼';
+    if (f.invoice === 'cert' && !/^[A-Z]{2}\d{14}$/.test(f.cert)) errors.cert = '自然人憑證條碼為 2 個英文字母加 14 個數字';
+    if (f.invoice === 'company' && !f.company_name) errors.company_name = '請填寫公司抬頭';
+    if (f.invoice === 'donate' && f.donate_code && !/^\d{3,7}$/.test(f.donate_code)) errors.donate_code = '捐贈碼為 3–7 位數字';
+    if (f.invoice === 'donate' && !f.donate_code && !/^\d{3,7}$/.test(settings().invoice_love_code || '')) errors.donate_code = '請填寫捐贈碼';
+    // 正式開發票時，向綠界確認手機條碼／捐贈碼存在
+    if (f.invoice === 'mobile' && !errors.carrier) {
+      const c = await invoice.checkCarrier('mobile', f.carrier);
+      if (!c.ok) errors.carrier = c.error;
+    }
+    if (f.invoice === 'donate' && f.donate_code && !errors.donate_code) {
+      const c = await invoice.checkCarrier('donate', f.donate_code);
+      if (!c.ok) errors.donate_code = c.error;
+    }
     if (!f.agree) errors.agree = '請閱讀並同意購物須知與退換貨政策';
     let cq = null;
     if (f.coupon) {
@@ -394,7 +410,7 @@ app.post(
     const md = members.memberDiscount(req.session.user?.customerId, subtotal);
     const memberDisc = Math.min(md.discount, Math.max(0, subtotal - discount));
     const fee = cq?.freeShip ? 0 : shippingFee(f.shipping, subtotal - discount - memberDisc);
-    const invoiceDetail = f.invoice === 'mobile' ? f.carrier : f.invoice === 'donate' ? f.donate_code || '' : '';
+    const invoiceDetail = f.invoice === 'mobile' ? f.carrier : f.invoice === 'cert' ? f.cert : f.invoice === 'donate' ? f.donate_code || '' : '';
     let order;
     try {
       order = store.createOrder({
@@ -501,6 +517,7 @@ app.post('/orders/:id/cancel', (req, res, next) => {
     flash(req, 'success', paid ? `訂單已取消。我們會在 ${settings().refund_days || '7'} 個工作天內完成退款。` : '訂單已取消。');
     mailer.notify('order_cancelled', order.id);
     mailer.notify('admin_cancelled', order.id);
+    invoice.onEvent(order.id, 'cancelled');
   }
   res.redirect(back);
 });

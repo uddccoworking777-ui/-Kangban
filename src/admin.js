@@ -15,6 +15,7 @@ const members = require('./members');
 const shipping = require('./shipping');
 const logistics = require('./logistics');
 const mailer = require('./mailer');
+const invoice = require('./invoice');
 
 const router = express.Router();
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -274,11 +275,11 @@ router.get('/orders.csv', (req, res) => {
   const byOrder = {};
   for (const i of items) (byOrder[i.order_id] ||= []).push(`${i.name}×${i.qty}`);
   const data = [
-    ['訂單編號', '日期', '狀態', '付款狀態', '客戶', 'Email', '電話', '配送', '地址／門市', '付款方式', '發票', '統編', '商品', '小計', '折價券', '折扣', '運費', '總計', '物流單號', '備註'],
+    ['訂單編號', '日期', '狀態', '付款狀態', '客戶', 'Email', '電話', '配送', '地址／門市', '付款方式', '發票', '統編', '發票號碼', '商品', '小計', '折價券', '折扣', '運費', '總計', '物流單號', '備註'],
     ...rows.map((o) => [
       o.name, o.created_at, ORDER_STATUS[o.status], PAYMENT_STATUS[o.payment_status], o.customer_name, o.email, o.phone,
       SHIPPING[o.shipping_method] || o.shipping_method, o.cvs_store || `${o.zip} ${o.city}${o.street}`, PAYMENTS[o.payment_method] || o.payment_method,
-      INVOICES[o.invoice_type] || '', o.vat, (byOrder[o.id] || []).join('、'), o.subtotal, o.coupon_code || '', o.discount || 0, o.shipping_fee, o.total, o.tracking_number, o.note,
+      INVOICES[o.invoice_type] || '', o.vat, o.invoice_no ? `${o.invoice_no}${o.invoice_status === 'void' ? '（已作廢）' : o.invoice_sim ? '（模擬）' : ''}` : '', (byOrder[o.id] || []).join('、'), o.subtotal, o.coupon_code || '', o.discount || 0, o.shipping_fee, o.total, o.tracking_number, o.note,
     ]),
   ];
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -296,6 +297,8 @@ router.get('/orders/:id', (req, res, next) => {
   res.render('admin/order', {
     title: '訂單 ' + o.name,
     o,
+    invIssueOn: invoice.issueOn(),
+    invSimulate: invoice.isSimulate(),
     history,
     lgNeeds: logistics.shipmentNeeds(o),
     lgSim: logistics.isSimulate(),
@@ -368,6 +371,12 @@ function changeOrder(req, o, { status = o.status, payment = o.payment_status, tr
   if (status === 'shipped' && !['shipped', 'completed'].includes(o.status)) mailer.notify('order_shipped', o.id);
   if (status === 'cancelled' && o.status !== 'cancelled') mailer.notify('order_cancelled', o.id);
   if (payment === 'refunded' && o.payment_status !== 'refunded') mailer.notify('order_refunded', o.id);
+  // 電子發票：依設定在付款／出貨時自動開立，取消時自動作廢
+  if (status === 'cancelled' && o.status !== 'cancelled') invoice.onEvent(o.id, 'cancelled');
+  else {
+    if (payment === 'paid' && o.payment_status !== 'paid') invoice.onEvent(o.id, 'paid');
+    if (['shipped', 'completed'].includes(status) && !['shipped', 'completed'].includes(o.status)) invoice.onEvent(o.id, 'shipped');
+  }
   return changes;
 }
 
@@ -1067,6 +1076,64 @@ router.post('/members', ownerOnly, (req, res) => {
 // ---------- 付款與物流（同一頁，各自有模擬／啟用開關） ----------
 const PAY_METHODS = ['card', 'ecpay_atm', 'atm', 'cod'];
 const LG_FLAGS = ['lg_unimart', 'lg_fami', 'lg_hilife', 'lg_okmart', 'lg_tcat'];
+// ---------- 電子發票 ----------
+router.get('/invoice', ownerOnly, (req, res) => {
+  const cfg = invoice.config();
+  res.render('admin/invoice', {
+    title: '電子發票',
+    s: settings(),
+    mode: invoice.mode(),
+    ready: invoice.hasAccount(),
+    stage: Boolean(cfg && cfg.stage),
+    issueOn: invoice.issueOn(),
+    ISSUE_ON: invoice.ISSUE_ON,
+    TEST: invoice.TEST,
+    recent: all('SELECT id, name, total, invoice_status, invoice_no, invoice_date, invoice_sim, invoice_error FROM orders WHERE invoice_status IS NOT NULL ORDER BY COALESCE(invoice_date, updated_at) DESC LIMIT 50'),
+  });
+});
+router.post('/invoice', ownerOnly, (req, res) => {
+  const b = req.body;
+  const vals = { invoice_merchant_id: String(b.invoice_merchant_id || '').trim() };
+  for (const k of ['invoice_hash_key', 'invoice_hash_iv']) if (b[k] !== '__KEEP__') vals[k] = String(b[k] || '').trim();
+  vals.invoice_issue_on = invoice.ISSUE_ON[b.invoice_issue_on] ? b.invoice_issue_on : 'paid';
+  vals.invoice_love_name = String(b.invoice_love_name || '').trim().slice(0, 40);
+  const love = String(b.invoice_love_code || '').trim();
+  const problems = [];
+  if (love && !/^\d{3,7}$/.test(love)) problems.push('捐贈碼為 3–7 位數字');
+  else vals.invoice_love_code = love;
+  vals.invoice_mode = b.invoice_mode === 'live' ? 'live' : 'simulate';
+  const next = { ...settings(), ...vals };
+  if (vals.invoice_mode === 'live') {
+    if (!invoice.hasAccount(next)) problems.push('還沒填好綠界電子發票帳號（特店編號、HashKey、HashIV 各 16 碼）');
+    if (problems.length) vals.invoice_mode = 'simulate';
+  }
+  const was = invoice.mode();
+  saveSettings(vals);
+  log(req, '更新電子發票設定', `${vals.invoice_mode === 'live' ? '啟用' + (invoice.isTestId(next.invoice_merchant_id) ? '（綠界測試帳號）' : '') : '模擬'}；${invoice.ISSUE_ON[vals.invoice_issue_on]}`);
+  if (problems.length) flash(req, 'error', `其他設定已儲存。${problems.join('、')}${b.invoice_mode === 'live' ? '，所以仍維持「模擬」' : ''}。`);
+  else flash(req, 'success', was !== vals.invoice_mode ? (vals.invoice_mode === 'live' ? '已啟用電子發票：之後會透過綠界開立' : '已切換為模擬：不會開立正式發票') : '已儲存');
+  res.redirect('/admin/invoice');
+});
+// 訂單頁：手動開立／作廢
+router.post('/orders/:id/invoice', async (req, res, next) => {
+  try {
+    const o = get('SELECT * FROM orders WHERE id = ?', Number(req.params.id));
+    if (!o) return next();
+    if (req.body.do === 'void') {
+      const r = await invoice.voidInvoice(o.id, String(req.body.reason || '').trim() || '訂單資料錯誤');
+      if (r.ok) log(req, '作廢發票', `${o.name} ${o.invoice_no}`);
+      flash(req, r.ok ? 'success' : 'error', r.ok ? `已作廢發票 ${o.invoice_no}` : `作廢失敗：${r.error}`);
+    } else {
+      const r = await invoice.issue(o.id);
+      if (r.ok) log(req, '開立發票', `${o.name} ${r.order.invoice_no}`);
+      flash(req, r.ok ? 'success' : 'error', r.ok ? `已開立發票 ${r.order.invoice_no}${r.order.invoice_sim ? '（模擬）' : ''}` : `開立失敗：${r.error}`);
+    }
+    res.redirect('/admin/orders/' + o.id);
+  } catch (e) {
+    next(e);
+  }
+});
+
 // ---------- Email 通知 ----------
 router.get('/email', ownerOnly, (req, res) => {
   mailer.prune();

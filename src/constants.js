@@ -12,6 +12,6 @@ module.exports = {
     atm: '下單後顯示匯款帳號，轉帳完成請回報帳號後五碼',
     cod: '到超商取貨時付現（需選擇超商取貨）',
   },
-  INVOICES: { member: '會員載具（寄送至 Email）', mobile: '手機條碼載具', company: '公司統編', donate: '捐贈發票' },
+  INVOICES: { member: '會員載具（寄送至 Email）', mobile: '手機條碼載具', cert: '自然人憑證載具', company: '公司統編', donate: '捐贈發票' },
   SHIPPING: { home: '宅配到府', cvs: '超商取貨' },
 };

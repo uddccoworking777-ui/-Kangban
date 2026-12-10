@@ -64,12 +64,15 @@
         <% Object.entries(invoices).forEach(([k, label]) => { %>
           <label class="opt"><input type="radio" name="invoice" value="<%= k %>" <%= (v('invoice') || 'member') === k ? 'checked' : '' %>> <span><%= label %></span></label>
         <% }) %>
-        <div class="fields" data-inv="mobile"><label class="full">手機條碼<input name="carrier" value="<%= v('carrier') %>" placeholder="/ABC1234"><%- err('carrier') %></label></div>
+        <div class="fields" data-inv="mobile"><label class="full">手機條碼<input name="carrier" value="<%= v('carrier') %>" placeholder="/ABC1234" autocapitalize="characters" autocomplete="off"><%- err('carrier') %></label></div>
+        <div class="fields" data-inv="cert"><label class="full">自然人憑證條碼<span class="hint">2 個英文字母加 14 個數字，在憑證卡正面</span><input name="cert" value="<%= v('cert') %>" placeholder="AB12345678901234" autocapitalize="characters" autocomplete="off" maxlength="16"><%- err('cert') %></label></div>
         <div class="fields" data-inv="company">
           <label>統一編號<input name="vat" value="<%= v('vat') %>" inputmode="numeric" maxlength="8"><%- err('vat') %></label>
-          <label>公司抬頭<input name="company_name" value="<%= v('company_name') %>"></label>
+          <label>公司抬頭<input name="company_name" value="<%= v('company_name') %>"><%- err('company_name') %></label>
+          <p class="hint full">電子發票會寄到上面填的 Email，可自行列印作為報帳憑證。</p>
         </div>
-        <div class="fields" data-inv="donate"><label class="full">捐贈碼（選填）<input name="donate_code" value="<%= v('donate_code') %>"></label></div>
+        <div class="fields" data-inv="donate"><label class="full">捐贈碼（愛心碼）<% if (loveCode) { %><span class="hint">不填就捐給 <%= loveName || '本店指定單位' %>（<%= loveCode %>）</span><% } %><input name="donate_code" value="<%= v('donate_code') %>" inputmode="numeric" maxlength="7" placeholder="<%= loveCode || '例如 919' %>"><%- err('donate_code') %></label></div>
+        <% if (invSimulate) { %><p class="pay-test-note">電子發票目前為<b>模擬開立</b>，不會開出正式發票。</p><% } %>
       </fieldset>
       <fieldset>
         <legend>訂單備註</legend>
