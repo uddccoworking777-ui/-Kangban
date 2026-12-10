@@ -64,6 +64,30 @@ function getTransport(cfg) {
   }
   return transport;
 }
+// Brevo 寄信 API（走 HTTPS 443）：主機擋 SMTP 連接埠時用（例如 Render 免費方案）
+const brevoKey = () => String(process.env.BREVO_API_KEY || '').trim();
+function senderEmail(s = settings()) {
+  s = withEnv(s);
+  return validEmail(s.mail_from) ? s.mail_from.trim() : (s.smtp_user || '').trim();
+}
+const senderName = (s = settings()) => (s.mail_from_name || s.store_name || '').replace(/["<>]/g, '');
+// 寄信方式：brevo / smtp / null（還沒設定）
+function mailVia(s = settings()) {
+  if (brevoKey()) return validEmail(senderEmail(s)) ? 'brevo' : null;
+  return smtpConfig(s) ? 'smtp' : null;
+}
+async function sendBrevo({ from, to, subject, html, text, replyTo }) {
+  const res = await fetch(process.env.BREVO_API_URL || 'https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': brevoKey(), 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ sender: from, to: [{ email: to }], subject, htmlContent: html, textContent: text, ...(replyTo ? { replyTo: { email: replyTo } } : {}) }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(`Brevo ${res.status}：${body.message || res.statusText}`);
+  }
+}
 function fromAddress(s = settings()) {
   s = withEnv(s);
   const name = (s.mail_from_name || s.store_name || '').replace(/["<>]/g, '');
@@ -81,10 +105,15 @@ async function deliver({ to, subject, html, text, kind = 'other', orderId = null
     return { id, status, error };
   };
   if (mailMode() !== 'live' && !force) return done('simulate');
-  const cfg = smtpConfig(s);
-  if (!cfg) return done('failed', '還沒設定寄信帳號（SMTP）');
+  const via = mailVia(s);
+  if (!via) return done('failed', brevoKey() ? '還沒設定寄件信箱' : '還沒設定寄信帳號（SMTP）');
+  const replyTo = validEmail(s.email) ? s.email.trim() : undefined;
   try {
-    await getTransport(cfg).sendMail({ from: fromAddress(s), to, subject, html, text, replyTo: validEmail(s.email) ? s.email : undefined });
+    if (via === 'brevo') {
+      await sendBrevo({ from: { name: senderName(s) || undefined, email: senderEmail(s) }, to, subject, html, text, replyTo });
+      return done('sent');
+    }
+    await getTransport(smtpConfig(s)).sendMail({ from: fromAddress(s), to, subject, html, text, replyTo: validEmail(s.email) ? s.email : undefined });
     return done('sent');
   } catch (e) {
     return done('failed', String(e.message || e).slice(0, 300));
@@ -414,6 +443,8 @@ module.exports = {
   EVENTS,
   mailMode,
   smtpConfig,
+  mailVia,
+  brevoKey,
   envSmtp,
   validEmail,
   adminEmail,

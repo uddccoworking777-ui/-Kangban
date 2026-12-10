@@ -35,6 +35,17 @@ Gmail 一天最多寄約 500 封。訂單量大時可以改用 SendGrid、Brevo 
 
 **不要把密碼直接寫進程式碼或推到 GitHub。**
 
+### 網站放在 Render 免費方案：改用 Brevo
+Render 免費方案會擋寄信用的連接埠（25、465、587），用 Gmail 寄信會出現「Connection timeout」。這時改用 Brevo 的寄信 API（走一般網頁連線，不會被擋；免費每天 300 封）：
+
+1. 到 brevo.com 註冊免費帳號。
+2. 右上角帳號選單 →「Senders, Domains & Dedicated IPs」→「Senders」→「Add a sender」，填商店信箱（例如 kangban.shop1@gmail.com），到信箱收驗證信完成驗證。
+3. 右上角帳號選單 →「SMTP & API」→「API Keys」→「Generate a new API key」，複製金鑰（xkeysib- 開頭）。
+4. Render →「Environment」新增 `BREVO_API_KEY` = 那串金鑰，存檔並重新部署。
+5. 後台「Email 通知」的「寄件信箱」填第 2 步驗證過的信箱（有設 `SMTP_USER` 時沒填就用它），儲存後寄測試信。
+
+有設定 `BREVO_API_KEY` 時一律用 Brevo 寄，SMTP 設定不會用到。改成 Render 付費方案則可以直接用 Gmail SMTP，不需要 Brevo。
+
 ## 會寄哪些信
 **寄給顧客**（每一種都可以在後台個別關閉）
 | 信 | 什麼時候寄 |

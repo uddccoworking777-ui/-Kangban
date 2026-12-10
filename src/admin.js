@@ -1074,7 +1074,8 @@ router.get('/email', ownerOnly, (req, res) => {
     title: 'Email 通知',
     s: settings(),
     mode: mailer.mailMode(),
-    smtpReady: Boolean(mailer.smtpConfig()),
+    smtpReady: Boolean(mailer.mailVia()),
+    brevo: Boolean(mailer.brevoKey()),
     smtpEnv: mailer.envSmtp(),
     EVENTS: mailer.EVENTS,
     adminEmail: mailer.adminEmail(),
@@ -1090,12 +1091,12 @@ router.post('/email', ownerOnly, (req, res) => {
   vals.site_url = vals.site_url.replace(/\/+$/, '');
   if (vals.site_url && !/^https?:\/\//.test(vals.site_url)) vals.site_url = 'https://' + vals.site_url;
   if (b.smtp_pass !== '__KEEP__') vals.smtp_pass = String(b.smtp_pass || '').replace(/\s+/g, ''); // Gmail 應用程式密碼常被複製成「abcd efgh …」
-  if (mailer.envSmtp()) for (const k of ['smtp_host', 'smtp_user', 'smtp_port', 'smtp_pass']) delete vals[k]; // 由主機環境變數設定，表單不覆蓋
+  if (mailer.envSmtp() || mailer.brevoKey()) for (const k of ['smtp_host', 'smtp_user', 'smtp_port', 'smtp_pass']) delete vals[k]; // 由主機環境變數設定，表單不覆蓋
   for (const k of Object.keys(mailer.EVENTS)) vals['mail_' + k] = b['mail_' + k] ? '1' : '0';
   const problems = [];
   for (const k of ['notify_email', 'mail_from']) if (vals[k] && !mailer.validEmail(vals[k])) problems.push(k === 'notify_email' ? '店家收通知的信箱格式不對' : '寄件信箱格式不對');
   vals.mail_mode = b.mail_mode === 'live' ? 'live' : 'simulate';
-  if (vals.mail_mode === 'live' && !mailer.smtpConfig({ ...settings(), ...vals })) problems.push('還沒填好寄信帳號（伺服器、帳號、密碼）');
+  if (vals.mail_mode === 'live' && !mailer.mailVia({ ...settings(), ...vals })) problems.push(mailer.brevoKey() ? '還沒填寄件信箱' : '還沒填好寄信帳號（伺服器、帳號、密碼）');
   if (problems.length) {
     vals.mail_mode = 'simulate';
     for (const k of ['notify_email', 'mail_from']) if (vals[k] && !mailer.validEmail(vals[k])) delete vals[k];
@@ -1115,9 +1116,10 @@ router.post('/email/test', ownerOnly, async (req, res, next) => {
       const r = await mailer.sendTest(to);
       if (r.status === 'sent') flash(req, 'success', `測試信已寄到 ${to}，請到信箱確認（沒看到的話看一下垃圾郵件匣）。`);
       else {
-        const gmail = /gmail/i.test(mailer.smtpConfig()?.host || settings().smtp_host || '');
+        const gmail = mailer.mailVia() === 'smtp' && /gmail/i.test(mailer.smtpConfig()?.host || '');
         const auth = /auth|535|534|Invalid login|Username and Password/i.test(r.error || '');
-        flash(req, 'error', `寄送失敗：${r.error}${auth && gmail ? '。Gmail 要用「應用程式密碼」（16 碼），不是登入密碼，而且要先開啟兩步驟驗證。' : ''}`);
+        const timeout = mailer.mailVia() === 'smtp' && /timeout|ETIMEDOUT|ECONNREFUSED|ENETUNREACH/i.test(r.error || '');
+        flash(req, 'error', `寄送失敗：${r.error}${auth && gmail ? '。Gmail 要用「應用程式密碼」（16 碼），不是登入密碼，而且要先開啟兩步驟驗證。' : ''}${timeout ? '。連不到寄信伺服器：主機可能擋了寄信連接埠（Render 免費方案會擋），請改用 Brevo 寄信 API（見說明文件）。' : ''}`);
       }
     }
     res.redirect('/admin/email');

@@ -19,9 +19,12 @@
   </div>
 
   <div class="card">
-    <h2>寄信帳號（SMTP） <span class="small <%= ready ? 'ok' : 'muted' %>"><%= ready ? '已設定' : '尚未設定' %></span></h2>
-    <p class="small muted">用 Gmail 最簡單：到 Google 帳戶 →「安全性」→ 開啟「兩步驟驗證」→ 搜尋「應用程式密碼」，產生一組 16 碼密碼貼到下面（不是 Gmail 的登入密碼）。Gmail 一天最多寄約 500 封；訂單量大可以改用 SendGrid、Brevo 等寄信服務。</p>
-    <% if (smtpEnv) { %>
+    <h2>寄信帳號<%= brevo ? '（Brevo）' : '（SMTP）' %> <span class="small <%= ready ? 'ok' : 'muted' %>"><%= ready ? '已設定' : '尚未設定' %></span></h2>
+    <% if (!brevo && !smtpEnv) { %><p class="small muted">用 Gmail 最簡單：到 Google 帳戶 →「安全性」→ 開啟「兩步驟驗證」→ 搜尋「應用程式密碼」，產生一組 16 碼密碼貼到下面（不是 Gmail 的登入密碼）。Gmail 一天最多寄約 500 封；訂單量大可以改用 SendGrid、Brevo 等寄信服務。網站放在 Render 免費方案時連不到寄信伺服器，要改用 Brevo（見說明文件）。</p><% } %>
+    <% if (brevo) { %>
+    <p class="small ok-card" style="border:1px solid #cfe3d6;border-radius:8px;padding:10px 12px">已設定 Brevo 寄信 API（主機環境變數 BREVO_API_KEY），信會透過 Brevo 寄出。請在下面「寄件信箱」填你在 Brevo 驗證過的信箱<%= smtpEnv ? '（沒填就用 ' + smtpEnv.smtp_user + '）' : '' %>。</p>
+    <div class="grid2">
+    <% } else if (smtpEnv) { %>
     <p class="small ok-card" style="border:1px solid #cfe3d6;border-radius:8px;padding:10px 12px">寄信帳號已在主機的環境變數（SMTP_USER、SMTP_PASS）設定好，這裡不用填。要更換請到主機後台修改環境變數，再重新部署。</p>
     <div class="grid2">
       <label>寄信伺服器<input value="<%= smtpEnv.smtp_host %>" disabled></label>
@@ -36,7 +39,7 @@
       <label>密碼（Gmail 請用應用程式密碼）<input type="password" name="smtp_pass" value="<%= s.smtp_pass ? '__KEEP__' : '' %>" autocomplete="new-password"></label>
     <% } %>
       <label>寄件人名稱<span class="hint">顧客收件匣看到的名字</span><input name="mail_from_name" value="<%= s.mail_from_name %>" placeholder="<%= s.store_name %>"></label>
-      <label>寄件信箱<span class="hint">選填，沒填就用上面的帳號</span><input type="email" name="mail_from" value="<%= s.mail_from %>" placeholder="<%= (smtpEnv && smtpEnv.smtp_user) || s.smtp_user || '和帳號相同' %>"></label>
+      <label>寄件信箱<span class="hint"><%= brevo ? '要在 Brevo 驗證過' : '選填，沒填就用上面的帳號' %></span><input type="email" name="mail_from" value="<%= s.mail_from %>" placeholder="<%= (smtpEnv && smtpEnv.smtp_user) || s.smtp_user || '和帳號相同' %>"></label>
     </div>
   </div>
 

@@ -37,3 +37,6 @@ services:
         sync: false
       - key: SMTP_PASS
         sync: false
+      # Render 免費方案會擋寄信連接埠（465/587），要真的寄信請改填 Brevo 的 API 金鑰
+      - key: BREVO_API_KEY
+        sync: false
