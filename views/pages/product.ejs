@@ -10,6 +10,8 @@
   manufacturer: product.manufacturer ? { '@type': 'Organization', name: product.manufacturer } : undefined,
   additionalProperty: product.spec.split('\n').filter(l => /[:：]/.test(l)).map(l => { const i = l.search(/[:：]/); return { '@type': 'PropertyValue', name: l.slice(0, i).trim(), value: l.slice(i + 1).trim() }; }).concat(product.licenseNo ? [{ '@type': 'PropertyValue', name: '醫療器材許可證字號', value: product.licenseNo }] : []),
   brand: productBrands[0] ? { '@type': 'Brand', name: productBrands[0].name } : undefined,
+  aggregateRating: rv.summary.count ? { '@type': 'AggregateRating', ratingValue: rv.summary.avg, reviewCount: rv.summary.count, bestRating: 5, worstRating: 1 } : undefined,
+  review: rv.summary.count ? rv.list.slice(0, 5).map(r => ({ '@type': 'Review', reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5 }, author: { '@type': 'Person', name: r.author }, datePublished: String(r.published_at || r.created_at).slice(0, 10), reviewBody: r.body })) : undefined,
   offers: { '@type': 'Offer', priceCurrency: 'TWD', price: product.price, url: canonical,
     availability: product.soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock' },
 }).replace(/</g, '\\u003c') %></script><% } %>
@@ -32,6 +34,7 @@
     <div class="buybox">
       <% if (productBrands.length) { %><a href="/shop?brand=<%= productBrands[0].id %>" class="brand-link"><%= productBrands[0].name %></a><% } %>
       <h1><%= product.name %></h1>
+      <% if (rv.summary.count) { %><a href="#reviews" class="rating-line" data-goto-tab="reviews"><span class="stars" style="--r:<%= rv.summary.avg %>" aria-hidden="true">★★★★★</span> <b><%= rv.summary.avg.toFixed(1) %></b> <span class="muted">（<%= rv.summary.count %> 則評價）</span></a><% } %>
       <% if (product.licenseNo) { %>
         <p class="license-line"><span class="lic-badge">衛福部許可證</span><%= product.licenseNo %> <a href="<%= settings.fda_lookup_url %>" target="_blank" rel="noopener" class="small">查詢 ↗</a></p>
       <% } %>
@@ -76,6 +79,7 @@
       <% if (showFaq) { %><button role="tab" aria-selected="false" data-tab="faq">常見問答</button><% } %>
       <button role="tab" aria-selected="false" data-tab="notice">使用注意事項</button>
       <button role="tab" aria-selected="false" data-tab="ship">配送與退換貨</button>
+      <button role="tab" aria-selected="false" data-tab="reviews">顧客評價<%= rv.summary.count ? `（${rv.summary.count}）` : '' %></button>
     </div>
     <div class="ptab" data-panel="intro">
       <% if (product.descriptionHtml) { %><div class="rich"><%- product.descriptionHtml %></div><% } else { %><p class="pre"><%= product.description %></p><% } %>
@@ -117,6 +121,44 @@
         <tr><th>配送範圍</th><td>台灣本島；離島請先聯繫客服</td></tr>
         <tr><th>退換貨</th><td>到貨 7 天內（含例假日）可申請，商品需保持全新、包裝完整。已拆封之個人衛生用品不適用。詳見 <a href="/return-policy">退換貨政策</a></td></tr>
       </table>
+    </div>
+    <div class="ptab reviews" data-panel="reviews" id="reviews" hidden>
+      <% if (rv.summary.count) { %>
+      <div class="rv-summary">
+        <div class="rv-avg"><b><%= rv.summary.avg.toFixed(1) %></b><span class="stars" style="--r:<%= rv.summary.avg %>" aria-label="平均 <%= rv.summary.avg.toFixed(1) %> 顆星">★★★★★</span><span class="muted small"><%= rv.summary.count %> 則評價</span></div>
+        <div class="rv-dist"><% rv.summary.dist.forEach(d => { %><div><span><%= d.star %> 星</span><i><b style="width:<%= Math.round(d.n / rv.summary.count * 100) %>%"></b></i><span class="muted"><%= d.n %></span></div><% }) %></div>
+      </div>
+      <% } %>
+      <% if (rv.mine && rv.mine.status !== 'published' && !rv.form) { %><p class="alert <%= rv.mine.status === 'pending' ? 'ok-alert' : '' %>"><%= rv.mine.status === 'pending' ? '您的評價正在審核中，通過後會公開。' : '您的評價目前沒有公開，如有疑問請聯絡客服。' %></p><% } %>
+      <% if (user && rv.canReview) { const f = rv.form || (rv.mine ? { rating: rv.mine.rating, body: rv.mine.body } : {}); %>
+      <details class="rv-write" <%= rv.form || !rv.mine ? 'open' : '' %>>
+        <summary><%= rv.mine ? '修改我的評價' : '寫評價' %></summary>
+        <form method="post" action="/shop/review/<%= product.id %>">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <% if (rv.form && rv.form.error) { %><div class="alert"><%= rv.form.error %></div><% } %>
+          <fieldset class="star-input"><legend>評分</legend>
+            <% [5, 4, 3, 2, 1].forEach(s => { %><input type="radio" name="rating" value="<%= s %>" id="rv-star-<%= s %>" <%= Number(f.rating) === s ? 'checked' : '' %> required><label for="rv-star-<%= s %>" title="<%= s %> 顆星">★<span class="sr-only"><%= s %> 顆星</span></label><% }) %>
+          </fieldset>
+          <label>使用心得<textarea name="body" rows="4" minlength="5" maxlength="1000" required placeholder="分享使用感受，例如尺寸、穿戴感、品質"><%= f.body || '' %></textarea></label>
+          <p class="small muted">請分享使用經驗，不要描述療效或治療效果。<%= rv.needApproval ? '評價經審核後公開，' : '' %>商品頁只顯示您姓名的第一個字。</p>
+          <button class="btn btn-primary">送出評價</button>
+        </form>
+      </details>
+      <% } else if (!user) { %>
+        <p class="muted small">購買並收到商品的會員可以評價，請先 <a href="/web/login?redirect=<%= encodeURIComponent(canonical.replace(/^https?:\/\/[^/]+/, '')) %>">登入</a>。</p>
+      <% } else if (!rv.mine) { %>
+        <p class="muted small">購買並收到這項商品後，就可以在這裡評價。</p>
+      <% } %>
+      <% if (!rv.list.length) { %><p class="muted">還沒有評價。</p><% } %>
+      <ul class="rv-list">
+        <% rv.list.forEach(r => { %>
+        <li>
+          <div class="rv-head"><span class="stars" style="--r:<%= r.rating %>" aria-label="<%= r.rating %> 顆星">★★★★★</span><b><%= r.author %></b><span class="rv-buyer">已購買</span><span class="muted small"><%= String(r.published_at || r.created_at).slice(0, 10) %></span></div>
+          <p class="pre"><%= r.body %></p>
+          <% if (r.reply) { %><div class="rv-reply"><b><%= settings.store_name %> 回覆</b><p class="pre"><%= r.reply %></p></div><% } %>
+        </li>
+        <% }) %>
+      </ul>
     </div>
   </section>
 

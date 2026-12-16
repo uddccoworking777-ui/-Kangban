@@ -273,6 +273,19 @@
       $$('[data-panel]', wrap).forEach((p) => (p.hidden = p.dataset.panel !== name));
     };
     tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.tab)));
+    // 星等連結、#reviews 網址直接打開評價分頁
+    const openHash = () => {
+      const name = location.hash.slice(1);
+      if (tabs.some((t) => t.dataset.tab === name)) show(name);
+    };
+    $$('[data-goto-tab]').forEach((a) =>
+      a.addEventListener('click', () => {
+        show(a.dataset.gotoTab);
+        setTimeout(() => wrap.scrollIntoView({ behavior: 'smooth' }));
+      })
+    );
+    openHash();
+    window.addEventListener('hashchange', openHash);
     wrap.addEventListener('keydown', (e) => {
       if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || !e.target.dataset.tab) return;
       const i = tabs.indexOf(e.target) + (e.key === 'ArrowRight' ? 1 : -1);

@@ -169,6 +169,7 @@ router.use((req, res, next) => {
   res.locals.badge = {
     orders: get("SELECT COUNT(*) AS n FROM orders WHERE status IN ('pending','paid')").n,
     messages: get("SELECT COUNT(*) AS n FROM messages WHERE status = 'new'").n,
+    reviews: require('./reviews').pendingCount(),
   };
   next();
 });
@@ -1686,6 +1687,41 @@ router.post('/menus/:id', (req, res) => {
   }
   flash(req, 'success', '選單已更新');
   res.redirect('/admin/menus#' + m.location);
+});
+
+// ---------- 商品評價 ----------
+router.get('/reviews', (req, res) => {
+  const reviews = require('./reviews');
+  const status = ['pending', 'published', 'hidden', 'all'].includes(req.query.status) ? req.query.status : reviews.pendingCount() ? 'pending' : 'all';
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const q = String(req.query.q || '').trim();
+  const { rows, total } = reviews.adminList({ status, q, limit: 30, offset: (page - 1) * 30 });
+  res.render('admin/reviews', { title: '商品評價', rows, total, page, pages: Math.ceil(total / 30), status, q, STATUS: reviews.STATUS, needApproval: reviews.needApproval(), counts: Object.fromEntries(['pending', 'published', 'hidden'].map((s) => [s, get('SELECT COUNT(*) AS n FROM reviews WHERE status = ?', s).n])) });
+});
+router.post('/reviews/settings', ownerOnly, (req, res) => {
+  saveSettings({ review_moderation: req.body.review_moderation ? '1' : '0' });
+  log(req, '商品評價設定', req.body.review_moderation ? '需要審核' : '直接公開');
+  flash(req, 'success', req.body.review_moderation ? '之後的新評價要審核後才公開' : '之後的新評價會直接公開');
+  res.redirect('/admin/reviews');
+});
+router.post('/reviews/:id', (req, res) => {
+  const reviews = require('./reviews');
+  const id = Number(req.params.id);
+  const r = get('SELECT r.*, p.name AS product_name FROM reviews r LEFT JOIN products p ON p.id = r.product_id WHERE r.id = ?', id);
+  const back = req.get('referer') && req.get('referer').includes('/admin/reviews') ? req.get('referer') : '/admin/reviews';
+  if (!r) return res.redirect(back);
+  const b = req.body;
+  if (b.do === 'delete') {
+    reviews.remove(id);
+    log(req, '刪除商品評價', `${r.product_name}・${r.customer_name}`);
+    flash(req, 'success', '已刪除評價');
+  } else {
+    if ('reply' in b && String(b.reply || '').trim() !== String(r.reply || '')) reviews.reply(id, b.reply);
+    if (reviews.STATUS[b.do]) reviews.setStatus(id, b.do);
+    log(req, '處理商品評價', `${r.product_name}・${r.customer_name}・${reviews.STATUS[b.do] || '回覆'}`);
+    flash(req, 'success', b.do === 'published' ? '已公開評價' : b.do === 'hidden' ? '已隱藏評價' : '已儲存');
+  }
+  res.redirect(back);
 });
 
 router.use((req, res) => res.status(404).render('admin/denied', { title: '找不到頁面', notFound: true }));

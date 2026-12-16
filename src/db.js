@@ -88,6 +88,14 @@ CREATE TABLE IF NOT EXISTS mail_log (
 CREATE INDEX IF NOT EXISTS idx_mail_log_order ON mail_log(order_id);
 CREATE TABLE IF NOT EXISTS password_resets (
   token_hash TEXT PRIMARY KEY, customer_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS reviews (
+  id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL, order_id INTEGER,
+  customer_name TEXT, author TEXT, rating INTEGER NOT NULL, body TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending', reply TEXT, replied_at TEXT, published_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')), updated_at TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_mine ON reviews(product_id, customer_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(product_id, status);
 CREATE TABLE IF NOT EXISTS email_verifications (
   token_hash TEXT PRIMARY KEY, customer_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, redirect TEXT);
 CREATE TABLE IF NOT EXISTS coupons (
@@ -269,6 +277,7 @@ const DEFAULT_SETTINGS = {
   invoice_love_name: '',
   bank_info: '銀行：【銀行名稱與代碼】\n帳號：【帳號】\n戶名：【戶名】',
   low_stock_threshold: '5',
+  review_moderation: '1', // 商品評價需要審核才公開
   announcement: '此網站目前為測試版本，商品資訊與內容僅供參考，正式上線後將以最新公告為準。',
   fda_lookup_url: 'https://info.fda.gov.tw/MLMS/H0001.aspx',
   hot_keywords: '護膝,護腰,助眠,運動襪,護腕',

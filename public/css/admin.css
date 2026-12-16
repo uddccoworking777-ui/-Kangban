@@ -411,3 +411,13 @@ details.card > summary::-webkit-details-marker { display: none; }
 .track-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 12px; }
 .track-add label { display: flex; flex-direction: column; font-size: 13px; }
 .track-add input { width: 110px; }
+
+/* 商品評價 */
+.rv-admin-top { display: grid; gap: 10px; }
+.rv-search { display: flex; gap: 8px; max-width: 480px; }
+.rv-search input { flex: 1; }
+.rv-stars { color: #e8a317; letter-spacing: 1px; margin-right: 6px; }
+.rv-stars .faint { color: #d9d6cf; }
+.rv-item.is-new { border-left: 3px solid #e8a317; }
+.rv-actions { display: grid; gap: 8px; margin-top: 8px; }
+.rv-actions .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }

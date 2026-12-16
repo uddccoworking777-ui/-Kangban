@@ -12,6 +12,7 @@ const geo = require('./geo');
 const cms = require('./cms');
 cms.init(path.join(__dirname, '..', 'views'));
 const { settings, get, run, hashPassword } = require('./db');
+const reviews = require('./reviews');
 
 const app = express();
 
@@ -149,6 +150,10 @@ app.use(async (req, res, next) => {
     flash: s.flash || null,
     slug,
     catUrl,
+    ratingOf: (() => {
+      let m;
+      return (id) => (m ||= reviews.allSummaries())[id];
+    })(),
     year: new Date().getFullYear(),
     freeShip: freeShip(),
     ship: shipOptions(),
@@ -887,6 +892,21 @@ for (const [p, title] of Object.entries(PAGES)) {
 app.get('/p/:slug', ah((req, res, next) => renderCmsPage(req, res, req.params.slug, next)));
 app.get('/faq', (req, res) => res.redirect(301, '/fqa'));
 
+// ---------- 商品評價 ----------
+app.post(
+  '/shop/review/:id',
+  ah(async (req, res, next) => {
+    const product = await store.getProduct(req.params.id);
+    if (!product) return next();
+    const back = `${slug(product)}#reviews`;
+    if (!req.session.user) return res.redirect('/web/login?redirect=' + encodeURIComponent(back.split('#')[0]));
+    const r = reviews.submit(req.session.user, product.id, req.body);
+    if (r.error) req.session.reviewForm = { rating: req.body.rating, body: req.body.body, error: r.error };
+    else flash(req, 'success', r.ok);
+    res.redirect(back);
+  })
+);
+
 // ---------- 商品頁（放最後，避免吃掉 /shop/cart 等路徑） ----------
 app.get(
   '/shop/:slug',
@@ -899,7 +919,11 @@ app.get(
     req.session.recent = [product.id, ...recentIds].slice(0, 9);
     const [related, brands, recent] = await Promise.all([store.relatedProducts(product), store.brands(), store.getProducts(recentIds.slice(0, 4))]);
     const category = res.locals.categories.find((c) => product.categoryIds.includes(c.id));
+    const cid = req.session.user?.customerId;
+    const reviewForm = req.session.reviewForm;
+    delete req.session.reviewForm;
     res.render('pages/product', {
+      rv: { summary: reviews.summary(product.id), list: reviews.list(product.id), mine: reviews.mine(cid, product.id), canReview: Boolean(reviews.purchasedOrder(cid, product.id)), form: reviewForm, needApproval: reviews.needApproval() },
       title: product.name,
       product,
       related,

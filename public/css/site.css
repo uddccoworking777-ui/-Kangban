@@ -785,3 +785,35 @@ legend { padding: 0 .4em; font-weight: 700; }
 .inv-actions { display: flex; gap: 8px; }
 .inv-actions .btn { flex: 1; }
 .inv-saved-note { margin: 4px 0 0; font-size: .8rem; }
+
+/* ---- 商品評價 ---- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.stars { --r: 0; display: inline-block; letter-spacing: 1px; line-height: 1; background: linear-gradient(90deg, #e8a317 calc(var(--r) / 5 * 100%), #d9d6cf 0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.rating-line { display: inline-flex; align-items: center; gap: 6px; margin: -4px 0 10px; color: inherit; text-decoration: none; font-size: 15px; }
+.rating-line .stars { font-size: 17px; }
+.rv-summary { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; padding: 4px 0 18px; border-bottom: 1px solid #e5e2da; margin-bottom: 16px; }
+.rv-avg { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 110px; }
+.rv-avg b { font-size: 40px; line-height: 1; }
+.rv-avg .stars { font-size: 20px; }
+.rv-dist { flex: 1; min-width: 220px; max-width: 420px; display: grid; gap: 4px; font-size: 13px; }
+.rv-dist div { display: grid; grid-template-columns: 36px 1fr 28px; gap: 8px; align-items: center; }
+.rv-dist i { height: 8px; border-radius: 99px; background: #eeebe4; overflow: hidden; }
+.rv-dist i b { display: block; height: 100%; background: #e8a317; }
+.rv-write { border: 1px solid #e5e2da; border-radius: 10px; padding: 12px 14px; margin: 0 0 18px; }
+.rv-write summary { cursor: pointer; font-weight: 600; }
+.rv-write form { margin-top: 10px; display: grid; gap: 10px; }
+.star-input { border: 0; padding: 0; margin: 0; display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; gap: 2px; }
+.star-input legend { float: left; width: 100%; font-size: 14px; margin-bottom: 4px; }
+.star-input input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.star-input label { font-size: 30px; line-height: 1; color: #d9d6cf; cursor: pointer; padding: 2px; }
+.star-input input:checked ~ label, .star-input label:hover, .star-input label:hover ~ label { color: #e8a317; }
+.star-input input:focus-visible + label { outline: 2px solid #2f6b4f; border-radius: 4px; }
+.rv-list { list-style: none; padding: 0; margin: 0; }
+.rv-list li { padding: 14px 0; border-top: 1px solid #e5e2da; }
+.rv-list li:first-child { border-top: 0; }
+.rv-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+.rv-buyer { font-size: 12px; color: #2f6b4f; background: #e6f1ea; border-radius: 99px; padding: 1px 8px; }
+.rv-reply { margin-top: 8px; background: #f6f4ef; border-radius: 8px; padding: 8px 12px; font-size: 14px; }
+.rv-reply p { margin: 4px 0 0; }
+.card-rating { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #777; }
+.card-rating .stars { font-size: 13px; }

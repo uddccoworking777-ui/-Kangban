@@ -1,0 +1,48 @@
+<%- include('_top') %>
+<div class="tabs">
+  <a href="?status=pending" class="<%= status === 'pending' ? 'on' : '' %>">待審核<% if (counts.pending) { %> <b class="cnt"><%= counts.pending %></b><% } %></a>
+  <a href="?status=published" class="<%= status === 'published' ? 'on' : '' %>">已公開（<%= counts.published %>）</a>
+  <a href="?status=hidden" class="<%= status === 'hidden' ? 'on' : '' %>">已隱藏（<%= counts.hidden %>）</a>
+  <a href="?status=all" class="<%= status === 'all' ? 'on' : '' %>">全部</a>
+</div>
+<div class="card rv-admin-top">
+  <form method="get" class="rv-search">
+    <input type="hidden" name="status" value="<%= status %>">
+    <input name="q" value="<%= q %>" placeholder="搜尋商品名稱、內容或顧客">
+    <button class="btn btn-sm">搜尋</button>
+  </form>
+  <% if (admin.role === 'owner') { %>
+  <form method="post" action="/admin/reviews/settings" class="rv-mod">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label class="check"><input type="checkbox" name="review_moderation" value="1" <%= needApproval ? 'checked' : '' %> onchange="this.form.submit()"> 新評價要審核後才公開（建議開啟）</label>
+  </form>
+  <% } %>
+  <p class="small muted">只有買過並收到商品（訂單已出貨或已完成）的會員可以評價，每人每項商品一則，可以修改。健康與醫療器材商品的評價若提到療效，可能違反廣告相關法規，公開前請先確認內容。</p>
+</div>
+<% if (!rows.length) { %><div class="card"><p class="empty"><%= q ? '找不到符合的評價。' : status === 'pending' ? '沒有待審核的評價。' : '還沒有評價。' %></p></div><% } %>
+<% rows.forEach(r => { %>
+  <div class="card rv-item <%= r.status === 'pending' ? 'is-new' : '' %>">
+    <div class="card-head">
+      <div>
+        <span class="rv-stars" aria-label="<%= r.rating %> 顆星"><%= '★'.repeat(r.rating) %><span class="faint"><%= '★'.repeat(5 - r.rating) %></span></span>
+        <strong><a href="/admin/products/<%= r.product_id %>"><%= r.product_name || '（商品已刪除）' %></a></strong>
+        <span class="lbl <%= r.status === 'published' ? 'lbl-ok' : r.status === 'pending' ? 'lbl-warn' : '' %>"><%= STATUS[r.status] %></span>
+      </div>
+      <span class="muted small"><%= r.updated_at || r.created_at %></span>
+    </div>
+    <p class="small muted"><% if (r.customer_id) { %><a href="/admin/customers/<%= r.customer_id %>"><%= r.customer_name %></a><% } else { %><%= r.customer_name %><% } %>（前台顯示「<%= r.author %>」）<% if (r.order_id) { %>・訂單 <a href="/admin/orders/<%= r.order_id %>"><%= r.order_name || r.order_id %></a><% } %></p>
+    <p class="pre"><%= r.body %></p>
+    <form method="post" action="/admin/reviews/<%= r.id %>" class="rv-actions">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label class="small">商店回覆（選填，會顯示在評價下方）<textarea name="reply" rows="2" maxlength="1000" placeholder="例如：謝謝您的支持！"><%= r.reply || '' %></textarea></label>
+      <div class="btn-row">
+        <% if (r.status !== 'published') { %><button name="do" value="published" class="btn btn-sm btn-primary">公開</button><% } %>
+        <% if (r.status !== 'hidden') { %><button name="do" value="hidden" class="btn btn-sm">隱藏</button><% } %>
+        <button name="do" value="save" class="btn btn-sm">只儲存回覆</button>
+        <button name="do" value="delete" class="btn btn-sm btn-danger" data-confirm="確定刪除這則評價？刪除後顧客可以重新評價。">刪除</button>
+      </div>
+    </form>
+  </div>
+<% }) %>
+<%- include('_pager', { pg: { page, pages, total } }) %>
+<%- include('_bottom') %>

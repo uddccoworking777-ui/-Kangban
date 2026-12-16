@@ -12,6 +12,7 @@
     <% if (brandName) { %><span class="pcard-brand"><%= brandName %></span><% } %>
     <h3 class="pcard-name"><a href="<%= slug(p) %>"><%= p.name %></a></h3>
     <div class="pcard-price"><b><%= money(p.price) %></b><% if (p.comparePrice) { %><s><%= money(p.comparePrice) %></s><% } %></div>
+    <% const rt = typeof ratingOf === 'function' && ratingOf(p.id); if (rt) { %><span class="card-rating"><span class="stars" style="--r:<%= rt.avg %>" aria-label="<%= rt.avg %> 顆星">★★★★★</span><%= rt.avg.toFixed(1) %>（<%= rt.count %>）</span><% } %>
     <% if (p.soldCount > 0) { %><span class="pcard-sold">已售 <%= p.soldCount %></span><% } %>
     <form action="/shop/cart/update" method="post" data-add-cart class="pcard-buy">
       <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="product_id" value="<%= p.id %>">
