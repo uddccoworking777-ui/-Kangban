@@ -1,0 +1,125 @@
+<%- include('_top') %>
+<% const M = (n) => 'NT$ ' + Math.round(n).toLocaleString('en-US');
+   const N = (n) => Math.round(n).toLocaleString('en-US');
+   const D = (v) => v === null ? '<span class="faint">前期無資料</span>' : `<span class="rp-delta">${v > 0 ? '▲' : v < 0 ? '▼' : '－'} ${Math.abs(v)}%</span>`;
+   const rows = d.series.rows, maxRev = Math.max(1, ...rows.map((r) => r.revenue));
+   // 圖表尺寸（viewBox 座標）
+   const W = 960, H = 240, PL = 64, PB = 28, PT = 12, PR = 8, iw = W - PL - PR, ih = H - PT - PB;
+   const nice = (v) => { const p = 10 ** Math.floor(Math.log10(v)); const m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
+   const top = nice(maxRev), ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * top);
+   const bw = iw / rows.length, gap = Math.min(2, bw * 0.2), barW = Math.max(1, bw - gap);
+   const every = Math.ceil(rows.length / 10);
+   const short = (k) => d.series.monthly ? k.replace('-', '/') : k.slice(5).replace('-', '/');
+   const pctBar = (v, max) => Math.max(v > 0 ? 1 : 0, Math.round(v / Math.max(1, max) * 100)); %>
+<form method="get" class="card rp-filter">
+  <div class="seg">
+    <% Object.entries(PRESETS).forEach(([k, label]) => { %><a href="?preset=<%= k %>" class="<%= d.range.preset === k ? 'on' : '' %>"><%= label %></a><% }) %>
+  </div>
+  <div class="rp-custom">
+    <label>從<input type="date" name="from" value="<%= d.range.from %>"></label>
+    <label>到<input type="date" name="to" value="<%= d.range.to %>"></label>
+    <button class="btn btn-sm">查詢</button>
+    <a class="btn btn-sm" href="/admin/reports.csv?from=<%= d.range.from %>&to=<%= d.range.to %>">匯出 CSV</a>
+  </div>
+  <p class="small muted"><%= d.range.from %> – <%= d.range.to %>（<%= d.days %> 天），和前一段 <%= d.prev.from %> – <%= d.prev.to %> 比較。營業額為訂單總額（含運費、扣掉折扣），不含已取消或已退款的訂單。</p>
+</form>
+
+<div class="rp-tiles">
+  <div class="card rp-tile"><span class="muted small">營業額</span><b><%= M(d.t.revenue) %></b><span class="small"><%- D(d.delta.revenue) %></span><span class="small faint">已收款 <%= M(d.t.paid) %></span></div>
+  <div class="card rp-tile"><span class="muted small">訂單數</span><b><%= N(d.t.orders) %></b><span class="small"><%- D(d.delta.orders) %></span><span class="small faint"><%= N(d.t.buyers) %> 位顧客</span></div>
+  <div class="card rp-tile"><span class="muted small">客單價</span><b><%= M(d.t.aov) %></b><span class="small"><%- D(d.delta.aov) %></span><span class="small faint">平均每筆訂單</span></div>
+  <div class="card rp-tile"><span class="muted small">售出件數</span><b><%= N(d.t.items) %></b><span class="small"><%- D(d.delta.items) %></span><span class="small faint">折扣共 <%= M(d.t.discount) %></span></div>
+  <div class="card rp-tile"><span class="muted small">新會員</span><b><%= N(d.t.newMembers) %></b><span class="small"><%- D(d.delta.newMembers) %></span><span class="small faint">回購顧客 <%= N(d.t.returning) %> 位<%= d.t.buyers ? `（${Math.round(d.t.returning / d.t.buyers * 100)}%）` : '' %></span></div>
+  <div class="card rp-tile"><span class="muted small">取消／退款</span><b><%= N(d.t.cancelled) %> 筆</b><span class="small faint"><%= M(d.t.cancelledValue) %></span></div>
+</div>
+
+<div class="card rp-chart-card">
+  <h2><%= d.series.monthly ? '每月' : '每日' %>營業額</h2>
+  <% if (!d.t.orders) { %><p class="empty">這段期間沒有訂單。</p><% } else { %>
+  <div class="rp-chart viz-root" data-chart>
+    <svg viewBox="0 0 <%= W %> <%= H %>" role="img" aria-label="<%= d.series.monthly ? '每月' : '每日' %>營業額長條圖，最高 <%= M(maxRev) %>">
+      <% ticks.forEach((v) => { const y = PT + ih - v / top * ih; %>
+        <line x1="<%= PL %>" x2="<%= W - PR %>" y1="<%= y %>" y2="<%= y %>" class="rp-grid"/>
+        <text x="<%= PL - 8 %>" y="<%= y + 4 %>" text-anchor="end" class="rp-axis"><%= v >= 10000 ? (v / 10000) + '萬' : N(v) %></text>
+      <% }) %>
+      <% rows.forEach((r, i) => { const h = r.revenue / top * ih, x = PL + i * bw + gap / 2, y = PT + ih - h; %>
+        <% if (r.revenue > 0) { const rr = Math.min(4, barW / 2, h); %>
+          <path class="rp-bar" d="M<%= x %>,<%= PT + ih %>V<%= y + rr %>Q<%= x %>,<%= y %> <%= x + rr %>,<%= y %>H<%= x + barW - rr %>Q<%= x + barW %>,<%= y %> <%= x + barW %>,<%= y + rr %>V<%= PT + ih %>Z"/>
+        <% } %>
+        <rect class="rp-hit" x="<%= PL + i * bw %>" y="<%= PT %>" width="<%= bw %>" height="<%= ih %>" tabindex="0" data-tip="<%= r.k %>｜<%= M(r.revenue) %>・<%= r.orders %> 筆" aria-label="<%= r.k %> 營業額 <%= M(r.revenue) %>，<%= r.orders %> 筆訂單"/>
+        <% if (i % every === 0) { %><text x="<%= PL + i * bw + bw / 2 %>" y="<%= H - 8 %>" text-anchor="middle" class="rp-axis"><%= short(r.k) %></text><% } %>
+      <% }) %>
+      <line x1="<%= PL %>" x2="<%= W - PR %>" y1="<%= PT + ih %>" y2="<%= PT + ih %>" class="rp-base"/>
+    </svg>
+    <div class="rp-tip" role="status" hidden></div>
+  </div>
+  <details class="more"><summary>看表格</summary>
+    <table class="table rp-table"><thead><tr><th><%= d.series.monthly ? '月份' : '日期' %></th><th class="num">訂單數</th><th class="num">營業額</th></tr></thead>
+      <tbody><% rows.filter((r) => r.orders).forEach((r) => { %><tr><td><%= r.k %></td><td class="num"><%= r.orders %></td><td class="num"><%= M(r.revenue) %></td></tr><% }) %></tbody></table>
+  </details>
+  <% } %>
+</div>
+
+<div class="rp-grid2">
+  <div class="card">
+    <h2>熱銷商品 <span class="small muted">依營業額</span></h2>
+    <% if (!d.top.length) { %><p class="empty">沒有資料。</p><% } else { const mx = d.top[0].revenue; %>
+    <table class="table rp-rank">
+      <thead><tr><th>#</th><th>商品</th><th class="num">件數</th><th class="num">營業額</th></tr></thead>
+      <tbody>
+      <% d.top.forEach((p, i) => { %>
+        <tr><td class="faint"><%= i + 1 %></td>
+          <td><% if (p.id) { %><a href="/admin/products/<%= p.id %>"><%= p.name %></a><% } else { %><%= p.name %><% } %><div class="rp-hbar"><i style="width:<%= pctBar(p.revenue, mx) %>%"></i></div></td>
+          <td class="num"><%= N(p.qty) %></td><td class="num nowrap"><%= M(p.revenue) %></td></tr>
+      <% }) %>
+      </tbody>
+    </table>
+    <% } %>
+  </div>
+  <div>
+    <div class="card">
+      <h2>分類</h2>
+      <% if (!d.categories.length) { %><p class="empty">沒有資料。</p><% } else { const mx = d.categories[0].revenue; %>
+      <% d.categories.forEach((c) => { %><div class="rp-line"><span><%= c.name %></span><span class="num"><%= M(c.revenue) %></span><div class="rp-hbar"><i style="width:<%= pctBar(c.revenue, mx) %>%"></i></div></div><% }) %>
+      <p class="small faint">商品屬於多個分類時，每個分類都會算到。</p>
+      <% } %>
+    </div>
+    <div class="card">
+      <h2>付款方式</h2>
+      <% if (!d.payments.length) { %><p class="empty">沒有資料。</p><% } else { %>
+      <% d.payments.forEach((p) => { %><div class="rp-line"><span><%= PAYMENTS[p.k] || p.k %></span><span class="num"><%= p.orders %> 筆・<%= Math.round(p.orders / d.t.orders * 100) %>%</span><div class="rp-hbar"><i style="width:<%= pctBar(p.orders, d.t.orders) %>%"></i></div></div><% }) %>
+      <% } %>
+    </div>
+    <div class="card">
+      <h2>配送方式</h2>
+      <% if (!d.shipping.length) { %><p class="empty">沒有資料。</p><% } else { %>
+      <% d.shipping.forEach((p) => { %><div class="rp-line"><span><%= SHIPPING[p.k] || p.k %></span><span class="num"><%= p.orders %> 筆・<%= Math.round(p.orders / d.t.orders * 100) %>%</span><div class="rp-hbar"><i style="width:<%= pctBar(p.orders, d.t.orders) %>%"></i></div></div><% }) %>
+      <% } %>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const box = document.querySelector('[data-chart]');
+  if (!box) return;
+  const tip = box.querySelector('.rp-tip');
+  const show = (el) => {
+    box.querySelectorAll('.rp-hit.on').forEach((x) => x.classList.remove('on'));
+    el.classList.add('on');
+    tip.textContent = el.dataset.tip;
+    tip.hidden = false;
+    const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+    const x = Math.min(Math.max(r.left - b.left + r.width / 2, 70), b.width - 70);
+    tip.style.left = x + 'px';
+  };
+  const hide = () => { tip.hidden = true; box.querySelectorAll('.rp-hit.on').forEach((x) => x.classList.remove('on')); };
+  box.querySelectorAll('.rp-hit').forEach((el) => {
+    el.addEventListener('mouseenter', () => show(el));
+    el.addEventListener('focus', () => show(el));
+    el.addEventListener('click', () => show(el));
+    el.addEventListener('blur', hide);
+  });
+  box.addEventListener('mouseleave', hide);
+})();
+</script>
+<%- include('_bottom') %>

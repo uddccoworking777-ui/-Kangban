@@ -421,3 +421,31 @@ details.card > summary::-webkit-details-marker { display: none; }
 .rv-item.is-new { border-left: 3px solid #e8a317; }
 .rv-actions { display: grid; gap: 8px; margin-top: 8px; }
 .rv-actions .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 銷售報表 */
+.rp-filter { display: grid; gap: 10px; }
+.rp-filter .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.rp-custom { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.rp-custom label { display: flex; flex-direction: column; font-size: 13px; }
+.rp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.rp-tile { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.rp-tile b { font-size: 21px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rp-delta { font-variant-numeric: tabular-nums; }
+.rp-chart-card h2 { margin-bottom: 8px; }
+.rp-chart { position: relative; --series-1: #257de0; }
+.rp-chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.rp-grid { stroke: #ebe8e1; stroke-width: 1; }
+.rp-base { stroke: #b9b5ab; stroke-width: 1; }
+.rp-axis { fill: #6b6b6b; font-size: 12px; font-variant-numeric: tabular-nums; }
+.rp-bar { fill: var(--series-1); }
+.rp-hit { fill: transparent; cursor: pointer; outline: none; }
+.rp-hit.on, .rp-hit:focus-visible { fill: rgba(37, 125, 224, 0.08); }
+.rp-tip { position: absolute; top: -6px; transform: translate(-50%, -100%); background: #1f2a24; color: #fff; font-size: 13px; padding: 4px 10px; border-radius: 6px; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.rp-grid2 { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+.rp-rank td { vertical-align: top; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.rp-hbar { height: 6px; background: #eeebe4; border-radius: 99px; margin-top: 4px; overflow: hidden; }
+.rp-hbar i { display: block; height: 100%; background: #257de0; border-radius: 99px; }
+.rp-line { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 6px 0; font-size: 14px; }
+.rp-line .rp-hbar { grid-column: 1 / -1; margin-top: 0; }
+@media (max-width: 900px) { .rp-grid2 { grid-template-columns: 1fr; } }

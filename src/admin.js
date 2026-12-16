@@ -1689,6 +1689,20 @@ router.post('/menus/:id', (req, res) => {
   res.redirect('/admin/menus#' + m.location);
 });
 
+// ---------- 銷售報表 ----------
+router.get('/reports', (req, res) => {
+  const reports = require('./reports');
+  const { PAYMENTS, SHIPPING } = require('./constants');
+  res.render('admin/reports', { title: '銷售報表', d: reports.build(req.query), PRESETS: reports.PRESETS, PAYMENTS, SHIPPING });
+});
+router.get('/reports.csv', (req, res) => {
+  const reports = require('./reports');
+  const d = reports.build(req.query);
+  res.set('Content-Type', 'text/csv; charset=utf-8');
+  res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`銷售報表_${d.range.from}_${d.range.to}.csv`)}`);
+  res.send(reports.csv(d));
+});
+
 // ---------- 商品評價 ----------
 router.get('/reviews', (req, res) => {
   const reviews = require('./reviews');
