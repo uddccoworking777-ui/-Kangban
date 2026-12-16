@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>電子發票證明聯 <%= o.invoice_no %></title>
+<title><%= b2b ? '電子發票證明聯' : '電子發票明細' %> <%= o.invoice_no %></title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: #e9e9e9; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; color: #111; }
@@ -34,7 +34,7 @@
 <div class="bar"><button onclick="window.print()">列印／另存 PDF</button></div>
 <div class="paper">
   <% if (voided) { %><div class="stamp">已作廢</div><% } else if (sim) { %><div class="stamp">模擬・非正式</div><% } %>
-  <h1>電子發票證明聯</h1>
+  <h1><%= b2b ? '電子發票證明聯' : '電子發票明細' %></h1>
   <div class="sub"><%= String(o.invoice_date || '').slice(0, 10) %>　<%= period %></div>
   <div class="head">
     <div>
@@ -42,9 +42,10 @@
       <div><b>買　　方</b><%= buyer %></div>
       <% if (buyerVat) { %><div><b>統一編號</b><%= buyerVat %></div><% } %>
       <% if (buyerAddr) { %><div><b>地　　址</b><%= buyerAddr %></div><% } %>
+      <% if (!b2b) { %><div><b><%= donated ? '捐　　贈' : '載　　具' %></b><%= donated ? carrier.replace(/^捐贈 /, '') : carrier %></div><% } %>
     </div>
     <div style="text-align:right">
-      <div>格式 25</div>
+      <% if (b2b) { %><div>格式 25</div><% } %>
       <div>隨機碼 <%= o.invoice_random %></div>
       <div><%= remark %></div>
     </div>
@@ -55,21 +56,27 @@
       <% items.forEach((i) => { %>
       <tr><td><%= i.name %></td><td class="n"><%= i.qty %></td><td class="n"><%= i.price.toLocaleString('en-US') %></td><td class="n"><%= i.amount.toLocaleString('en-US') %></td><td></td></tr>
       <% }) %>
+      <% if (b2b) { %>
       <tr class="sum"><td colspan="3">銷售額合計</td><td class="n"><%= sales.toLocaleString('en-US') %></td><td></td></tr>
-      <tr class="sum"><td colspan="3">營業稅　應稅 V　零稅率　免稅</td><td class="n"><%= b2b ? tax.toLocaleString('en-US') : '' %></td><td></td></tr>
-      <tr class="sum"><td colspan="3">總計</td><td class="n"><%= total.toLocaleString('en-US') %></td><td></td></tr>
+      <tr class="sum"><td colspan="3">營業稅　應稅 V　零稅率　免稅</td><td class="n"><%= tax.toLocaleString('en-US') %></td><td></td></tr>
+      <% } %>
+      <tr class="sum"><td colspan="3"><%= b2b ? '總計' : '總計（含稅）' %></td><td class="n"><%= total.toLocaleString('en-US') %></td><td></td></tr>
     </tbody>
   </table>
   <div class="bottom">
     <div class="words">總計新臺幣（中文大寫）<br><b style="font-size:18px;letter-spacing:2px"><%= words %></b></div>
     <div class="seller">
-      <div class="t">營業人蓋統一發票專用章</div>
+      <div class="t"><%= b2b ? '營業人蓋統一發票專用章' : '開立營業人' %></div>
       <div>賣　　方：<%= seller.name %></div>
       <div>統一編號：<%= seller.vat %></div>
       <div>地　　址：<%= seller.addr %></div>
     </div>
   </div>
-  <p class="note">※ 本證明聯依「電子發票實施作業要點」開立，僅供買方記帳及申報使用。<% if (!b2b) { %>未索取統一編號之發票，總計金額已含營業稅。<% } %><br>※ 電子發票資料可至財政部電子發票整合服務平台查詢。</p>
+  <% if (b2b) { %>
+  <p class="note">※ 本證明聯依「電子發票實施作業要點」開立，僅供買方記帳及申報使用。<br>※ 電子發票資料可至財政部電子發票整合服務平台查詢。</p>
+  <% } else { %>
+  <p class="note">※ 本明細僅供核對消費內容，<b>不是統一發票，不能兌獎</b>。<br><% if (donated) { %>※ 這張發票已捐贈給受捐單位，中獎獎金歸受捐單位。<% } else { %>※ 發票已存入上方載具，可在財政部電子發票整合服務平台或「統一發票兌獎」App 查詢，中獎時財政部會通知您。<% } %><br>※ 總計金額已含營業稅。</p>
+  <% } %>
 </div>
 </body>
 </html>

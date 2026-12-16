@@ -213,6 +213,14 @@ function printData(o) {
     sim: Boolean(o.invoice_sim),
     voided: o.invoice_status === 'void',
     remark: `訂單 ${o.name}`,
+    carrier: (() => {
+      const det = String(o.invoice_detail || '').trim();
+      if (o.invoice_type === 'mobile') return `手機條碼載具 ${det}`;
+      if (o.invoice_type === 'cert') return `自然人憑證載具 ${det}`;
+      if (o.invoice_type === 'donate') { const code = det || s.invoice_love_code || ''; return `捐贈 ${code}${!det && s.invoice_love_name ? '（' + s.invoice_love_name + '）' : ''}`; }
+      return `${s.store_name || ''}會員載具（${o.email}）`;
+    })(),
+    donated: o.invoice_type === 'donate',
   };
 }
 
