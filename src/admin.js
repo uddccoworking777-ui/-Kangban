@@ -829,6 +829,10 @@ router.get('/customers/:id', (req, res, next) => {
 router.post('/customers/:id', (req, res) => {
   const b = req.body;
   run('UPDATE customers SET name = ?, phone = ?, zip = ?, city = ?, street = ?, note = ? WHERE id = ?', b.name, b.phone, b.zip, b.city, b.street, b.note, Number(req.params.id));
+  if (b.mark_verified) {
+    require('./store').markVerified(Number(req.params.id));
+    log(req, '手動驗證會員 Email', b.name);
+  }
   if ('level_override' in b) {
     const lvl = b.level_override === '' ? null : Math.max(1, Math.min(3, Number(b.level_override) || 0));
     const before = get('SELECT level_override FROM customers WHERE id = ?', Number(req.params.id));

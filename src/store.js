@@ -134,16 +134,23 @@ async function relatedProducts(product, n = 4) {
 // ---------------- 會員 ----------------
 const publicUser = (c) => ({ userId: c.id, customerId: c.id, name: c.name, email: c.email });
 
-async function signup({ name, email, password }) {
+// verify = true：要先點 Email 驗證連結才能登入（Email 通知「啟用」時）
+async function signup({ name, email, password, verify = false }) {
   const existing = get('SELECT * FROM customers WHERE email = ?', email);
-  if (existing?.password) throw new Error('此 Email 已註冊，請直接登入');
+  if (existing?.password && !existing.email_unverified) throw new Error('此 Email 已註冊，請直接登入');
+  const pending = verify ? 1 : 0;
   if (existing) {
-    // 之前以訪客身分下單過：直接把帳號開通，歷史訂單會自動帶入
-    run("UPDATE customers SET name = ?, password = ?, registered_at = datetime('now','localtime') WHERE id = ?", name, hashPassword(password), existing.id);
+    // 之前以訪客身分下單過（或註冊了還沒驗證）：開通帳號，驗證後歷史訂單會自動帶入
+    run("UPDATE customers SET name = ?, password = ?, email_unverified = ?, registered_at = datetime('now','localtime') WHERE id = ?", name, hashPassword(password), pending, existing.id);
     return publicUser({ ...existing, name });
   }
-  const r = run("INSERT INTO customers (name, email, password, registered_at) VALUES (?, ?, ?, datetime('now','localtime'))", name, email, hashPassword(password));
+  const r = run("INSERT INTO customers (name, email, password, email_unverified, registered_at) VALUES (?, ?, ?, ?, datetime('now','localtime'))", name, email, hashPassword(password), pending);
   return publicUser({ id: Number(r.lastInsertRowid), name, email });
+}
+// 還沒完成 Email 驗證的會員
+const isUnverified = (email) => Boolean(get('SELECT email_unverified FROM customers WHERE email = ? AND password IS NOT NULL', email)?.email_unverified);
+function markVerified(customerId) {
+  run("UPDATE customers SET email_unverified = 0, email_verified_at = datetime('now','localtime') WHERE id = ?", customerId);
 }
 
 async function login(email, password) {
@@ -342,7 +349,7 @@ async function createContact({ name, email, phone, orderRef, message }) {
   return { id: Number(r.lastInsertRowid), name, email, phone, order_ref: orderRef, message };
 }
 
-module.exports = {
+module.exports = { isUnverified, markVerified,
   checkInvoiceFields,
   rememberInvoice,
   saveInvoiceProfile,

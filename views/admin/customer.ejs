@@ -11,7 +11,7 @@
   <form class="card" method="post">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <h2>客戶資料</h2>
-    <p class="muted small"><%= c.email %> · <%= c.password ? '會員' : '訪客（未註冊）' %> · 建立於 <%= c.created_at.slice(0, 10) %></p>
+    <p class="muted small"><%= c.email %> · <%= c.password ? '會員' : '訪客（未註冊）' %><% if (c.password && c.email_unverified) { %> <span class="lbl lbl-warn">Email 未驗證</span><% } %> · 建立於 <%= c.created_at.slice(0, 10) %></p>
     <label>姓名<input name="name" value="<%= c.name %>" required></label>
     <label>電話<input name="phone" value="<%= c.phone || '' %>"></label>
     <div class="grid2"><label>郵遞區號<input name="zip" value="<%= c.zip || '' %>"></label><label>縣市<input name="city" value="<%= c.city || '' %>"></label></div>
@@ -26,6 +26,7 @@
       </div>
     <% } %>
     <label>內部備註<textarea name="note" rows="3"><%= c.note || '' %></textarea></label>
+    <% if (c.password && c.email_unverified) { %><label class="check"><input type="checkbox" name="mark_verified" value="1"> 手動標記 Email 已驗證（顧客收不到驗證信時，確認是本人後再勾）</label><% } %>
     <% if (c.password) { %><label>重設密碼（選填，至少 8 字元）<input type="password" name="new_password" autocomplete="new-password"></label><% } %>
     <button class="btn btn-primary btn-block">儲存</button>
   </form>

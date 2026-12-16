@@ -420,6 +420,19 @@ function sendPasswordReset(customer, token) {
   return queue({ to: customer.email, subject: `【${s.store_name}】重設密碼`, html, text: toText(html), kind: 'password_reset' });
 }
 
+function sendEmailVerify(customer, token) {
+  const s = settings();
+  const url = `${baseUrl()}/web/verify/${token}`;
+  const html = layout(
+    '驗證您的 Email',
+    p(`${esc(customer.name)} 您好，感謝註冊${esc(s.store_name)}會員！請在 <b>24 小時內</b>按下方按鈕完成 Email 驗證，驗證後就能登入：`) +
+      button(url, '驗證 Email') +
+      p('<span style="color:#666">如果不是您本人註冊，請忽略這封信，帳號不會被開通。</span>'),
+    s
+  );
+  return queue({ to: customer.email, subject: `【${s.store_name}】請驗證您的 Email`, html, text: toText(html), kind: 'email_verify' });
+}
+
 // 後台「寄測試信」：不管模式都真的用 SMTP 寄
 async function sendTest(to) {
   const s = settings();
@@ -430,6 +443,9 @@ async function sendTest(to) {
 // 示範內容：後台預覽每一種信長什麼樣子
 function preview(event) {
   const s = settings();
+  if (event === 'email_verify') {
+    return layout('驗證您的 Email', p(`王小明 您好，感謝註冊${esc(s.store_name)}會員！請在 <b>24 小時內</b>按下方按鈕完成 Email 驗證，驗證後就能登入：`) + button(`${baseUrl()}/web/verify/範例`, '驗證 Email'), s);
+  }
   if (event === 'password_reset') {
     return layout('重設密碼', p('王小明 您好，我們收到重設密碼的申請。請在 <b>1 小時內</b>按下方按鈕設定新密碼：') + button(`${baseUrl()}/web/reset/範例`, '設定新密碼'), s);
   }
@@ -476,6 +492,7 @@ module.exports = {
   notify,
   notifyMessage,
   sendPasswordReset,
+  sendEmailVerify,
   sendTest,
   preview,
   prune,

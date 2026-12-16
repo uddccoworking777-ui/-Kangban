@@ -88,6 +88,8 @@ CREATE TABLE IF NOT EXISTS mail_log (
 CREATE INDEX IF NOT EXISTS idx_mail_log_order ON mail_log(order_id);
 CREATE TABLE IF NOT EXISTS password_resets (
   token_hash TEXT PRIMARY KEY, customer_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS email_verifications (
+  token_hash TEXT PRIMARY KEY, customer_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, redirect TEXT);
 CREATE TABLE IF NOT EXISTS coupons (
   id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT,
   type TEXT NOT NULL DEFAULT 'amount', value REAL NOT NULL DEFAULT 0, min_spend REAL NOT NULL DEFAULT 0, max_discount REAL,
@@ -106,6 +108,9 @@ function addColumn(table, col, def) {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
   if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
 }
+// 會員 Email 驗證：email_unverified = 1 表示註冊後還沒點驗證連結，不能登入（舊會員、後台建立的會員都是 0）
+addColumn('customers', 'email_unverified', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('customers', 'email_verified_at', 'TEXT');
 addColumn('products', 'is_medical', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('products', 'license_holder', 'TEXT');
 addColumn('products', 'manufacturer', 'TEXT');

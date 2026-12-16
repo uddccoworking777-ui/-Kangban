@@ -1,0 +1,21 @@
+<%- include('../partials/head') %>
+<div class="container page auth">
+  <div class="box">
+    <h1 class="h2 center">驗證 Email</h1>
+    <% if (mode === 'sent') { %>
+      <div class="alert ok-alert">驗證信已寄到 <b><%= email %></b>。請在 24 小時內打開信，按「驗證 Email」完成註冊，驗證後就能登入。<br><span class="small muted">沒收到的話，請看一下垃圾郵件匣，或在下面重寄。</span></div>
+    <% } else if (mode === 'invalid') { %>
+      <div class="alert">這個驗證連結已失效（超過 24 小時或已經用過）。已經驗證過的話，請直接登入；否則請在下面重寄驗證信。</div>
+    <% } else { %>
+      <% if (error) { %><div class="alert"><%= error %></div><% } %>
+      <p class="muted small">輸入註冊時用的 Email，我們會重新寄一封驗證信給您。</p>
+    <% } %>
+    <form method="post" action="/web/verify/resend">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label>Email<input type="email" name="email" value="<%= email || '' %>" required autocomplete="email"></label>
+      <button class="btn <%= mode === 'sent' ? '' : 'btn-primary' %> btn-block">重寄驗證信</button>
+    </form>
+    <p class="center muted"><a href="/web/login">回到登入</a></p>
+  </div>
+</div>
+<%- include('../partials/foot') %>

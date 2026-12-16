@@ -600,8 +600,15 @@ app.post(
     if (t.until > Date.now()) return fail('登入失敗次數過多，請 10 分鐘後再試', 429);
 
     // 同時比對會員帳號與管理員帳號：管理員用同一組帳密登入前台，就不用另外登入後台
-    const user = email && password ? await store.login(email, password) : null;
+    let user = email && password ? await store.login(email, password) : null;
     const admin = email && password ? store.adminLogin(email, password) : null;
+    if (user && store.isUnverified(email)) {
+      user = null;
+      if (!admin) {
+        loginTries.delete(key);
+        return res.status(403).render('pages/login', { title: '登入', mode: 'login', form: req.body, error: '這個 Email 還沒完成驗證，請到信箱點「驗證 Email」按鈕。', verifyEmail: email, redirect: safeRedirect(req.body.redirect) });
+      }
+    }
     if (!user && !admin) {
       t.n += 1;
       if (t.n >= 5) (t.until = Date.now() + 10 * 60 * 1000), (t.n = 0);
@@ -634,21 +641,64 @@ app.post(
     if (!/^\S+@\S+\.\S+$/.test(login)) return render('請填寫正確的 Email');
     if (password.length < 8) return render('密碼至少 8 個字元');
     if (password !== confirm_password) return render('兩次輸入的密碼不一致');
+    const verify = mailer.mailMode() === 'live'; // 信寄得出去才要求驗證
     let user;
     try {
-      user = await store.signup({ name: name.trim(), email: login.trim(), password });
+      user = await store.signup({ name: name.trim(), email: login.trim(), password, verify });
     } catch (e) {
       return render(e.message);
     }
-    const { cart, compare } = req.session;
-    req.session.regenerate(() => {
-      Object.assign(req.session, { user, cart, compare });
-      const gift = coupons.newMemberOffers(user.customerId)[0];
-      flash(req, 'success', gift ? `註冊成功，歡迎加入！送您新會員禮：結帳輸入「${gift.code}」${coupons.describe(gift)}，${gift.window.deadline} 前有效` : '註冊成功，歡迎加入！');
-      res.redirect(safeRedirect(req.body.redirect));
-    });
+    if (verify) {
+      sendVerify(user, safeRedirect(req.body.redirect));
+      return res.redirect(`/web/verify?sent=1&email=${encodeURIComponent(user.email)}`);
+    }
+    loginAfterSignup(req, res, user, safeRedirect(req.body.redirect), '註冊成功');
   })
 );
+function loginAfterSignup(req, res, user, to, done) {
+  const { cart, compare } = req.session;
+  req.session.regenerate(() => {
+    Object.assign(req.session, { user, cart, compare });
+    const gift = coupons.newMemberOffers(user.customerId)[0];
+    flash(req, 'success', gift ? `${done}，歡迎加入！送您新會員禮：結帳輸入「${gift.code}」${coupons.describe(gift)}，${gift.window.deadline} 前有效` : `${done}，歡迎加入！`);
+    res.redirect(to);
+  });
+}
+// ---------- Email 驗證（24 小時內有效、只能用一次） ----------
+function sendVerify(user, redirect) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const id = user.customerId || user.id;
+  run('DELETE FROM email_verifications WHERE customer_id = ? OR expires_at < ?', id, Date.now());
+  run('INSERT INTO email_verifications (token_hash, customer_id, expires_at, redirect) VALUES (?, ?, ?, ?)', resetHash(token), id, Date.now() + 24 * 3600 * 1000, redirect || '/my');
+  mailer.sendEmailVerify({ name: user.name, email: user.email }, token);
+}
+const verifyTries = new Map();
+app.get('/web/verify', (req, res) => res.render('pages/verify', { title: '驗證 Email', mode: req.query.sent ? 'sent' : 'resend', email: String(req.query.email || '').slice(0, 120), error: null }));
+app.post('/web/verify/resend', (req, res) => {
+  const email = String(req.body.email || '').trim();
+  const page = (o) => res.render('pages/verify', { title: '驗證 Email', email, error: null, ...o });
+  if (!/^\S+@\S+\.\S+$/.test(email)) return page({ mode: 'resend', error: '請填寫正確的 Email' });
+  const t = verifyTries.get(req.ip) || { n: 0, at: Date.now() };
+  if (Date.now() - t.at > 15 * 60 * 1000) (t.n = 0), (t.at = Date.now());
+  t.n += 1;
+  verifyTries.set(req.ip, t);
+  if (t.n > 5) return res.status(429).render('pages/verify', { title: '驗證 Email', mode: 'resend', email, error: '申請次數過多，請 15 分鐘後再試' });
+  const c = get('SELECT id, name, email FROM customers WHERE email = ? AND password IS NOT NULL AND email_unverified = 1', email);
+  if (c) sendVerify({ customerId: c.id, name: c.name, email: c.email }, get('SELECT redirect FROM email_verifications WHERE customer_id = ?', c.id)?.redirect);
+  page({ mode: 'sent' }); // 不論帳號存不存在都顯示一樣的訊息
+});
+app.get('/web/verify/:token', (req, res) => {
+  const tok = /^[0-9a-f]{64}$/.test(req.params.token) ? get('SELECT * FROM email_verifications WHERE token_hash = ? AND used = 0 AND expires_at > ?', resetHash(req.params.token), Date.now()) : null;
+  const c = tok && get('SELECT id, name, email FROM customers WHERE id = ?', tok.customer_id);
+  if (!c) return res.status(400).render('pages/verify', { title: '驗證 Email', mode: 'invalid', email: '', error: null });
+  store.markVerified(c.id);
+  run('UPDATE email_verifications SET used = 1 WHERE customer_id = ?', c.id);
+  // 驗證連結常在別的瀏覽器（信箱 App）打開，購物車是空的就不要導去結帳
+  const cart = req.session.cart;
+  let to = safeRedirect(tok.redirect);
+  if (to.startsWith('/shop/checkout') && !(Array.isArray(cart) ? cart.length : Object.keys(cart || {}).length)) to = '/my';
+  loginAfterSignup(req, res, { userId: c.id, customerId: c.id, name: c.name, email: c.email }, to, 'Email 驗證完成');
+});
 // ---------- 忘記密碼：寄重設連結（1 小時內有效、只能用一次） ----------
 const forgotTries = new Map();
 const resetHash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
@@ -689,6 +739,7 @@ app.post('/web/reset/:token', (req, res) => {
   if (password !== confirm_password) return render('兩次輸入的密碼不一樣');
   run('UPDATE customers SET password = ? WHERE id = ?', hashPassword(password), c.id);
   run('UPDATE password_resets SET used = 1 WHERE customer_id = ?', c.id);
+  store.markVerified(c.id); // 收得到重設信，等於驗證過 Email
   flash(req, 'success', '新密碼已設定完成，請用新密碼登入。');
   res.redirect('/web/login');
 });
