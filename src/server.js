@@ -13,6 +13,7 @@ const cms = require('./cms');
 cms.init(path.join(__dirname, '..', 'views'));
 const { settings, get, run, hashPassword } = require('./db');
 const reviews = require('./reviews');
+const oauth = require('./oauth');
 
 const app = express();
 
@@ -150,6 +151,7 @@ app.use(async (req, res, next) => {
     flash: s.flash || null,
     slug,
     catUrl,
+    socialLogin: oauth.enabled(),
     ratingOf: (() => {
       let m;
       return (id) => (m ||= reviews.allSummaries())[id];
@@ -704,6 +706,88 @@ app.get('/web/verify/:token', (req, res) => {
   if (to.startsWith('/shop/checkout') && !(Array.isArray(cart) ? cart.length : Object.keys(cart || {}).length)) to = '/my';
   loginAfterSignup(req, res, { userId: c.id, customerId: c.id, name: c.name, email: c.email }, to, 'Email 驗證完成');
 });
+// ---------- LINE／Google 快速登入 ----------
+const siteBase = (req) => (settings().site_url || '').trim().replace(/\/+$/, '') || `${req.protocol}://${req.get('host')}`;
+function loginAs(req, res, user, to, msg) {
+  const { cart, compare } = req.session;
+  req.session.regenerate((err) => {
+    if (err) return res.redirect('/web/login');
+    Object.assign(req.session, { user, cart, compare });
+    if (msg) flash(req, 'success', msg);
+    res.redirect(to);
+  });
+}
+app.get('/auth/:p', (req, res, next) => {
+  const p = req.params.p;
+  if (!oauth.PROVIDERS[p]) return next();
+  if (!oauth.config(p)) {
+    flash(req, 'error', `${oauth.PROVIDERS[p].name} 登入尚未開放`);
+    return res.redirect('/web/login');
+  }
+  const linking = Boolean(req.query.link && req.session.user);
+  const state = crypto.randomBytes(16).toString('hex');
+  const nonce = crypto.randomBytes(16).toString('hex');
+  req.session.oauth = { p, state, nonce, link: linking, redirect: linking ? '/my#social' : safeRedirect(req.query.redirect), at: Date.now() };
+  res.redirect(oauth.authorizeUrl(p, siteBase(req), state, nonce));
+});
+app.get(
+  '/auth/:p/callback',
+  ah(async (req, res, next) => {
+    const p = req.params.p;
+    if (!oauth.PROVIDERS[p]) return next();
+    const name = oauth.PROVIDERS[p].name;
+    const st = req.session.oauth;
+    delete req.session.oauth;
+    const fail = (msg) => {
+      flash(req, 'error', msg);
+      res.redirect(st?.link ? '/my#social' : '/web/login');
+    };
+    if (req.query.error) return fail(`已取消 ${name} 登入`);
+    if (!st || st.p !== p || !req.query.state || req.query.state !== st.state || Date.now() - st.at > 10 * 60 * 1000) return fail('登入逾時或連結無效，請再按一次登入');
+    let prof;
+    try {
+      prof = await oauth.exchange(p, siteBase(req), String(req.query.code || ''), st.nonce);
+    } catch (e) {
+      console.error(`${name} 登入失敗`, e.message);
+      return fail(`${name} 登入失敗：${e.message}`);
+    }
+    if (st.link) {
+      if (!req.session.user) return fail('請先登入');
+      const r = oauth.link(p, req.session.user.customerId, prof);
+      flash(req, r.ok ? 'success' : 'error', r.ok || r.error);
+      return res.redirect('/my#social');
+    }
+    const r = oauth.resolve(p, prof);
+    if (r.error) return fail(r.error);
+    if (r.needEmail) {
+      req.session.oauthPending = { p, sub: prof.sub, name: prof.name, redirect: st.redirect };
+      return res.redirect('/auth/complete');
+    }
+    const gift = r.created && coupons.newMemberOffers(r.user.customerId)[0];
+    loginAs(req, res, r.user, st.redirect, r.created ? (gift ? `歡迎加入！送您新會員禮：結帳輸入「${gift.code}」${coupons.describe(gift)}，${gift.window.deadline} 前有效` : '歡迎加入！') : `${r.user.name} 您好，已用 ${name} 登入`);
+  })
+);
+// LINE 沒有提供 Email 時，請顧客補填
+app.get('/auth/complete', (req, res) => {
+  const pd = req.session.oauthPending;
+  if (!pd) return res.redirect('/web/login');
+  res.render('pages/social-email', { title: '補填 Email', provider: oauth.PROVIDERS[pd.p].name, name: pd.name, email: '', error: null });
+});
+app.post('/auth/complete', (req, res) => {
+  const pd = req.session.oauthPending;
+  if (!pd) return res.redirect('/web/login');
+  const r = oauth.completeWithEmail(pd.p, pd, req.body.email);
+  if (r.error) return res.status(400).render('pages/social-email', { title: '補填 Email', provider: oauth.PROVIDERS[pd.p].name, name: pd.name, email: req.body.email, error: r.error, exists: r.exists });
+  delete req.session.oauthPending;
+  const gift = r.created && coupons.newMemberOffers(r.user.customerId)[0];
+  loginAs(req, res, r.user, pd.redirect || '/my', gift ? `歡迎加入！送您新會員禮：結帳輸入「${gift.code}」${coupons.describe(gift)}，${gift.window.deadline} 前有效` : '歡迎加入！');
+});
+app.post('/my/social/:p/unlink', (req, res, next) => {
+  if (!req.session.user || !oauth.PROVIDERS[req.params.p]) return next();
+  flash(req, 'success', oauth.unlink(req.params.p, req.session.user.customerId).ok);
+  res.redirect('/my#social');
+});
+
 // ---------- 忘記密碼：寄重設連結（1 小時內有效、只能用一次） ----------
 const forgotTries = new Map();
 const resetHash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');

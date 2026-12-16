@@ -2,8 +2,29 @@
 <form method="post" class="settings">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <% groups.forEach(([gname, fields]) => { %>
-    <div class="card" id="<%= { 'Google 匯入': 'google' }[gname] || '' %>">
+    <div class="card" id="<%= { 'Google 匯入': 'google', '會員快速登入': 'social' }[gname] || '' %>">
       <h2><%= gname %></h2>
+      <% if (gname === '會員快速登入') { %>
+        <p class="small muted">填好其中一組，登入和註冊頁就會出現「使用 LINE 登入」或「使用 Google 登入」按鈕；兩組都空白就不顯示。</p>
+        <details class="help"><summary>怎麼申請 LINE Login？</summary>
+          <ol class="small">
+            <li>到 <a href="https://developers.line.biz/console/" target="_blank" rel="noopener">LINE Developers</a> 用公司的 LINE 帳號登入，建立 Provider（例如公司名稱）。</li>
+            <li>在 Provider 裡建立 <b>LINE Login</b> channel，App types 勾 <b>Web app</b>。</li>
+            <li>「LINE Login」分頁的 Callback URL 填：<code class="mono"><%= siteBase %>/auth/line/callback</code></li>
+            <li>「Basic settings」分頁：在「OpenID Connect → Email address permission」按 Apply 申請取得 Email（要上傳隱私權政策截圖）。沒申請的話，顧客第一次用 LINE 登入時要自己填 Email。</li>
+            <li>把 Basic settings 的 <b>Channel ID</b> 和 <b>Channel secret</b> 貼到下面，最後把 channel 狀態從 Developing 改成 <b>Published</b>。</li>
+          </ol>
+        </details>
+        <details class="help"><summary>怎麼申請 Google 登入？</summary>
+          <ol class="small">
+            <li>到 <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a>（可以和 Google 匯入用同一個專案）。</li>
+            <li>「API 和服務 → OAuth 同意畫面」：使用者類型選「外部」，填應用程式名稱、支援 Email、隱私權政策網址（<%= siteBase %>/privacy），發布狀態改成「正式版」。</li>
+            <li>「憑證 → 建立憑證 → OAuth 用戶端 ID」，類型選「網頁應用程式」，已授權的重新導向 URI 填：<code class="mono"><%= siteBase %>/auth/google/callback</code></li>
+            <li>把產生的 <b>用戶端 ID</b> 和 <b>用戶端密鑰</b> 貼到下面。</li>
+          </ol>
+        </details>
+        <p class="small muted">上面的網址取自「Email 通知 → 網站網址」，沒填時用目前瀏覽的網址。換網域後要回 LINE、Google 後台更新。</p>
+      <% } %>
       <% if (gname === 'Google 匯入') { %>
         <details class="help"><summary>怎麼取得 Google API 金鑰／服務帳戶？</summary>
           <ol class="small">

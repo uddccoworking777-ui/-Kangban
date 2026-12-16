@@ -98,6 +98,17 @@
         box.querySelector('[data-inv-cancel]').addEventListener('click', () => { form.reset(); sync(); open(false); });
       })();
       </script>
+      <% if (socialLogin.length) { const SOC = { line: ['LINE', 'line_sub'], google: ['Google', 'google_sub'] }; %>
+      <section class="social-profile" id="social">
+        <h3>快速登入</h3>
+        <% socialLogin.forEach((p) => { const on = customer && customer[SOC[p][1]]; %>
+        <div class="social-row"><span class="social-ico social-<%= p %>" aria-hidden="true"><%= p === 'line' ? 'L' : 'G' %></span><span><b><%= SOC[p][0] %></b><small class="muted"><%= on ? '已連結，可以直接用 ' + SOC[p][0] + ' 登入' : '尚未連結' %></small></span>
+          <% if (on) { %><form method="post" action="/my/social/<%= p %>/unlink"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link-btn" data-confirm="取消連結 <%= SOC[p][0] %>？之後要用 Email 和密碼登入（沒有密碼可以按「忘記密碼」設定）。">取消連結</button></form>
+          <% } else { %><a class="link-btn" href="/auth/<%= p %>?link=1">連結</a><% } %>
+        </div>
+        <% }) %>
+      </section>
+      <% } %>
       <a href="/web/session/logout" class="btn btn-ghost btn-block">登出</a>
     </aside>
   </div>

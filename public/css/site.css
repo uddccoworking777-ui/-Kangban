@@ -817,3 +817,25 @@ legend { padding: 0 .4em; font-weight: 700; }
 .rv-reply p { margin: 4px 0 0; }
 .card-rating { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #777; }
 .card-rating .stars { font-size: 13px; }
+
+/* ---------- 快速登入 LINE / Google ---------- */
+.social-btns { display: grid; gap: 10px; margin-bottom: 6px; }
+.social-btns p { margin: 2px 0 0; }
+.btn-social { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; text-decoration: none; }
+.btn-social.social-line { background: #06C755; border-color: #06C755; color: #fff; }
+.btn-social.social-line:hover { background: #05b34c; }
+.btn-social.social-google { background: #fff; border: 1px solid #dadce0; color: #3c4043; }
+.btn-social.social-google:hover { background: #f8f9fa; }
+.social-ico { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; font: 700 14px/1 system-ui, sans-serif; flex: none; }
+.btn-social.social-line .social-ico { background: #fff; color: #06C755; }
+.btn-social.social-google .social-ico { background: #4285F4; color: #fff; border-radius: 50%; }
+.or-line { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .85rem; margin: 14px 0; }
+.or-line::before, .or-line::after { content: ""; flex: 1; border-top: 1px solid var(--line, #e5e5e5); }
+.social-profile { margin: 18px 0; }
+.social-profile h3 { font-size: 1rem; margin: 0 0 8px; }
+.social-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line, #eee); }
+.social-row > span:nth-child(2) { flex: 1; display: grid; }
+.social-row form { margin: 0; }
+.social-row .social-ico.social-line { background: #06C755; color: #fff; }
+.social-row .social-ico.social-google { background: #4285F4; color: #fff; border-radius: 50%; }
+.social-row .link-btn { color: var(--brand, #2f6b4f); }

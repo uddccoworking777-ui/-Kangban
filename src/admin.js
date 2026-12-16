@@ -1011,13 +1011,17 @@ const SETTING_GROUPS = [
     ['ship_demo', '顧客端貨運模擬演示（出貨後約 1 分鐘跑完貨態；正式營運請關閉）', 'onoff'],
     ['customer_cancel', '顧客可自行取消訂單（出貨前）', 'onoff'], ['refund_days', '退款處理天數（工作天；退換貨政策頁也會用）', 'number'], ['delivery_days', '宅配到貨天數（例：1–2）'], ['low_stock_threshold', '低庫存提醒數量', 'number'],
   ]],
+  ['會員快速登入', [
+    ['oauth_line_id', 'LINE Login Channel ID'], ['oauth_line_secret', 'LINE Login Channel secret', 'password'],
+    ['oauth_google_id', 'Google 用戶端 ID（Client ID）'], ['oauth_google_secret', 'Google 用戶端密鑰（Client secret）', 'password'],
+  ]],
   ['Google 匯入', [
     ['google_api_key', 'Google API 金鑰（公開試算表用）', 'password'],
     ['google_service_account', '服務帳戶金鑰 JSON（私人試算表用，貼上 .json 檔全部內容）', 'secret'],
     ['google_sheet_url', '預設試算表網址'], ['google_sheet_range', '預設範圍（選填，例：商品!A1:M）'],
   ]],
 ];
-router.get('/settings', ownerOnly, (req, res) => res.render('admin/settings', { title: '商店設定', groups: SETTING_GROUPS, s: settings() }));
+router.get('/settings', ownerOnly, (req, res) => res.render('admin/settings', { title: '商店設定', groups: SETTING_GROUPS, s: settings(), siteBase: (settings().site_url || '').trim().replace(/\/+$/, '') || `${req.protocol}://${req.get('host')}` }));
 router.post('/settings', ownerOnly, (req, res) => {
   const vals = {};
   for (const [, fields] of SETTING_GROUPS) {

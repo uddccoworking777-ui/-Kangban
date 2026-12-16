@@ -119,6 +119,10 @@ function addColumn(table, col, def) {
 // 會員 Email 驗證：email_unverified = 1 表示註冊後還沒點驗證連結，不能登入（舊會員、後台建立的會員都是 0）
 addColumn('customers', 'email_unverified', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('customers', 'email_verified_at', 'TEXT');
+// LINE／Google 快速登入的帳號識別碼
+addColumn('customers', 'google_sub', 'TEXT');
+addColumn('customers', 'line_sub', 'TEXT');
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_google ON customers(google_sub) WHERE google_sub IS NOT NULL; CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_line ON customers(line_sub) WHERE line_sub IS NOT NULL;');
 addColumn('products', 'is_medical', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('products', 'license_holder', 'TEXT');
 addColumn('products', 'manufacturer', 'TEXT');
@@ -278,6 +282,10 @@ const DEFAULT_SETTINGS = {
   bank_info: '銀行：【銀行名稱與代碼】\n帳號：【帳號】\n戶名：【戶名】',
   low_stock_threshold: '5',
   review_moderation: '1', // 商品評價需要審核才公開
+  oauth_google_id: '',
+  oauth_google_secret: '',
+  oauth_line_id: '',
+  oauth_line_secret: '',
   announcement: '此網站目前為測試版本，商品資訊與內容僅供參考，正式上線後將以最新公告為準。',
   fda_lookup_url: 'https://info.fda.gov.tw/MLMS/H0001.aspx',
   hot_keywords: '護膝,護腰,助眠,運動襪,護腕',

@@ -3,6 +3,13 @@
   <div class="box">
     <h1 class="h2 center"><%= mode === 'login' ? '登入' : '註冊會員' %></h1>
     <% if (error) { %><div class="alert"><%= error %><% if (locals.verifyEmail) { %><br><a href="/web/verify?email=<%= encodeURIComponent(verifyEmail) %>" data-resend-verify>沒收到驗證信？重寄一封</a><% } %></div><% } %>
+    <% if (socialLogin.length) { %>
+    <div class="social-btns">
+      <% socialLogin.forEach((p) => { %><a class="btn btn-block btn-social social-<%= p %>" href="/auth/<%= p %>?redirect=<%= encodeURIComponent(redirect) %>" data-social="<%= p %>"><span class="social-ico" aria-hidden="true"><%= p === 'line' ? 'L' : 'G' %></span>使用 <%= p === 'line' ? 'LINE' : 'Google' %> <%= mode === 'login' ? '登入' : '註冊' %></a><% }) %>
+      <p class="small muted center"><%= mode === 'login' ? '第一次使用會自動建立會員帳號' : '一鍵註冊，不用設定密碼' %></p>
+    </div>
+    <div class="or-line"><span>或用 Email</span></div>
+    <% } %>
     <form method="post" action="/web/<%= mode %>">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <input type="hidden" name="redirect" value="<%= redirect %>">

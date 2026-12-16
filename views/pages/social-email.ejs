@@ -1,0 +1,15 @@
+<%- include('../partials/head') %>
+<div class="container page auth">
+  <div class="box">
+    <h1 class="h2 center">再一步就完成</h1>
+    <p class="muted small center"><%= provider %> 帳號<% if (name) { %>「<%= name %>」<% } %>沒有提供 Email。<br>請填一個常用的 Email，用來收訂單通知和發票。</p>
+    <% if (error) { %><div class="alert"><%= error %><% if (exists) { %><br><span class="small">請<a href="/web/login">用這個 Email 登入</a>後，到「會員中心 → 快速登入」連結 <%= provider %>；忘記密碼可以<a href="/web/forgot">重設密碼</a>。</span><% } %></div><% } %>
+    <form method="post" action="/auth/complete">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label>Email<input type="email" name="email" value="<%= email || '' %>" required autocomplete="email"></label>
+      <button class="btn btn-primary btn-block">完成註冊</button>
+    </form>
+    <p class="center muted small"><a href="/web/login">取消，回到登入</a></p>
+  </div>
+</div>
+<%- include('../partials/foot') %>

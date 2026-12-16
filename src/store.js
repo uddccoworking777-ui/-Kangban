@@ -141,7 +141,9 @@ async function signup({ name, email, password, verify = false }) {
   const pending = verify ? 1 : 0;
   if (existing) {
     // 之前以訪客身分下單過（或註冊了還沒驗證）：開通帳號，驗證後歷史訂單會自動帶入
-    run("UPDATE customers SET name = ?, password = ?, email_unverified = ?, registered_at = datetime('now','localtime') WHERE id = ?", name, hashPassword(password), pending, existing.id);
+    // 還沒驗證的帳號被重新註冊：拿掉之前連結的 LINE／Google，避免填錯 Email 的人保留登入權
+    const clearSocial = existing.password && existing.email_unverified ? ', google_sub = NULL, line_sub = NULL' : '';
+    run(`UPDATE customers SET name = ?, password = ?, email_unverified = ?, registered_at = datetime('now','localtime')${clearSocial} WHERE id = ?`, name, hashPassword(password), pending, existing.id);
     return publicUser({ ...existing, name });
   }
   const r = run("INSERT INTO customers (name, email, password, email_unverified, registered_at) VALUES (?, ?, ?, ?, datetime('now','localtime'))", name, email, hashPassword(password), pending);
@@ -160,7 +162,7 @@ async function login(email, password) {
 }
 
 async function getCustomer(id) {
-  return get('SELECT id, name, email, phone, zip, city, street, inv_type, inv_carrier, inv_cert, inv_vat, inv_company, inv_donate FROM customers WHERE id = ?', id) || null;
+  return get('SELECT id, name, email, phone, zip, city, street, inv_type, inv_carrier, inv_cert, inv_vat, inv_company, inv_donate, google_sub, line_sub FROM customers WHERE id = ?', id) || null;
 }
 // 發票載具格式檢查；回傳 { vals, errors }（vals 只含填了且格式正確的欄位）
 const INV_TYPES = ['member', 'mobile', 'cert', 'company', 'donate'];
