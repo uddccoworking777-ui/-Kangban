@@ -56,7 +56,7 @@
       <tr><td><%= i.name %></td><td class="n"><%= i.qty %></td><td class="n"><%= i.price.toLocaleString('en-US') %></td><td class="n"><%= i.amount.toLocaleString('en-US') %></td><td></td></tr>
       <% }) %>
       <tr class="sum"><td colspan="3">銷售額合計</td><td class="n"><%= sales.toLocaleString('en-US') %></td><td></td></tr>
-      <tr class="sum"><td colspan="3">營業稅　應稅 <%= b2b ? 'V' : '' %>　零稅率　免稅</td><td class="n"><%= b2b ? tax.toLocaleString('en-US') : '' %></td><td></td></tr>
+      <tr class="sum"><td colspan="3">營業稅　應稅 V　零稅率　免稅</td><td class="n"><%= b2b ? tax.toLocaleString('en-US') : '' %></td><td></td></tr>
       <tr class="sum"><td colspan="3">總計</td><td class="n"><%= total.toLocaleString('en-US') %></td><td></td></tr>
     </tbody>
   </table>
