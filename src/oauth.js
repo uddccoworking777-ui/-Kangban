@@ -1,5 +1,5 @@
 // LINE／Google 快速登入（OAuth 2.0 + OpenID Connect）
-// 金鑰在後台「系統 → LINE／Google 登入」填寫；網址可用環境變數改成測試伺服器
+// 金鑰在後台「系統 → 登入」填寫；網址可用環境變數改成測試伺服器
 const crypto = require('crypto');
 const { get, run, settings, hashPassword } = require('./db');
 
