@@ -3,7 +3,7 @@
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <% groups.forEach(([gname, fields]) => { %>
     <div class="card" id="<%= { 'Google 匯入': 'google', '會員快速登入': 'social' }[gname] || '' %>">
-      <h2><%= gname %></h2>
+      <% if (!(gname === '會員快速登入' && groups.length === 1)) { %><h2><%= gname %></h2><% } %>
       <% if (gname === '會員快速登入') { %>
         <p class="small muted">填好其中一組，登入和註冊頁就會出現「使用 LINE 登入」或「使用 Google 登入」按鈕；兩組都空白就不顯示。</p>
         <details class="help"><summary>怎麼申請 LINE Login？</summary>

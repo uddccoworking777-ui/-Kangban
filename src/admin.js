@@ -1021,8 +1021,13 @@ const SETTING_GROUPS = [
     ['google_sheet_url', '預設試算表網址'], ['google_sheet_range', '預設範圍（選填，例：商品!A1:M）'],
   ]],
 ];
-router.get('/settings', ownerOnly, (req, res) => res.render('admin/settings', { title: '商店設定', groups: SETTING_GROUPS, s: settings(), siteBase: (settings().site_url || '').trim().replace(/\/+$/, '') || `${req.protocol}://${req.get('host')}` }));
-router.post('/settings', ownerOnly, (req, res) => {
+// 「LINE／Google 登入」在後台選單自成一頁，其他群組留在商店設定
+const SOCIAL_GROUP = '會員快速登入';
+const siteBaseOf = (req) => (settings().site_url || '').trim().replace(/\/+$/, '') || `${req.protocol}://${req.get('host')}`;
+router.get('/settings', ownerOnly, (req, res) => res.render('admin/settings', { title: '商店設定', groups: SETTING_GROUPS.filter(([g]) => g !== SOCIAL_GROUP), s: settings(), siteBase: siteBaseOf(req) }));
+router.get('/social-login', ownerOnly, (req, res) => res.render('admin/settings', { title: 'LINE／Google 登入', groups: SETTING_GROUPS.filter(([g]) => g === SOCIAL_GROUP), s: settings(), siteBase: siteBaseOf(req) }));
+router.post(['/settings', '/social-login'], ownerOnly, (req, res) => {
+  const back = req.path === '/social-login' ? '/admin/social-login' : '/admin/settings';
   const vals = {};
   for (const [, fields] of SETTING_GROUPS) {
     for (const [key, , type] of fields) {
@@ -1043,7 +1048,7 @@ router.post('/settings', ownerOnly, (req, res) => {
   saveSettings(vals);
   log(req, '更新設定', Object.keys(vals).filter((k) => !k.startsWith('google_api') && k !== 'google_service_account').join(', '));
   flash(req, 'success', '設定已儲存');
-  res.redirect('/admin/settings');
+  res.redirect(back);
 });
 router.post(
   '/settings/test-google',
