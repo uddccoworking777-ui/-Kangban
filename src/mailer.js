@@ -377,7 +377,7 @@ function notify(event, orderOrId, extra = {}) {
     const s = settings();
     if (!ev || !isOn(event, s)) return null;
     const o = loadOrder(orderOrId);
-    if (!o) return null;
+    if (!o || o.imported_at) return null; // 匯入的歷史訂單不寄信
     const to = ev.to === 'admin' ? adminEmail(s) : o.email;
     if (!validEmail(to)) return null;
     const m = BUILD[event](o, s, extra);

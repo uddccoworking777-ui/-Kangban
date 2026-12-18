@@ -169,6 +169,7 @@ addColumn('orders', 'invoice_error', 'TEXT');
 addColumn('orders', 'invoice_void_reason', 'TEXT');
 addColumn('orders', 'invoice_void_at', 'TEXT');
 addColumn('orders', 'invoice_upload', 'TEXT'); // 待上傳財政部：issue 開立／void 作廢／both 開立和作廢都還沒上傳；NULL 已上傳或不需上傳
+addColumn('orders', 'imported_at', 'TEXT'); // 從試算表匯入的歷史訂單：不扣庫存、不寄信、不開發票
 db.exec(`CREATE TABLE IF NOT EXISTS invoice_tracks (
   id INTEGER PRIMARY KEY AUTOINCREMENT, period TEXT NOT NULL, track TEXT NOT NULL,
   start_no INTEGER NOT NULL, end_no INTEGER NOT NULL, next_no INTEGER NOT NULL,
@@ -290,6 +291,7 @@ const DEFAULT_SETTINGS = {
   fda_lookup_url: 'https://info.fda.gov.tw/MLMS/H0001.aspx',
   hot_keywords: '護膝,護腰,助眠,運動襪,護腕',
   google_sheet_url: '',
+  order_sheet_url: '',
 };
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) run('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', k, v);
 // Google 匯入改成貼網址就能讀，舊的金鑰不再使用，直接刪掉

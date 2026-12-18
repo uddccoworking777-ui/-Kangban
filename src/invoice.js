@@ -243,6 +243,7 @@ function saveIssued(o, r, sim) {
 async function issue(orderId) {
   const o = loadOrder(orderId);
   if (!o) return { ok: false, error: '找不到訂單' };
+  if (o.imported_at) return { ok: false, error: '匯入的歷史訂單不在這裡開發票' };
   if (o.invoice_status === 'issued') return { ok: true, order: o };
   if (o.status === 'cancelled') return { ok: false, error: '訂單已取消，不開立發票' };
   if (!(o.total > 0)) return { ok: false, error: '訂單金額為 0，不需開立發票' };
@@ -325,7 +326,7 @@ function onEvent(orderId, event) {
     if (o.invoice_status === 'issued' && (o.invoice_sim || !isSimulate())) bg(() => voidInvoice(o.id, '訂單取消'));
     return;
   }
-  if (o.invoice_status === 'issued' || o.invoice_status === 'void' || o.status === 'cancelled') return;
+  if (o.imported_at || o.invoice_status === 'issued' || o.invoice_status === 'void' || o.status === 'cancelled') return;
   const on = issueOn();
   // 貨到付款要等出貨才開，付款完成那一刻還沒收到錢
   const want = on === 'paid' ? (o.payment_method === 'cod' ? 'shipped' : 'paid') : on;

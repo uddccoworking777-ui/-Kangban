@@ -1,0 +1,76 @@
+<%- include('_top', { title: '匯入／匯出' }) %>
+<div class="tabs"><a href="/admin/import">商品</a><a href="/admin/import/orders" class="on">訂單</a></div>
+<% if (error) { %><div class="flash flash-error"><%= error %></div><% } %>
+<% if (result) { %>
+  <div class="card ok-card">
+    <h2>匯入完成</h2>
+    <p>新增 <b><%= result.created %></b> 張、更新 <b><%= result.updated %></b> 張<% if (result.skipped) { %>、略過 <b><%= result.skipped %></b> 張（資料有誤）<% } %>訂單。<% if (result.newCustomers) { %>建立 <b><%= result.newCustomers %></b> 位新顧客。<% } %></p>
+    <p class="small muted">新顧客還沒有密碼。他們用同一個 Email 註冊、按「忘記密碼」或用 LINE／Google 登入後，就看得到這些訂單。</p>
+    <a href="/admin/orders" class="btn btn-primary">查看訂單</a>
+  </div>
+<% } %>
+
+<% if (plan) { const c = (a) => plan.filter((p) => p.action === a).length; const ST = { pending: '待處理', paid: '已付款', shipped: '已出貨', completed: '已完成', cancelled: '已取消' }; %>
+  <div class="card">
+    <div class="card-head"><h2>預覽：<%= source %></h2><span class="small">新增 <b><%= c('create') %></b> · 更新 <b><%= c('update') %></b> · <span class="neg">錯誤 <b><%= c('error') %></b></span></span></div>
+    <p class="muted small">同一個訂單編號的列會合成一張訂單。有錯誤的訂單會略過，其他照常匯入。<b>匯入的訂單不會扣庫存、不會寄信給顧客、不會開發票。</b>再匯入一次同樣的訂單編號，會用新的資料覆蓋。</p>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>列</th><th>動作</th><th>訂單編號</th><th>日期</th><th>顧客</th><th>商品</th><th class="r">金額</th><th>狀態</th></tr></thead>
+      <tbody><% plan.forEach((p) => { %>
+        <tr class="<%= p.action === 'error' ? 'row-err' : '' %>">
+          <td class="small"><%= p.rows.length > 1 ? p.rows[0] + '–' + p.rows[p.rows.length - 1] : p.rows[0] %></td>
+          <td><% if (p.action === 'error') { %><span class="tag tag-cancelled">錯誤：<%= p.errors.join('、') %></span><% } else { %><span class="tag <%= p.action === 'create' ? 'tag-paid' : 'tag-pending' %>"><%= p.action === 'create' ? '新增' : '更新' %></span><% } %>
+            <% if (p.warnings && p.warnings.length) { %><br><span class="small faint"><%= p.warnings.join('；') %></span><% } %></td>
+          <td><%= p.order_no %></td>
+          <td class="small"><%= String(p.date || '').slice(0, 16) %></td>
+          <td class="small"><%= p.customer_name %><% if (p.email) { %><br><span class="faint"><%= p.email %><%= p.customerId ? '（會員）' : '' %></span><% } %></td>
+          <td class="small"><% (p.items || []).forEach((i) => { %><div><%= i.name %> × <%= Number.isFinite(i.qty) ? i.qty : '?' %><% if (!i.productId) { %> <span class="faint" title="網站上找不到這個商品，訂單裡照樣保留名稱和價格">（未對應商品）</span><% } %></div><% }) %></td>
+          <td class="r"><%= Number.isFinite(p.total) ? money(p.total) : '' %></td>
+          <td class="small"><%= ST[p.status] || '' %></td>
+        </tr><% }) %>
+      </tbody>
+    </table></div>
+    <form method="post" action="/admin/import/orders/confirm" class="confirm-row">
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="token" value="<%= token %>">
+      <a href="/admin/import/orders" class="btn btn-ghost">取消</a>
+      <button class="btn btn-primary" <%= plan.every((p) => p.action === 'error') ? 'disabled' : '' %>>確認匯入</button>
+    </form>
+  </div>
+<% } %>
+
+<% if (!plan) { %>
+<div class="cols">
+  <form class="card" method="post" action="/admin/import/orders/google">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h2>從 Google 試算表匯入訂單</h2>
+    <ol class="small muted steps">
+      <li>在 Google 試算表右上角按「共用」，「一般存取權」改成「<b>知道連結的任何人</b>」（檢視者）。</li>
+      <li>複製瀏覽器網址列的網址，貼在下面。</li>
+    </ol>
+    <label>試算表網址<input name="sheet_url" value="<%= settings.order_sheet_url %>" placeholder="https://docs.google.com/spreadsheets/d/..." required></label>
+    <button class="btn btn-primary">讀取並預覽</button>
+  </form>
+  <div>
+    <form class="card" method="post" action="/admin/import/orders/csv?_csrf=<%= csrf %>" enctype="multipart/form-data">
+      <h2>或上傳 CSV 檔</h2>
+      <p class="muted small">舊網店匯出的訂單檔、Excel 都可以「另存為 CSV」。</p>
+      <input type="file" name="file" accept=".csv,text/csv" required>
+      <button class="btn">上傳並預覽</button>
+    </form>
+    <div class="card">
+      <h2>欄位格式</h2>
+      <p class="small">第一列是標題列，欄位順序不拘。<b>每一列是一個商品</b>，同一張訂單有好幾個商品就寫好幾列、訂單編號相同。必填：訂單編號、訂單日期、顧客姓名、商品名稱、單價。</p>
+      <p class="chips"><% header.forEach((h) => { %><span><%= h %></span><% }) %></p>
+      <ul class="small muted">
+        <li>訂單層級的欄位（日期、顧客、運費、訂單金額…）只要在第一列填就好</li>
+        <li>用 Email 連到會員；還不是會員的會自動建立顧客資料</li>
+        <li>用貨號（沒有就用名稱）對應網站上的商品，對不到也會保留商品名稱和價格</li>
+        <li>訂單狀態填「已完成、已出貨、已付款、待付款、已取消」等文字；留空當作已完成</li>
+        <li>常見平台的欄位名稱（訂單號碼、訂購人、收件人、實付金額…）也認得</li>
+      </ul>
+      <a href="/admin/import/orders/template.csv" class="btn btn-sm btn-ghost">下載範本 CSV</a>
+    </div>
+  </div>
+</div>
+<% } %>
+<%- include('_bottom') %>

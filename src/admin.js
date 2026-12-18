@@ -167,7 +167,7 @@ router.use((req, res, next) => {
   req.session.admin = { id: u.id, name: u.name, role: u.role };
   res.locals.admin = req.session.admin;
   res.locals.badge = {
-    orders: get("SELECT COUNT(*) AS n FROM orders WHERE status IN ('pending','paid')").n,
+    orders: get("SELECT COUNT(*) AS n FROM orders WHERE status IN ('pending','paid') AND imported_at IS NULL").n,
     messages: get("SELECT COUNT(*) AS n FROM messages WHERE status = 'new'").n,
     reviews: require('./reviews').pendingCount(),
   };
@@ -357,7 +357,7 @@ function changeOrder(req, o, { status = o.status, payment = o.payment_status, tr
       restoreOrder(o.id, o.coupon_code);
       run("UPDATE orders SET cancelled_at = datetime('now','localtime'), cancelled_by = 'admin', cancel_reason = ? WHERE id = ?", cancelReason || '商家取消', o.id);
     } else if (o.status === 'cancelled' && status !== 'cancelled') {
-      for (const i of all('SELECT product_id, qty FROM order_items WHERE order_id = ?', o.id)) run('UPDATE products SET stock = stock - CASE WHEN track_stock = 1 THEN ? ELSE 0 END, sold_count = sold_count + ? WHERE id = ?', i.qty, i.qty, i.product_id);
+      if (!o.imported_at) for (const i of all('SELECT product_id, qty FROM order_items WHERE order_id = ?', o.id)) run('UPDATE products SET stock = stock - CASE WHEN track_stock = 1 THEN ? ELSE 0 END, sold_count = sold_count + ? WHERE id = ?', i.qty, i.qty, i.product_id);
       coupons.reuse(o.coupon_code);
     }
     run(
@@ -984,6 +984,52 @@ router.post('/import/confirm', (req, res) => {
   });
   log(req, '匯入商品', `${pv.source}：新增 ${result.created}、更新 ${result.updated}、略過 ${result.skipped}${result.unpublished ? `、下架 ${result.unpublished}` : ''}`);
   renderImport(res, { result });
+});
+
+// ---------- 匯入歷史訂單 ----------
+const orderImport = require('./orderImport');
+const renderOrderImport = (res, extra = {}) => res.render('admin/import-orders', { title: '匯入／匯出', plan: null, token: null, error: null, result: null, source: '', header: orderImport.TEMPLATE_HEADER, ...extra });
+function orderPreview(req, res, rows, source) {
+  const plan = orderImport.plan(rows);
+  const token = crypto.randomBytes(12).toString('hex');
+  previews.set(token, { orders: plan, source, at: Date.now(), admin: req.session.admin.id });
+  renderOrderImport(res, { plan, token, source });
+}
+router.get('/import/orders', (req, res) => renderOrderImport(res));
+router.get('/import/orders/template.csv', (req, res) => {
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="order-template.csv"');
+  res.send(google.toCsv([orderImport.TEMPLATE_HEADER, ...orderImport.TEMPLATE_ROWS]));
+});
+router.post(
+  '/import/orders/google',
+  ah(async (req, res) => {
+    const sheetUrl = String(req.body.sheet_url || '').trim();
+    try {
+      const rows = await google.fetchSheet({ sheetUrl });
+      saveSettings({ order_sheet_url: sheetUrl });
+      orderPreview(req, res, rows, 'Google 試算表');
+    } catch (e) {
+      renderOrderImport(res.status(400), { error: e.message });
+    }
+  })
+);
+router.post('/import/orders/csv', csvUpload.single('file'), (req, res) => {
+  try {
+    if (!req.file) throw new Error('請選擇 CSV 檔案');
+    orderPreview(req, res, google.parseCsv(req.file.buffer.toString('utf8')), 'CSV 檔案');
+  } catch (e) {
+    renderOrderImport(res.status(400), { error: e.message });
+  }
+});
+router.post('/import/orders/confirm', (req, res) => {
+  const pv = previews.get(req.body.token);
+  if (!pv || !pv.orders || pv.admin !== req.session.admin.id) return renderOrderImport(res.status(400), { error: '預覽已過期，請重新讀取' });
+  previews.delete(req.body.token);
+  // 預覽到確認之間資料可能變了（例如有新訂單用了同一個編號），重新檢查一次
+  const result = orderImport.apply(pv.orders.map((o) => (o.action !== 'error' && !o.existingId && get('SELECT id FROM orders WHERE name = ?', o.order_no) ? { ...o, action: 'error' } : o)));
+  log(req, '匯入訂單', `${pv.source}：新增 ${result.created}、更新 ${result.updated}、略過 ${result.skipped}、新顧客 ${result.newCustomers}`);
+  renderOrderImport(res, { result });
 });
 
 // ---------- 設定 ----------

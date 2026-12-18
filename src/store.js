@@ -317,7 +317,9 @@ function canCustomerCancel(o) {
 
 // 加回庫存、釋放折價券（後台取消也用這支）
 function restoreOrder(orderId, couponCode) {
-  for (const i of all('SELECT product_id, qty FROM order_items WHERE order_id = ?', orderId))
+  // 匯入的歷史訂單當初沒有扣庫存，取消時也不加回
+  if (!get('SELECT imported_at FROM orders WHERE id = ?', orderId)?.imported_at)
+    for (const i of all('SELECT product_id, qty FROM order_items WHERE order_id = ?', orderId))
     run('UPDATE products SET stock = stock + CASE WHEN track_stock = 1 THEN ? ELSE 0 END, sold_count = MAX(0, sold_count - ?) WHERE id = ?', i.qty, i.qty, i.product_id);
   coupons.release(couponCode);
 }

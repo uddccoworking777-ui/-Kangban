@@ -1,4 +1,5 @@
 <%- include('_top', { title: '匯入／匯出' }) %>
+<div class="tabs"><a href="/admin/import" class="on">商品</a><a href="/admin/import/orders">訂單</a></div>
 <% if (error) { %><div class="flash flash-error"><%= error %></div><% } %>
 <% if (result) { %>
   <div class="card ok-card">

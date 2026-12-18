@@ -120,9 +120,16 @@
         <dt>發票</dt><dd><%= INVOICES[o.invoice_type] %><% if (o.vat) { %><br>統編 <%= o.vat %> <%= o.company_name %><% } %><% if (o.invoice_detail) { %><br><%= o.invoice_detail %><% } %></dd>
         <% if (o.tracking_number) { const tk2 = trackInfo(o); %><dt>物流單號</dt><dd><%= tk2.carrier ? tk2.carrier + '・' : '' %><%= o.tracking_number %><% if (tk2.url) { %><br><a class="small" href="<%= tk2.url %>" target="_blank" rel="noopener">查詢貨態 ↗</a><% } %></dd><% } %>
         <% if (o.received_at) { %><dt>收貨</dt><dd><span class="lbl lbl-ok">顧客已確認收到</span><br><span class="small faint"><%= o.received_at %></span></dd><% } %>
+        <% if (o.imported_at) { %><dt>來源</dt><dd><span class="lbl">匯入的歷史訂單</span> <span class="small faint"><%= String(o.imported_at).slice(0, 16) %> 匯入</span></dd><% } %>
         <% if (o.source) { %><dt>來源</dt><dd><span class="lbl lbl-ok">從 <%= o.source %> 點進來</span></dd><% } %>
       </dl>
     </div>
+    <% if (o.imported_at) { %>
+    <div class="card inv-card">
+      <h2>電子發票 <span class="lbl">歷史訂單</span></h2>
+      <p class="small muted">這張是匯入的歷史訂單，發票在原平台開立，這裡不會再開發票、不會扣庫存。<% if (o.invoice_detail) { %><br><%= o.invoice_detail %><% } %></p>
+    </div>
+    <% } else { %>
     <div class="card inv-card">
       <h2>電子發票 <% if (o.invoice_status === 'issued') { %><span class="lbl lbl-ok">已開立</span><% } else if (o.invoice_status === 'void') { %><span class="lbl">已作廢</span><% } else if (o.invoice_status === 'failed') { %><span class="lbl lbl-bad">開立失敗</span><% } else { %><span class="lbl">未開立</span><% } %><% if (o.invoice_sim && o.invoice_no) { %> <span class="lbl lbl-warn">模擬</span><% } %></h2>
       <% if (o.invoice_no && o.invoice_status !== 'failed') { %>
@@ -147,6 +154,7 @@
         </form>
       <% } %>
     </div>
+    <% } %>
     <form class="card" method="post" action="/admin/orders/<%= o.id %>">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <h2>內部備註</h2>
