@@ -289,12 +289,11 @@ const DEFAULT_SETTINGS = {
   announcement: '此網站目前為測試版本，商品資訊與內容僅供參考，正式上線後將以最新公告為準。',
   fda_lookup_url: 'https://info.fda.gov.tw/MLMS/H0001.aspx',
   hot_keywords: '護膝,護腰,助眠,運動襪,護腕',
-  google_api_key: '',
-  google_service_account: '',
   google_sheet_url: '',
-  google_sheet_range: '',
 };
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) run('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', k, v);
+// Google 匯入改成貼網址就能讀，舊的金鑰不再使用，直接刪掉
+run("DELETE FROM settings WHERE key IN ('google_api_key', 'google_service_account', 'google_sheet_range')");
 // 舊版物流帳號另外存在 lg_*；現在付款和物流共用 ecpay_*，付款沒填時把物流那組搬過來
 {
   const val = (k) => (get('SELECT value FROM settings WHERE key = ?', k) || {}).value || '';

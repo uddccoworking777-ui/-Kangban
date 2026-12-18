@@ -882,14 +882,6 @@ function renderImport(res, extra = {}) {
     token: null,
     error: null,
     result: null,
-    googleReady: Boolean(s.google_api_key || s.google_service_account),
-    serviceEmail: (() => {
-      try {
-        return JSON.parse(s.google_service_account || '{}').client_email || '';
-      } catch {
-        return '';
-      }
-    })(),
     header: google.TEMPLATE_HEADER,
     ...extra,
   });
@@ -914,12 +906,10 @@ function storePreview(req, res, items, source) {
 router.post(
   '/import/google',
   ah(async (req, res) => {
-    const s = settings();
-    const sheetUrl = req.body.sheet_url || s.google_sheet_url;
-    const range = req.body.range ?? s.google_sheet_range;
-    saveSettings({ google_sheet_url: sheetUrl, google_sheet_range: range || '' });
+    const sheetUrl = String(req.body.sheet_url || '').trim();
     try {
-      const rows = await google.fetchSheet({ sheetUrl, range, apiKey: s.google_api_key, serviceAccount: s.google_service_account || null });
+      const rows = await google.fetchSheet({ sheetUrl });
+      saveSettings({ google_sheet_url: sheetUrl }); // 讀得到才記住，下次自動帶入
       storePreview(req, res, google.rowsToProducts(rows), 'Google 試算表');
     } catch (e) {
       renderImport(res.status(400), { error: e.message });
@@ -1015,11 +1005,6 @@ const SETTING_GROUPS = [
     ['oauth_line_id', 'LINE Login Channel ID'], ['oauth_line_secret', 'LINE Login Channel secret', 'password'],
     ['oauth_google_id', 'Google 用戶端 ID（Client ID）'], ['oauth_google_secret', 'Google 用戶端密鑰（Client secret）', 'password'],
   ]],
-  ['Google 匯入', [
-    ['google_api_key', 'Google API 金鑰（公開試算表用）', 'password'],
-    ['google_service_account', '服務帳戶金鑰 JSON（私人試算表用，貼上 .json 檔全部內容）', 'secret'],
-    ['google_sheet_url', '預設試算表網址'], ['google_sheet_range', '預設範圍（選填，例：商品!A1:M）'],
-  ]],
 ];
 // 「LINE／Google 登入」在後台選單自成一頁，其他群組留在商店設定
 const SOCIAL_GROUP = '會員快速登入';
@@ -1036,34 +1021,12 @@ router.post(['/settings', '/social-login'], ownerOnly, (req, res) => {
       vals[key] = req.body[key];
     }
   }
-  if (vals.google_service_account) {
-    try {
-      const j = JSON.parse(vals.google_service_account);
-      if (!j.client_email || !j.private_key) throw new Error();
-    } catch {
-      flash(req, 'error', '服務帳戶金鑰格式不正確：請貼上從 Google Cloud 下載的 .json 檔完整內容');
-      return res.redirect('/admin/settings#google');
-    }
-  }
   saveSettings(vals);
-  log(req, '更新設定', Object.keys(vals).filter((k) => !k.startsWith('google_api') && k !== 'google_service_account').join(', '));
+  log(req, '更新設定', Object.keys(vals).join(', '));
   flash(req, 'success', '設定已儲存');
   res.redirect(back);
 });
-router.post(
-  '/settings/test-google',
-  ownerOnly,
-  ah(async (req, res) => {
-    const s = settings();
-    try {
-      const rows = await google.fetchSheet({ sheetUrl: s.google_sheet_url, range: s.google_sheet_range, apiKey: s.google_api_key, serviceAccount: s.google_service_account || null });
-      flash(req, 'success', `連線成功！讀到 ${rows.length} 列（含標題列）`);
-    } catch (e) {
-      flash(req, 'error', e.message);
-    }
-    res.redirect('/admin/settings#google');
-  })
-);
+
 
 // ---------- 會員等級 ----------
 router.get('/members', (req, res) => {

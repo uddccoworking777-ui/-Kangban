@@ -1,8 +1,5 @@
-// Google 試算表匯入：支援「API 金鑰」（公開試算表）或「服務帳戶」（私人試算表）
-const crypto = require('crypto');
-
-const SHEETS = process.env.GOOGLE_SHEETS_BASE || 'https://sheets.googleapis.com/v4/spreadsheets';
-const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+// Google 試算表匯入：貼上網址就能讀（試算表要設成「知道連結的任何人都可以檢視」），不需要金鑰
+const DOCS = process.env.GOOGLE_DOCS_BASE || 'https://docs.google.com';
 
 function parseSheetUrl(url) {
   const s = String(url || '').trim();
@@ -12,73 +9,24 @@ function parseSheetUrl(url) {
   return { id, gid };
 }
 
-// ---- 服務帳戶：自己簽 JWT 換 access token（不需要安裝 googleapis 套件） ----
-let tokenCache = { key: null, token: null, exp: 0 };
-async function serviceAccountToken(json) {
-  let sa;
-  try {
-    sa = typeof json === 'string' ? JSON.parse(json) : json;
-  } catch {
-    throw new Error('服務帳戶金鑰不是有效的 JSON，請貼上下載的 .json 檔完整內容');
-  }
-  if (!sa.client_email || !sa.private_key) throw new Error('服務帳戶金鑰缺少 client_email 或 private_key');
-  if (tokenCache.key === sa.client_email && tokenCache.exp > Date.now() + 60_000) return tokenCache.token;
-  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  const now = Math.floor(Date.now() / 1000);
-  const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
-    iss: sa.client_email,
-    scope: SCOPE,
-    aud: sa.token_uri || 'https://oauth2.googleapis.com/token',
-    iat: now,
-    exp: now + 3600,
-  })}`;
-  const sig = crypto.sign('RSA-SHA256', Buffer.from(unsigned), sa.private_key).toString('base64url');
-  const res = await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${sig}` }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error('Google 服務帳戶驗證失敗：' + (data.error_description || data.error || res.status));
-  tokenCache = { key: sa.client_email, token: data.access_token, exp: Date.now() + data.expires_in * 1000 };
-  return data.access_token;
-}
-
-async function googleGet(url, { apiKey, serviceAccount }) {
-  const headers = {};
-  const u = new URL(url);
-  if (serviceAccount) headers.Authorization = 'Bearer ' + (await serviceAccountToken(serviceAccount));
-  else if (apiKey) u.searchParams.set('key', apiKey);
-  else throw new Error('尚未設定 Google API 金鑰或服務帳戶（請到「設定 → Google 匯入」填寫）');
-  const res = await fetch(u, { headers });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const msg = data.error?.message || `HTTP ${res.status}`;
-    if (res.status === 403 || res.status === 404) {
-      throw new Error(
-        `無法讀取試算表（${msg}）。` +
-          (serviceAccount ? '請確認已把試算表「共用」給服務帳戶的 Email。' : '使用 API 金鑰時，試算表需設為「知道連結的任何人都可以檢視」。')
-      );
-    }
-    throw new Error('Google API 錯誤：' + msg);
-  }
-  return data;
-}
-
-// 讀取試算表的值（二維陣列）
-async function fetchSheet({ sheetUrl, range, apiKey, serviceAccount }) {
+// 讀取試算表（網址裡的分頁；沒有就讀第一個分頁），回傳二維陣列
+async function fetchSheet({ sheetUrl }) {
   const { id, gid } = parseSheetUrl(sheetUrl);
   if (!id) throw new Error('試算表網址格式不正確，請貼上瀏覽器網址列的完整網址');
-  const auth = { apiKey, serviceAccount };
-  let r = String(range || '').trim();
-  if (!r) {
-    // 沒指定範圍：用網址裡的分頁（gid），否則用第一個分頁
-    const meta = await googleGet(`${SHEETS}/${id}?fields=properties.title,sheets.properties(sheetId,title)`, auth);
-    const sheet = (gid != null && meta.sheets.find((s) => String(s.properties.sheetId) === gid)) || meta.sheets[0];
-    r = `'${sheet.properties.title.replace(/'/g, "''")}'`;
+  const u = `${DOCS}/spreadsheets/d/${id}/export?format=csv${gid != null ? `&gid=${gid}` : ''}`;
+  const notShared = '讀不到這個試算表。請在 Google 試算表右上角按「共用」，把「一般存取權」改成「知道連結的任何人」（檢視者），再試一次。';
+  let res;
+  try {
+    res = await fetch(u, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
+  } catch {
+    throw new Error('連不上 Google，請稍後再試');
   }
-  const data = await googleGet(`${SHEETS}/${id}/values/${encodeURIComponent(r)}?valueRenderOption=FORMATTED_VALUE`, auth);
-  return data.values || [];
+  if (res.status === 401 || res.status === 403) throw new Error(notShared);
+  if (res.status === 404) throw new Error('找不到這個試算表，請確認網址是否正確');
+  if (!res.ok) throw new Error(`Google 回應錯誤（HTTP ${res.status}），請稍後再試`);
+  // 沒開放共用時，Google 會轉到登入頁（HTML）而不是 CSV
+  if (/text\/html/i.test(res.headers.get('content-type') || '')) throw new Error(notShared);
+  return parseCsv(await res.text());
 }
 
 // ---- 簡易 CSV 解析（支援引號、換行） ----

@@ -42,16 +42,12 @@
   <form class="card" method="post" action="/admin/import/google">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <h2>從 Google 試算表匯入</h2>
-    <% if (!googleReady) { %>
-      <div class="flash flash-error">尚未設定 Google API。<% if (admin.role === 'owner') { %><a href="/admin/settings#google">前往設定 →</a><% } else { %>請擁有者到「設定」填寫。<% } %></div>
-    <% } else if (serviceEmail) { %>
-      <p class="small">請先把試算表「共用」給：<code class="copy" title="點一下複製"><%= serviceEmail %></code>（檢視者即可）</p>
-    <% } else { %>
-      <p class="small muted">使用 API 金鑰：試算表需設為「知道連結的任何人都可以檢視」。</p>
-    <% } %>
+    <ol class="small muted steps">
+      <li>在 Google 試算表右上角按「共用」，「一般存取權」改成「<b>知道連結的任何人</b>」（檢視者）。</li>
+      <li>複製瀏覽器網址列的網址，貼在下面。有好幾個分頁的話，先切到商品那一頁再複製。</li>
+    </ol>
     <label>試算表網址<input name="sheet_url" value="<%= settings.google_sheet_url %>" placeholder="https://docs.google.com/spreadsheets/d/..." required></label>
-    <label>範圍（選填；留空 = 網址中的分頁或第一個分頁）<input name="range" value="<%= settings.google_sheet_range %>" placeholder="例：商品!A1:M"></label>
-    <button class="btn btn-primary" <%= googleReady ? '' : 'disabled' %>>讀取並預覽</button>
+    <button class="btn btn-primary">讀取並預覽</button>
   </form>
   <div>
     <form class="card" method="post" action="/admin/import/csv?_csrf=<%= csrf %>" enctype="multipart/form-data">

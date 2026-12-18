@@ -2,7 +2,7 @@
 <form method="post" class="settings">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <% groups.forEach(([gname, fields]) => { %>
-    <div class="card" id="<%= { 'Google 匯入': 'google', '會員快速登入': 'social' }[gname] || '' %>">
+    <div class="card" id="<%= { '會員快速登入': 'social' }[gname] || '' %>">
       <% if (!(gname === '會員快速登入' && groups.length === 1)) { %><h2><%= gname %></h2><% } %>
       <% if (gname === '會員快速登入') { %>
         <p class="small muted">填好其中一組，登入和註冊頁就會出現「使用 LINE 登入」或「使用 Google 登入」按鈕；兩組都空白就不顯示。</p>
@@ -17,24 +17,13 @@
         </details>
         <details class="help"><summary>怎麼申請 Google 登入？</summary>
           <ol class="small">
-            <li>到 <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a>（可以和 Google 匯入用同一個專案）。</li>
+            <li>到 <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a>。</li>
             <li>「API 和服務 → OAuth 同意畫面」：使用者類型選「外部」，填應用程式名稱、支援 Email、隱私權政策網址（<%= siteBase %>/privacy），發布狀態改成「正式版」。</li>
             <li>「憑證 → 建立憑證 → OAuth 用戶端 ID」，類型選「網頁應用程式」，已授權的重新導向 URI 填：<code class="mono"><%= siteBase %>/auth/google/callback</code></li>
             <li>把產生的 <b>用戶端 ID</b> 和 <b>用戶端密鑰</b> 貼到下面。</li>
           </ol>
         </details>
         <p class="small muted">上面的網址取自「Email 通知 → 網站網址」，沒填時用目前瀏覽的網址。換網域後要回 LINE、Google 後台更新。</p>
-      <% } %>
-      <% if (gname === 'Google 匯入') { %>
-        <details class="help"><summary>怎麼取得 Google API 金鑰／服務帳戶？</summary>
-          <ol class="small">
-            <li>到 <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a> 建立（或選擇）一個專案。</li>
-            <li>左側選單「API 和服務 → 程式庫」，搜尋 <b>Google Sheets API</b>，按「啟用」。</li>
-            <li><b>方法 A（簡單，試算表需公開檢視）：</b>「API 和服務 → 憑證 → 建立憑證 → API 金鑰」，複製金鑰貼到下方。建議在金鑰設定中「限制 API」只允許 Google Sheets API。試算表右上「共用」→「知道連結的任何人」→「檢視者」。</li>
-            <li><b>方法 B（推薦，試算表保持私人）：</b>「憑證 → 建立憑證 → 服務帳戶」，建立後進入該服務帳戶 →「金鑰」→「新增金鑰 → JSON」，會下載一個 .json 檔。用記事本打開，把全部內容貼到下方。然後在試算表按「共用」，把服務帳戶的 Email（xxx@xxx.iam.gserviceaccount.com）加為「檢視者」。</li>
-            <li>兩種都填時，優先使用服務帳戶。</li>
-          </ol>
-        </details>
       <% } %>
       <div class="grid2">
         <% fields.forEach(([key, label, type, opts]) => { const v = s[key] || ''; %>
@@ -48,7 +37,6 @@
           </label>
         <% }) %>
       </div>
-      <% if (gname === 'Google 匯入') { %><button class="btn btn-sm btn-ghost" formaction="/admin/settings/test-google" <%= s.google_api_key || s.google_service_account ? '' : 'disabled' %>>測試連線（用已儲存的設定）</button><% } %>
     </div>
   <% }) %>
   <div class="sticky-save"><button class="btn btn-primary">儲存設定</button></div>
