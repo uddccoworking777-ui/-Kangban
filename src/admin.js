@@ -1232,6 +1232,9 @@ router.get('/payments', ownerOnly, (req, res) => {
     invPeriodNow: invoice.periodOf(new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)),
     invPeriodLabel: invoice.periodLabel,
     invPendingUpload: get("SELECT COUNT(*) AS n FROM orders WHERE invoice_upload IS NOT NULL AND invoice_sim = 0").n,
+    tk: turnkey.summary(),
+    TK_KINDS: turnkey.KINDS,
+    TK_STATUS: turnkey.STATUS,
     invReady: invoice.hasAccount(),
     invStage: !invoice.isSelf() && Boolean(invoice.config()?.stage),
     invIssueOn: invoice.issueOn(),
@@ -1296,11 +1299,17 @@ function saveLogistics(req, b) {
 }
 function saveInvoice(req, b) {
   const vals = {};
+  const problems0 = [];
   for (const k of ['invoice_hash_key', 'invoice_hash_iv']) if (k in b && b[k] !== '__KEEP__') vals[k] = String(b[k] || '').trim();
   vals.invoice_issue_on = invoice.ISSUE_ON[b.invoice_issue_on] ? b.invoice_issue_on : 'paid';
   vals.invoice_love_name = String(b.invoice_love_name || '').trim().slice(0, 40);
+  if ('invoice_member_carrier' in b) {
+    const mc = String(b.invoice_member_carrier || '').trim().toUpperCase();
+    if (mc && !/^[A-Z0-9]{6}$/.test(mc)) problems0.push('會員載具類別號碼是 6 碼英數字');
+    else vals.invoice_member_carrier = mc;
+  }
   const love = String(b.invoice_love_code || '').trim();
-  const problems = [];
+  const problems = problems0;
   if (love && !/^\d{3,7}$/.test(love)) problems.push('捐贈碼為 3–7 位數字');
   else vals.invoice_love_code = love;
   vals.invoice_mode = b.invoice_mode === 'live' ? 'live' : 'simulate';
@@ -1321,6 +1330,32 @@ function saveInvoice(req, b) {
   if (problems.length) return { error: `電子發票：${problems.join('、')}${blocked ? '，所以仍維持「模擬」，填好後再切到「啟用」' : ''}。` };
   return { ok: was !== vals.invoice_mode ? (vals.invoice_mode === 'live' ? (invoice.isSelf() ? '已啟用電子發票：之後會用登記的字軌開立正式發票' : invoice.config()?.stage ? '已啟用電子發票（綠界測試環境，不是正式發票）' : '已啟用電子發票：之後會透過綠界開立') : '已切換為模擬發票') : '' };
 }
+// ---------- Turnkey 同步程式 ----------
+const turnkey = require('./turnkey');
+// 下載同步程式：每次下載都產生新金鑰（舊的同步程式就不能用了）
+router.get('/turnkey/kangban-turnkey.ps1', ownerOnly, (req, res) => {
+  const script = turnkey.agentScript(siteBaseOf(req), turnkey.newToken());
+  log(req, '下載 Turnkey 同步程式', '產生新的連線金鑰');
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="kangban-turnkey.ps1"');
+  res.send(script);
+});
+router.get('/turnkey/install.cmd', ownerOnly, (req, res) => {
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="install.cmd"');
+  res.send(turnkey.installCmd());
+});
+router.get('/turnkey/:id.xml', ownerOnly, (req, res, next) => {
+  const q = get('SELECT * FROM turnkey_queue WHERE id = ?', Number(req.params.id));
+  if (!q || !q.xml) return next();
+  res.type('application/xml').send(q.xml);
+});
+router.post('/turnkey/:id/retry', ownerOnly, (req, res) => {
+  const r = turnkey.retry(req.params.id);
+  if (r.ok) log(req, '重送 Turnkey', r.ok);
+  flash(req, r.ok ? 'success' : 'error', r.ok || r.error);
+  res.redirect('/admin/payments#turnkey');
+});
 router.post('/payments', ownerOnly, (req, res) => {
   const results = [savePayments(req, req.body), saveLogistics(req, req.body), saveInvoice(req, req.body)];
   const errors = results.map((r) => r.error).filter(Boolean);

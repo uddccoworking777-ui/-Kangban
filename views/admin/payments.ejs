@@ -191,9 +191,46 @@
     <p class="small muted" style="margin-top:8px">證明聯上的賣方名稱、統一編號、地址取自「商店設定」。</p>
   </div>
 
-  <div class="card">
-    <h2>上傳財政部 <span class="small <%= invPendingUpload ? 'bad-text' : 'ok' %>">待上傳 <%= invPendingUpload %> 筆</span></h2>
-    <p class="small muted">正式發票要在開立後 48 小時內上傳財政部（透過 Turnkey）。網站已記錄每張發票待上傳的開立／作廢資料；Turnkey 上傳檔（MIG F0401／F0501）在拿到財政部規格書後接上。</p>
+  <div class="card" id="turnkey">
+    <h2>上傳財政部（Turnkey）
+      <% if (tk.counts.error) { %><span class="small bad-text">失敗 <%= tk.counts.error %> 筆</span><% } %>
+      <span class="small <%= (tk.counts.queued || 0) + (tk.counts.sent || 0) ? 'hint-warn' : 'ok' %>">待上傳 <%= (tk.counts.queued || 0) + (tk.counts.sent || 0) %> 筆</span>
+    </h2>
+    <p class="small muted">正式發票要在開立後 <b>48 小時內</b>上傳財政部。網站會產生上傳檔（MIG 4.1：開立 F0401、作廢 F0501），公司電腦上的「同步程式」每 5 分鐘來拿，放進 Turnkey 上傳，再把結果回報到這裡。模擬發票不會上傳。</p>
+    <% if (tk.late) { %><p class="small bad-text">有 <%= tk.late %> 筆開立超過 36 小時還沒上傳，快超過 48 小時期限了，請確認公司電腦和 Turnkey 有開著。</p><% } %>
+    <div class="tk-status">
+      <div><span class="small muted">同步程式</span><b><%= tk.lastSeen ? '最後連線 ' + tk.lastSeen.slice(5, 16) : tk.hasToken ? '已下載，還沒連線' : '還沒安裝' %></b><% if (tk.agent) { %><span class="small faint"><%= tk.agent %></span><% } %></div>
+      <div class="tk-actions">
+        <a class="btn btn-sm" href="/admin/turnkey/kangban-turnkey.ps1" <% if (tk.hasToken) { %>data-confirm="重新下載會換一把新的連線金鑰，舊的同步程式就不能用了，要把新檔案覆蓋到電腦上。確定？"<% } %>>下載同步程式</a>
+        <a class="btn btn-sm btn-ghost" href="/admin/turnkey/install.cmd">下載 install.cmd</a>
+      </div>
+    </div>
+    <details class="help"><summary>怎麼安裝到公司電腦？</summary>
+      <ol class="small">
+        <li>電腦上先裝好 Turnkey（預設資料夾 <code>C:\EINVTurnkey</code>）。</li>
+        <li>按上面兩個按鈕，把 <code>kangban-turnkey.ps1</code> 和 <code>install.cmd</code> 下載到同一個資料夾，例如 <code>C:\康伴同步</code>。</li>
+        <li>按兩下 <code>install.cmd</code>，看到「連線成功」就好了。之後每 5 分鐘自動同步，電腦開著就會跑。</li>
+        <li>這裡的「最後連線」時間會更新；超過 1 天沒連線，請檢查電腦。</li>
+      </ol>
+      <p class="small muted">Turnkey 裝在別的資料夾的話，用記事本打開 <code>kangban-turnkey.ps1</code>，改 <code>TurnkeyDir</code> 那一行。</p>
+    </details>
+    <label class="tk-carrier">會員載具類別號碼<span class="hint">顧客選「會員載具」的發票要用。向財政部申請「載具類別號碼」後填這裡（6 碼）；沒填的話，會員載具的發票會卡在「上傳失敗」。</span><input name="invoice_member_carrier" value="<%= s.invoice_member_carrier %>" maxlength="6" placeholder="例如 EJ0001" style="text-transform:uppercase"></label>
+    <% if (tk.recent.length) { %>
+    <div class="table-wrap"><table class="table tk-table">
+      <thead><tr><th>發票號碼</th><th>訂單</th><th>類型</th><th>狀態</th><th>時間</th><th></th></tr></thead>
+      <tbody><% tk.recent.forEach((q) => { %>
+        <tr>
+          <td class="mono"><%= q.invoice_no %></td>
+          <td><a href="/admin/orders/<%= q.order_id %>"><%= q.order_name %></a></td>
+          <td><%= TK_KINDS[q.kind] %></td>
+          <td><span class="lbl <%= q.status === 'done' ? 'lbl-ok' : q.status === 'error' ? 'lbl-bad' : '' %>"><%= TK_STATUS[q.status] %></span><% if (q.error) { %><br><span class="small bad-text"><%= q.error %></span><% } %></td>
+          <td class="small nowrap"><%= String(q.done_at || q.sent_at || q.created_at).slice(5, 16) %></td>
+          <td class="nowrap"><% if (q.xml) { %><a class="small" href="/admin/turnkey/<%= q.id %>.xml" target="_blank">XML</a><% } %>
+            <% if (q.status === 'error' || q.status === 'sent') { %><button class="btn btn-sm" form="tk-retry" formaction="/admin/turnkey/<%= q.id %>/retry" <% if (q.status === 'sent') { %>data-confirm="已經交給 Turnkey，確定要重送？只有確定 Turnkey 沒收到時才重送。"<% } %>>重送</button><% } %></td>
+        </tr><% }) %>
+      </tbody>
+    </table></div>
+    <% } %>
   </div>
   <% } else { %>
   <div class="card pay-mode <%= invMode === 'live' ? 'is-live' : '' %>" data-mode-card data-on="儲存後，發票會透過綠界開立並上傳財政部。" data-off="發票只在網站內模擬開立（號碼 ZZ 開頭），不是正式發票，也不會上傳財政部。" data-confirm-on="確定要「啟用」電子發票？儲存後會透過綠界開立正式發票。" data-skip-confirm-test="1">
@@ -253,6 +290,7 @@
   <div class="sticky-save"><button class="btn btn-primary">儲存</button></div>
 </form>
 <form method="post" action="/admin/invoice/tracks" id="track-form"><input type="hidden" name="_csrf" value="<%= csrf %>"></form>
+<form method="post" id="tk-retry"><input type="hidden" name="_csrf" value="<%= csrf %>"></form>
 <script>
 (() => {
   // 每個區塊各自的「模擬／啟用」開關

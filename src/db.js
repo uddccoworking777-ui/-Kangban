@@ -96,6 +96,11 @@ CREATE TABLE IF NOT EXISTS reviews (
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')), updated_at TEXT);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_mine ON reviews(product_id, customer_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(product_id, status);
+CREATE TABLE IF NOT EXISTS turnkey_queue (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, kind TEXT NOT NULL, invoice_no TEXT NOT NULL, filename TEXT NOT NULL,
+  xml TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued', error TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')), sent_at TEXT, done_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_turnkey_queue_status ON turnkey_queue(status);
 CREATE TABLE IF NOT EXISTS email_verifications (
   token_hash TEXT PRIMARY KEY, customer_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, redirect TEXT);
 CREATE TABLE IF NOT EXISTS coupons (
@@ -280,6 +285,10 @@ const DEFAULT_SETTINGS = {
   invoice_hash_iv: '',
   invoice_love_code: '',
   invoice_love_name: '',
+  invoice_member_carrier: '', // 會員載具類別號碼（向財政部申請）
+  turnkey_token_hash: '',
+  turnkey_last_seen: '',
+  turnkey_agent: '',
   bank_info: '銀行：【銀行名稱與代碼】\n帳號：【帳號】\n戶名：【戶名】',
   low_stock_threshold: '5',
   review_moderation: '1', // 商品評價需要審核才公開

@@ -236,6 +236,7 @@ function saveIssued(o, r, sim) {
     r.InvoiceNo, r.InvoiceDate, r.RandomNumber || '', sim ? 1 : 0, !sim && isSelf() ? 'issue' : null, o.id
   );
   sysLog(o, `開立發票 ${r.InvoiceNo}${sim ? '（模擬，不是真的發票）' : ''}`);
+  if (!sim && isSelf()) require('./turnkey').enqueue(o.id, 'F0401');
   require('./mailer').notify('invoice_issued', o.id);
 }
 
@@ -303,6 +304,7 @@ async function voidInvoice(orderId, reason = '訂單取消') {
   // 自行開立的正式發票：記下要上傳財政部的作廢訊息
   const upload = !o.invoice_sim && isSelf() ? (o.invoice_upload === 'issue' ? 'both' : 'void') : o.invoice_upload;
   run("UPDATE orders SET invoice_status = 'void', invoice_void_reason = ?, invoice_void_at = ?, invoice_error = NULL, invoice_seq = invoice_seq + 1, invoice_upload = ? WHERE id = ?", reason, twNow(), upload, o.id);
+  if (!o.invoice_sim && isSelf()) require('./turnkey').enqueue(o.id, 'F0501');
   sysLog(o, `作廢發票 ${o.invoice_no}（${reason}）`);
   return { ok: true, order: loadOrder(o.id) };
 }

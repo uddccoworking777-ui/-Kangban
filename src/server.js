@@ -76,6 +76,8 @@ app.use(express.json({ limit: '2mb' }));
 app.use(payments.router);
 // 綠界物流：電子地圖回傳、貨態通知（不經過 CSRF，用 token／CheckMacValue 驗證）
 app.use(logistics.router);
+// Turnkey 同步程式（公司電腦）來拿發票 XML、回報結果；用金鑰驗證，不建 session
+app.use('/api/turnkey', require('./turnkey').router);
 app.use(
   session({
     store: new SqliteStore(),
