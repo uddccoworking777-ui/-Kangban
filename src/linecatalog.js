@@ -56,10 +56,10 @@ async function jpeg(src) {
 }
 
 // ---------- 按鈕 ----------
-const pb = (label, data, style = "primary") => ({ type: "button", style, height: "sm", ...(style === "primary" ? { color: BRAND } : {}), action: { type: "postback", label: cut(label, 20), data, displayText: cut(label, 40) } });
+const pb = (label, data, style = "primary") => ({ type: "button", style, height: "sm", ...(style === "primary" ? { color: BRAND } : {}), action: { type: "postback", label: cut(label, 20), data } });
 const quick = (items) => ({ items: items.slice(0, 13) });
-const qMsg = (label) => ({ type: "action", action: { type: "message", label: cut(label, 20), text: label } });
-const qPb = (label, data) => ({ type: "action", action: { type: "postback", label: cut(label, 20), data, displayText: label } });
+const qFind = (word) => ({ type: "action", action: { type: "postback", label: cut(word, 20), data: "a=find&q=" + encodeURIComponent(cut(word, 30)) } });
+const qPb = (label, data) => ({ type: "action", action: { type: "postback", label: cut(label, 20), data } });
 const navQuick = () => quick([qPb("商品分類", "a=cat"), qPb("商品搜尋", "a=search"), qPb("購物車", "a=cart")]);
 const stars = (avg) => "★".repeat(Math.round(avg)) + "☆".repeat(5 - Math.round(avg));
 
@@ -88,7 +88,7 @@ function productBubble(base, p, customerId, rating) {
   return {
     type: "bubble",
     size: "kilo",
-    hero: { type: "image", url: imgUrl(base, p.image), size: "full", aspectRatio: "1:1", aspectMode: "cover", action: { type: "postback", label: "詳細介紹", data: `a=detail&id=${p.id}`, displayText: cut(p.name, 40) } },
+    hero: { type: "image", url: imgUrl(base, p.image), size: "full", aspectRatio: "1:1", aspectMode: "cover", action: { type: "postback", label: "詳細介紹", data: `a=detail&id=${p.id}` } },
     body: { type: "box", layout: "vertical", spacing: "xs", contents: body },
     footer: { type: "box", layout: "vertical", spacing: "sm", contents: footer },
   };
@@ -120,7 +120,7 @@ async function categoryMessages(base) {
   const bubbles = list.map((c) => ({
     type: "bubble",
     size: "micro",
-    hero: { type: "image", url: imgUrl(base, c.icon), size: "full", aspectRatio: "1:1", aspectMode: "cover", action: { type: "postback", label: cut(c.name, 20), data: `a=list&c=${c.id}`, displayText: cut(c.name, 40) } },
+    hero: { type: "image", url: imgUrl(base, c.icon), size: "full", aspectRatio: "1:1", aspectMode: "cover", action: { type: "postback", label: cut(c.name, 20), data: `a=list&c=${c.id}` } },
     body: {
       type: "box",
       layout: "vertical",
@@ -167,7 +167,7 @@ function hotWords() {
 }
 function searchPrompt() {
   const hot = hotWords();
-  return [{ type: "text", text: "請輸入想找的商品名稱或關鍵字，例如「護膝」。" + (hot.length ? "\n也可以點下方的熱門搜尋。" : ""), quickReply: quick([...hot.map(qMsg), qPb("商品分類", "a=cat")]) }];
+  return [{ type: "text", text: "請輸入想找的商品名稱或關鍵字，例如「護膝」。" + (hot.length ? "\n也可以點下方的熱門搜尋。" : ""), quickReply: quick([...hot.map(qFind), qPb("商品分類", "a=cat")]) }];
 }
 async function searchResults(base, customerId, q, page = 1) {
   const query = cut(String(q || "").trim(), 30); // postback data 最多 300 字元（中文編碼後一字 9 字元）
@@ -179,7 +179,7 @@ async function searchResults(base, customerId, q, page = 1) {
 }
 function notFound(q) {
   const hot = hotWords();
-  return [{ type: "text", text: `找不到「${cut(q, 40)}」相關的商品，換個關鍵字試試，或點「商品分類」瀏覽全部商品。`, quickReply: quick([...hot.map(qMsg), qPb("商品分類", "a=cat"), qPb("客服中心", "a=cs")]) }];
+  return [{ type: "text", text: `找不到「${cut(q, 40)}」相關的商品，換個關鍵字試試，或點「商品分類」瀏覽全部商品。`, quickReply: quick([...hot.map(qFind), qPb("商品分類", "a=cat"), qPb("客服中心", "a=cs")]) }];
 }
 
 // ---------- 詳細介紹 ----------

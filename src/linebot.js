@@ -162,7 +162,7 @@ function useNonce(nonce) {
 const accountLinkUrl = (linkToken, nonce) => `${ACCESS()}/dialog/bot/accountLink?linkToken=${encodeURIComponent(linkToken)}&nonce=${encodeURIComponent(nonce)}`;
 
 // ---------- 訊息樣板 ----------
-const btn = (label, data, style = "primary") => ({ type: "button", style, height: "sm", color: style === "primary" ? "#2f6b55" : undefined, action: { type: "postback", label, data, displayText: label } });
+const btn = (label, data, style = "primary") => ({ type: "button", style, height: "sm", color: style === "primary" ? "#2f6b55" : undefined, action: { type: "postback", label, data } });
 const uriBtn = (label, uri) => ({ type: "button", style: "primary", height: "sm", color: "#2f6b55", action: { type: "uri", label, uri } });
 function card(alt, title, lines, buttons) {
   return {
@@ -396,7 +396,7 @@ function menuObject() {
       const row = Math.floor(i / 3);
       return {
         bounds: { x: col * cw, y: row * ch, width: col === 2 ? MENU_W - 2 * cw : cw, height: row === 1 ? MENU_H - ch : ch },
-        action: { type: "postback", label: m.label, data: `a=${m.a}`, displayText: m.label, ...(m.keyboard ? { inputOption: "openKeyboard" } : {}) },
+        action: { type: "postback", label: m.label, data: `a=${m.a}`, ...(m.keyboard ? { inputOption: "openKeyboard" } : {}) },
       };
     }),
   };
