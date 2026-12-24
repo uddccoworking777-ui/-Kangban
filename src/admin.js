@@ -1117,6 +1117,7 @@ router.get('/line-bot', ownerOnly, (req, res) => {
 router.post('/line-bot/test', ownerOnly, ah(async (req, res) => {
   try {
     const info = await linebot.botInfo();
+    if (info.basicId) saveSettings({ line_basic_id: info.basicId });
     flash(req, 'success', `連線成功：${info.displayName || ''}（${info.basicId || ''}）`);
   } catch (e) {
     flash(req, 'error', '連線失敗：' + e.message + '。請檢查環境變數的金鑰是否正確。');

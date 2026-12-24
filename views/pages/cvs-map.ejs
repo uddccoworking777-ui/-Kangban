@@ -8,7 +8,7 @@
         <% Object.entries(form.fields).forEach(([k, v]) => { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% }) %>
         <button class="btn btn-primary btn-lg">如果沒有自動跳轉，請按這裡</button>
       </form>
-      <p style="margin-top:12px"><a href="/shop/checkout">回到結帳</a></p>
+      <p style="margin-top:12px"><a href="<%= typeof back !== "undefined" && back ? back.url : "/shop/checkout" %>"><%= typeof back !== "undefined" && back ? back.label : "回到結帳" %></a></p>
     </div>
     <script>setTimeout(() => document.querySelector('[data-map-form]').submit(), 300);</script>
   <% } else { %>
@@ -30,7 +30,7 @@
           </li>
         <% }) %>
       </ul>
-      <p><a href="/shop/checkout">回到結帳</a></p>
+      <p><a href="<%= typeof back !== "undefined" && back ? back.url : "/shop/checkout" %>"><%= typeof back !== "undefined" && back ? back.label : "回到結帳" %></a></p>
     </div>
     <script>
       document.querySelector('[data-cvs-q]').addEventListener('input', (e) => {

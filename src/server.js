@@ -40,14 +40,7 @@ const shipping = require('./shipping');
 const logistics = require('./logistics');
 const mailer = require('./mailer');
 const invoice = require('./invoice');
-function shipOptions() {
-  const s = settings();
-  return {
-    home: { code: 'home', label: SHIPPING.home, fee: Number(s.shipping_home || 0) },
-    cvs: { code: 'cvs', label: SHIPPING.cvs, fee: Number(s.shipping_cvs || 0) },
-  };
-}
-const freeShip = () => Number(settings().free_shipping_threshold || 0);
+const { shipOptions, freeShip, shippingFee } = require('./shipfee');
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, '..', 'views'));
@@ -183,10 +176,6 @@ async function cartDetails(cart) {
   for (const id of Object.keys(cart)) if (!products.some((p) => p.id === Number(id))) delete cart[id];
   const subtotal = lines.reduce((s, l) => s + l.subtotal, 0);
   return { lines, subtotal };
-}
-function shippingFee(method, subtotal) {
-  const m = shipOptions()[method] || shipOptions().home;
-  return subtotal >= freeShip() || subtotal === 0 ? 0 : m.fee;
 }
 // 顧客能不能看這筆訂單（剛下單、查詢過、或是自己的會員訂單）
 function canViewOrder(req, o) {
@@ -344,7 +333,7 @@ function renderCheckout(res, data, status = 200) {
   const offers = coupons.newMemberOffers(res.locals.user?.customerId);
   const cvsBrands = logistics.brands();
   const cvsPick = res.req.session.cvsPick || null;
-  res.status(status).render('pages/checkout', { title: '結帳', cvsBrands, cvsPick, lgSimulate: logistics.isSimulate(), member, offers, tiersOn: members.enabled(), bestTier: members.discountText(Math.max(...members.tiers().map((t) => t.discount))), payments: payments.paymentOptions(), paySimulate: payments.isSimulate(), hints: PAYMENT_HINTS, invoices: INVOICES, invSimulate: invoice.isSimulate(), loveCode: /^\d{3,7}$/.test(settings().invoice_love_code || '') ? settings().invoice_love_code : '', loveName: settings().invoice_love_name || '', errors: {}, coupon, ...data });
+  res.status(status).render('pages/checkout', { title: '結帳', cvsBrands, cvsPick, lgSimulate: logistics.isSimulate(), member, offers, tiersOn: members.enabled(), bestTier: members.discountText(Math.max(...members.tiers().map((t) => t.discount))), payments: payments.paymentOptions(), paySimulate: payments.isSimulate(), hints: PAYMENT_HINTS, invoices: INVOICES, invSimulate: invoice.isSimulate(), loveCode: /^\d{3,7}$/.test(settings().invoice_love_code || '') ? settings().invoice_love_code : '', loveName: settings().invoice_love_name || '', errors: {}, invSaved: false, coupon, ...data });
 }
 // 結帳頁「套用折價券」（只試算，下單時才真的使用）
 app.post(

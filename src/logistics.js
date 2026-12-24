@@ -396,6 +396,10 @@ function dropOffHint(order) {
   return `大宗寄倉：請依綠界合約把包裹送到 ${brand.name} 物流中心。`;
 }
 
+// 其他地方（例如 LINE 聊天室）選門市時，選完導回自己的頁面
+const pickRedirects = [];
+const onPickRedirect = (fn) => pickRedirects.push(fn);
+
 const router = express.Router();
 // 電子地圖選好門市後，綠界會用顧客的瀏覽器 POST 回來（跨站 POST 沒有 session，先暫存再導回結帳頁）
 router.post('/shop/cvs-map/reply', (req, res) => {
@@ -406,7 +410,7 @@ router.post('/shop/cvs-map/reply', (req, res) => {
   if (token && BRANDS[brand] && /^[A-Za-z0-9]{1,10}$/.test(id)) {
     savePick(token, { brand, id, name: String(b.CVSStoreName || '').trim().slice(0, 60), address: String(b.CVSAddress || '').trim().slice(0, 120), outside: b.CVSOutSide === '1' });
   }
-  res.redirect(303, '/shop/checkout?cvs=' + token);
+  res.redirect(303, pickRedirects.map((f) => f(token)).find(Boolean) || '/shop/checkout?cvs=' + token);
 });
 router.post('/logistics/ecpay/notify', (req, res) => res.type('text/plain').send(handleNotify(req.body || {})));
 // 店到店門市關轉等異動通知：記下來給後台看
@@ -428,6 +432,7 @@ const storeLabel = (brand, name) => {
 };
 
 module.exports = {
+  onPickRedirect,
   storeLabel,
   BRANDS,
   TEST_ACCOUNTS,

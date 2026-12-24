@@ -9,6 +9,7 @@ const express = require("express");
 const { db, get, all, run, settings, saveSettings } = require("./db");
 const members = require("./members");
 const catalog = require("./linecatalog");
+const linecart = require("./linecart");
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS line_users (
@@ -184,9 +185,7 @@ function card(alt, title, lines, buttons) {
   };
 }
 const SOON = {
-  cart: "購物車",
   orders: "訂單查詢",
-  add: "加入購物車",
 };
 function welcome() {
   const name = settings().store_name || "康伴";
@@ -227,6 +226,8 @@ async function onPostback(event, u) {
   const p = new URLSearchParams(event.postback?.data || "");
   const a = p.get("a");
   if (a !== "cs") run("UPDATE line_users SET mode = 'bot', human_until = NULL WHERE user_id = ?", u.user_id);
+  // 離開結帳流程去做別的事：打字不再當成結帳資料（再按「結帳」會從中斷的地方繼續）
+  if (!/^co/.test(a || "")) run("UPDATE line_users SET state = NULL WHERE user_id = ?", u.user_id);
   if (a === "cs") {
     run("UPDATE line_users SET mode = 'human', human_until = ? WHERE user_id = ?", Date.now() + HUMAN_HOURS * 3600 * 1000, u.user_id);
     const s = settings();
@@ -251,6 +252,8 @@ async function onPostback(event, u) {
     return reply(event.replyToken, catalog.searchPrompt());
   }
   if (a === "find") return reply(event.replyToken, (await catalog.searchResults(base, cid, p.get("q"), Number(p.get("p")) || 1)) || catalog.notFound(p.get("q")));
+  const cartMsgs = await linecart.onPostback(base, u, a, p);
+  if (cartMsgs) return reply(event.replyToken, cartMsgs);
   if (SOON[a]) return reply(event.replyToken, `「${SOON[a]}」建置中，很快就能使用！`);
   return reply(event.replyToken, welcome());
 }
@@ -288,6 +291,10 @@ async function handle(event) {
     if (u.mode === "human") run("UPDATE line_users SET mode = 'bot', human_until = NULL WHERE user_id = ?", userId);
     const text = event.message?.type === "text" ? String(event.message.text || "").trim() : "";
     if (!text) return reply(event.replyToken, "請點下方選單開始購物；有問題請點「客服中心」留言給客服。");
+    if (u.state === "co") {
+      const co = await linecart.onText(siteBase(), u, text);
+      if (co) return reply(event.replyToken, co);
+    }
     // 打字就當作搜尋商品（按過「商品搜尋」或直接輸入都可以）
     run("UPDATE line_users SET state = NULL WHERE user_id = ?", userId);
     const found = await catalog.searchResults(siteBase(), u.customer_id || null, text);
@@ -319,6 +326,7 @@ router.post("/line/webhook", express.raw({ type: "*/*", limit: "1mb" }), (req, r
   res.status(200).end(); // 先回 200，再慢慢處理（回覆有 1 分鐘的期限）
   const at = new Date().toISOString();
   if (settings().line_last_webhook !== at) saveSettings({ line_last_webhook: at });
+  if (!settings().line_basic_id) botInfo().then((i) => i?.basicId && saveSettings({ line_basic_id: i.basicId })).catch(() => {});
   prune();
   (async () => {
     for (const ev of body.events || []) {
@@ -346,6 +354,7 @@ router.get("/line/img", async (req, res) => {
 
 // ---------- 網站帳號連結頁（掛在 session 之後） ----------
 const pages = express.Router();
+pages.use(linecart.pages);
 const TOKEN_RE = /^[A-Za-z0-9_-]{10,200}$/;
 // link token 放在網址裡帶著走：登入會重建 session，存在 session 會不見。
 // token 只能用一次，而且 LINE 會檢查是不是發給同一個 LINE 帳號，放網址是安全的。
@@ -448,6 +457,8 @@ function stats() {
     linked: get("SELECT COUNT(*) AS n FROM line_users WHERE customer_id IS NOT NULL").n,
   };
 }
+
+linecart.init({ siteBase });
 
 module.exports = {
   router,

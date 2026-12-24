@@ -1,0 +1,19 @@
+<%- include("../partials/head") %>
+<div class="container page auth">
+  <div class="box center">
+    <% if (ok) { %>
+      <h1 class="h2">✓ 已選好門市</h1>
+      <div class="line-link-who">
+        <b><%= pick.label %></b><br>
+        <span class="muted"><%= pick.address %></span>
+      </div>
+      <p>請關閉這個頁面，回到 LINE 聊天室，<br>按「<b>選好了，下一步</b>」繼續結帳。</p>
+      <p class="small muted">選錯了？再按一次「開啟門市地圖」重新選擇即可。</p>
+    <% } else { %>
+      <h1 class="h2">還沒有選到門市</h1>
+      <p>這個連結已失效，或還沒有選好門市。請回到 LINE 聊天室，按「開啟門市地圖」重新選擇。</p>
+    <% } %>
+    <% if (back) { %><a class="btn btn-primary btn-block btn-lg" href="<%= back %>">回到 LINE 聊天室</a><% } %>
+  </div>
+</div>
+<%- include("../partials/foot") %>
