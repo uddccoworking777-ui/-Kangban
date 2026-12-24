@@ -28,12 +28,13 @@
     <label>測試人員 LINE ID（一行一個，U 開頭 33 碼）<textarea name="line_testers" rows="3" class="mono"><%= testers.join("\n") %></textarea></label>
     <button class="btn btn-primary btn-sm">儲存名單</button>
   </form>
+  <% if (envTesters.length) { %><p class="small muted">另外有 <%= envTesters.length %> 位測試人員設定在主機的環境變數 <code>LINE_TESTERS</code>（主機重新啟動也會保留），要移除請到主機的環境變數修改：<br><span class="mono"><%= envTesters.join("、") %></span></p><% } %>
   <h3 class="small" style="margin-top:16px">最近的 LINE 使用者</h3>
   <% if (!users.length) { %><p class="small muted">還沒有人傳訊息過來。</p><% } else { %>
   <div class="table-wrap"><table class="table">
     <thead><tr><th>LINE 名稱</th><th>ID</th><th>網站會員</th><th>最後互動</th><th></th></tr></thead>
     <tbody>
-      <% users.forEach((u) => { const isT = testers.includes(u.user_id); %>
+      <% users.forEach((u) => { const isT = testers.includes(u.user_id) || envTesters.includes(u.user_id); %>
       <tr>
         <td><%= u.display_name || "（未取得）" %><%= u.followed ? "" : "（已封鎖）" %><%= u.mode === "human" ? "・客服中" : "" %></td>
         <td class="mono small"><%= u.user_id %></td>

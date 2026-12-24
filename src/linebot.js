@@ -53,11 +53,15 @@ const DEFAULT_MENU_IMAGE = path.join(__dirname, "..", "public", "img", "line-ric
 let lastBase = "";
 const siteBase = () => (settings().site_url || "").trim().replace(/\/+$/, "") || lastBase || "http://localhost:3000";
 
-function testers() {
-  return String(settings().line_testers || "")
+const parseIds = (v) =>
+  String(v || "")
     .split(/[\s,，]+/)
     .map((s) => s.trim())
     .filter((s) => /^U[0-9a-f]{32}$/.test(s));
+// 環境變數 LINE_TESTERS 的名單：主機重新啟動、資料重置後也還在
+const envTesters = () => parseIds(process.env.LINE_TESTERS);
+function testers() {
+  return [...new Set([...envTesters(), ...parseIds(settings().line_testers)])];
 }
 const allowed = (userId) => {
   const t = testers();
@@ -467,6 +471,7 @@ module.exports = {
   pages,
   ready,
   testers,
+  envTesters,
   applyMenu,
   removeMenu,
   botInfo,
