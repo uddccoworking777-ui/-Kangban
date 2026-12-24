@@ -456,3 +456,9 @@ details.card > summary::-webkit-details-marker { display: none; }
 .tk-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .tk-carrier { display: block; margin: 12px 0; max-width: 420px; }
 .tk-table td { vertical-align: top; }
+
+/* LINE 官方帳號 */
+.lb-menu { display: grid; grid-template-columns: minmax(0, 360px) 1fr; gap: 18px; align-items: start; }
+.lb-menu-img { width: 100%; border-radius: 8px; border: 1px solid var(--line); }
+.lb-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 760px) { .lb-menu { grid-template-columns: 1fr; } }

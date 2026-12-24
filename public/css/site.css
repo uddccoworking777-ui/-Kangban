@@ -839,3 +839,6 @@ legend { padding: 0 .4em; font-weight: 700; }
 .social-row .social-ico.social-line { background: #06C755; color: #fff; }
 .social-row .social-ico.social-google { background: #4285F4; color: #fff; border-radius: 50%; }
 .social-row .link-btn { color: var(--brand, #2f6b4f); }
+
+/* LINE 帳號連結頁 */
+.line-link-who { background: #f4f8f5; border-radius: 8px; padding: .9em 1em; margin: 1em 0; }

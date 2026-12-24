@@ -171,6 +171,7 @@ router.use((req, res, next) => {
     messages: get("SELECT COUNT(*) AS n FROM messages WHERE status = 'new'").n,
     reviews: require('./reviews').pendingCount(),
   };
+  res.locals.lineReady = require('./linebot').ready();
   next();
 });
 const ownerOnly = (req, res, next) => (req.session.admin.role === 'owner' ? next() : res.status(403).render('admin/denied', { title: '權限不足' }));
@@ -1073,6 +1074,121 @@ router.post(['/settings', '/social-login'], ownerOnly, (req, res) => {
   res.redirect(back);
 });
 
+
+// ---------- LINE 官方帳號（聊天室商店） ----------
+const linebot = require('./linebot');
+const lineMenuUpload = multer({
+  storage: multer.diskStorage({
+    destination: UPLOAD_DIR,
+    filename: (req, file, cb) => cb(null, 'line-richmenu-' + Date.now().toString(36) + IMG_EXT[file.mimetype]),
+  }),
+  limits: { fileSize: 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => cb(null, ['image/jpeg', 'image/png'].includes(file.mimetype)),
+});
+// 讀 JPEG／PNG 的寬高（不用另外裝套件）
+function imageSize(file) {
+  const b = fs.readFileSync(file);
+  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1];
+      if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return { h: b.readUInt16BE(i + 5), w: b.readUInt16BE(i + 7) };
+      i += 2 + b.readUInt16BE(i + 2);
+    }
+  }
+  return null;
+}
+router.get('/line-bot', ownerOnly, (req, res) => {
+  const s = settings();
+  res.render('admin/line-bot', {
+    title: 'LINE 官方帳號',
+    s,
+    ready: linebot.ready(),
+    siteBase: siteBaseOf(req),
+    testers: linebot.testers(),
+    users: linebot.recentUsers(),
+    stats: linebot.stats(),
+    items: linebot.MENU_ITEMS,
+    menuImage: s.line_richmenu_image || '/img/line-richmenu.jpg',
+  });
+});
+router.post('/line-bot/test', ownerOnly, ah(async (req, res) => {
+  try {
+    const info = await linebot.botInfo();
+    flash(req, 'success', `連線成功：${info.displayName || ''}（${info.basicId || ''}）`);
+  } catch (e) {
+    flash(req, 'error', '連線失敗：' + e.message + '。請檢查環境變數的金鑰是否正確。');
+  }
+  res.redirect('/admin/line-bot');
+}));
+const saveTesters = (list) => saveSettings({ line_testers: [...new Set(list)].join('\n') });
+router.post('/line-bot/testers', ownerOnly, (req, res) => {
+  const raw = String(req.body.line_testers || '').split(/[\s,，]+/).filter(Boolean);
+  const ok = raw.filter((x) => /^U[0-9a-f]{32}$/.test(x));
+  saveTesters(ok);
+  log(req, '更新 LINE 測試人員', `${ok.length} 人`);
+  flash(req, raw.length === ok.length ? 'success' : 'error', raw.length === ok.length ? '測試人員名單已儲存' : `已儲存 ${ok.length} 人；有 ${raw.length - ok.length} 筆格式不對（要 U 開頭共 33 碼），已略過`);
+  res.redirect('/admin/line-bot');
+});
+router.post('/line-bot/testers/add', ownerOnly, (req, res) => {
+  const id = String(req.body.user_id || '');
+  if (/^U[0-9a-f]{32}$/.test(id)) {
+    saveTesters([...linebot.testers(), id]);
+    log(req, '加入 LINE 測試人員', id);
+    flash(req, 'success', '已加入測試人員。如果圖文選單是「只給測試人員」，請再按一次「套用給測試人員」。');
+  }
+  res.redirect('/admin/line-bot');
+});
+router.post('/line-bot/menu', ownerOnly, ah(async (req, res) => {
+  const scope = req.body.scope === 'all' ? 'all' : 'testers';
+  try {
+    const r = await linebot.applyMenu(scope);
+    log(req, '套用 LINE 圖文選單', scope === 'all' ? '所有好友' : `測試人員 ${r.count} 人`);
+    flash(req, 'success', scope === 'all' ? '圖文選單已套用給所有好友（好友重新打開聊天室就會看到）' : `圖文選單已套用給 ${r.count} 位測試人員`);
+  } catch (e) {
+    flash(req, 'error', '套用失敗：' + e.message);
+  }
+  res.redirect('/admin/line-bot');
+}));
+router.post('/line-bot/menu/remove', ownerOnly, ah(async (req, res) => {
+  try {
+    await linebot.removeMenu();
+    log(req, '移除 LINE 圖文選單');
+    flash(req, 'success', '圖文選單已移除');
+  } catch (e) {
+    flash(req, 'error', '移除失敗：' + e.message);
+  }
+  res.redirect('/admin/line-bot');
+}));
+router.post('/line-bot/menu/image', ownerOnly, (req, res) => {
+  lineMenuUpload.single('image')(req, res, (err) => {
+    const f = req.file;
+    const bad = (msg) => {
+      if (f) fs.rmSync(f.path, { force: true });
+      flash(req, 'error', msg);
+      res.redirect('/admin/line-bot');
+    };
+    if (err) return bad(err.code === 'LIMIT_FILE_SIZE' ? '圖片超過 1 MB，請壓縮後再上傳' : '上傳失敗：' + err.message);
+    if (!f) return bad('請選擇 JPG 或 PNG 圖片');
+    const size = imageSize(f.path);
+    if (!size || size.w !== 2500 || size.h !== 1686) return bad(`圖片尺寸要剛好 2500 × 1686 像素${size ? `（這張是 ${size.w} × ${size.h}）` : ''}`);
+    const old = settings().line_richmenu_image;
+    if (old && old.startsWith('/uploads/line-richmenu-')) fs.rmSync(path.join(UPLOAD_DIR, path.basename(old)), { force: true });
+    saveSettings({ line_richmenu_image: fileUrl(f) });
+    log(req, '更換 LINE 圖文選單圖片');
+    flash(req, 'success', '圖片已更新，請按「套用」更新到 LINE');
+    res.redirect('/admin/line-bot');
+  });
+});
+router.post('/line-bot/menu/image/reset', ownerOnly, (req, res) => {
+  const old = settings().line_richmenu_image;
+  if (old && old.startsWith('/uploads/line-richmenu-')) fs.rmSync(path.join(UPLOAD_DIR, path.basename(old)), { force: true });
+  saveSettings({ line_richmenu_image: '' });
+  flash(req, 'success', '已改回預設圖片，請按「套用」更新到 LINE');
+  res.redirect('/admin/line-bot');
+});
 
 // ---------- 會員等級 ----------
 router.get('/members', (req, res) => {

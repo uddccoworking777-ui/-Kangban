@@ -70,6 +70,9 @@ app.use(
     },
   })
 );
+// LINE 官方帳號 Webhook：要拿原始內容驗證簽章，所以放在 body parser 之前
+const linebot = require('./linebot');
+app.use(linebot.router);
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(express.json({ limit: '2mb' }));
 // 綠界金流回呼（不經過 CSRF 檢查，改用 CheckMacValue 驗證）
@@ -904,6 +907,9 @@ app.get('/contactus-thank-you', (req, res) => res.render('pages/thanks', { title
 
 // ---------- 訂單查詢（不用登入） ----------
 const lookupTries = new Map();
+// LINE 帳號連結頁（從聊天室「會員中心」點進來）
+app.use(linebot.pages);
+
 app.get('/order-lookup', (req, res) => res.render('pages/order-lookup', { title: '訂單查詢', form: {}, error: null }));
 app.post('/order-lookup', (req, res) => {
   const key = req.ip;

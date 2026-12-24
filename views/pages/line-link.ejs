@@ -1,0 +1,27 @@
+<%- include("../partials/head") %>
+<div class="container page auth">
+  <div class="box">
+    <h1 class="h2 center">連結 LINE 與網站帳號</h1>
+    <% if (step === "confirm") { %>
+      <p>要把這個 LINE 帳號連結到下面的網站會員嗎？</p>
+      <div class="line-link-who">
+        <b><%= customer.name || "（未填姓名）" %></b><br>
+        <span class="muted"><%= maskEmail(customer.email) %></span>
+      </div>
+      <p class="small muted">連結後，在 LINE 聊天室購物會套用會員折扣，也能查看網站上的訂單。之後可以在 LINE「會員中心」取消連結。</p>
+      <form method="post" action="/line/link">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="t" value="<%= t %>">
+        <button class="btn btn-primary btn-block btn-lg">確認連結</button>
+      </form>
+      <form method="post" action="/line/link/switch" style="margin-top:10px">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="t" value="<%= t %>">
+        <button class="btn btn-outline btn-block">不是我，改用其他帳號登入</button>
+      </form>
+    <% } else { %>
+      <div class="alert">這個連結已失效。請回到 LINE 聊天室，再點一次「會員中心」取得新的連結。</div>
+    <% } %>
+  </div>
+</div>
+<%- include("../partials/foot") %>

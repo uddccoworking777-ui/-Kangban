@@ -1,0 +1,73 @@
+<%- include("_top") %>
+<% const SCOPE = { testers: "只有測試人員看得到", all: "所有好友都看得到" }; const fmt = (iso) => iso ? new Date(iso).toLocaleString("zh-TW", { hour12: false }) : "—"; %>
+
+<div class="card">
+  <div class="card-head"><h2>連線狀態</h2>
+    <% if (ready) { %><form method="post" action="/admin/line-bot/test" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm">測試連線</button></form><% } %>
+  </div>
+  <% if (ready) { %>
+    <p><span class="lbl lbl-ok">已設定金鑰</span></p>
+  <% } else { %>
+    <p><span class="lbl lbl-warn">未設定</span> 主機的環境變數還沒填好 LINE 官方帳號的金鑰。</p>
+  <% } %>
+  <ol class="small">
+    <li>到 LINE Developers，打開官方帳號的 <b>Messaging API</b> 頻道。</li>
+    <li>把「Basic settings → Channel secret」和「Messaging API → Channel access token（long-lived）」填到<b>主機的環境變數</b>（不要貼在對話或網頁上）：
+      <br><code class="mono">LINE_BOT_CHANNEL_SECRET</code>　<code class="mono">LINE_BOT_ACCESS_TOKEN</code>，存好後重新啟動網站。</li>
+    <li>「Messaging API → Webhook URL」填：<code class="mono"><%= siteBase %>/line/webhook</code>，按 Verify，再打開「Use webhook」。</li>
+    <li>在 LINE 官方帳號管理後台的「回應設定」，關閉「自動回應訊息」，避免和機器人重複回覆。</li>
+  </ol>
+  <p class="small muted">最後收到 LINE 訊息：<%= fmt(s.line_last_webhook) %>　好友：<%= stats.users %> 人　已連結網站帳號：<%= stats.linked %> 人</p>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>測試人員</h2></div>
+  <p class="small muted">名單<b>留空 = 所有好友都能用</b>；有填的話，只有名單上的人傳訊息機器人才會回覆，其他人機器人不理會。要知道自己的 ID：先在 LINE 傳任一則訊息給官方帳號，下方「最近的 LINE 使用者」就會出現，按「加入測試」。</p>
+  <form method="post" action="/admin/line-bot/testers">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>測試人員 LINE ID（一行一個，U 開頭 33 碼）<textarea name="line_testers" rows="3" class="mono"><%= testers.join("\n") %></textarea></label>
+    <button class="btn btn-primary btn-sm">儲存名單</button>
+  </form>
+  <h3 class="small" style="margin-top:16px">最近的 LINE 使用者</h3>
+  <% if (!users.length) { %><p class="small muted">還沒有人傳訊息過來。</p><% } else { %>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>LINE 名稱</th><th>ID</th><th>網站會員</th><th>最後互動</th><th></th></tr></thead>
+    <tbody>
+      <% users.forEach((u) => { const isT = testers.includes(u.user_id); %>
+      <tr>
+        <td><%= u.display_name || "（未取得）" %><%= u.followed ? "" : "（已封鎖）" %><%= u.mode === "human" ? "・客服中" : "" %></td>
+        <td class="mono small"><%= u.user_id %></td>
+        <td><%= u.customer_id ? (u.customer_name || "") + "（" + (u.customer_email || "") + "）" : "—" %></td>
+        <td class="small"><%= u.last_seen || u.created_at %></td>
+        <td><% if (!isT) { %><form method="post" action="/admin/line-bot/testers/add" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="user_id" value="<%= u.user_id %>"><button class="btn btn-sm">加入測試</button></form><% } else { %><span class="lbl lbl-ok">測試人員</span><% } %></td>
+      </tr>
+      <% }) %>
+    </tbody>
+  </table></div>
+  <% } %>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>圖文選單</h2></div>
+  <div class="lb-menu">
+    <img src="<%= menuImage %>" alt="圖文選單預覽" class="lb-menu-img">
+    <div>
+      <p>目前狀態：<% if (s.line_richmenu_id) { %><span class="lbl lbl-ok">已套用</span> <%= SCOPE[s.line_richmenu_scope] || "" %>（<%= fmt(s.line_richmenu_at) %>）<% } else { %><span class="lbl">未套用</span><% } %></p>
+      <p class="small muted">按鈕：<%= items.map((m) => m.label).join("、") %>。圖片會照 3 欄 × 2 列切成 6 個按鈕。</p>
+      <% if (ready) { %>
+      <div class="lb-actions">
+        <form method="post" action="/admin/line-bot/menu" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="scope" value="testers"><button class="btn btn-sm btn-primary">套用給測試人員</button></form>
+        <form method="post" action="/admin/line-bot/menu" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="scope" value="all"><button class="btn btn-sm" data-confirm="套用給所有好友？官方帳號管理後台設定的舊選單會被蓋過。">套用給所有好友</button></form>
+        <% if (s.line_richmenu_id) { %><form method="post" action="/admin/line-bot/menu/remove" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-ghost danger" data-confirm="移除這個圖文選單？">移除</button></form><% } %>
+      </div>
+      <% } else { %><p class="small hint-warn">設定好金鑰後才能套用。</p><% } %>
+      <form method="post" enctype="multipart/form-data" action="/admin/line-bot/menu/image?_csrf=<%= csrf %>" style="margin-top:14px">
+        <label class="small">換成自己的圖片（JPG 或 PNG，2500 × 1686 像素，1 MB 以內）<input type="file" name="image" accept="image/jpeg,image/png" required></label>
+        <button class="btn btn-sm">上傳圖片</button>
+        <% if (s.line_richmenu_image) { %><button class="btn btn-sm btn-ghost" formaction="/admin/line-bot/menu/image/reset?_csrf=<%= csrf %>" formnovalidate>改回預設圖片</button><% } %>
+      </form>
+      <p class="small muted">換圖片後要再按一次「套用」才會更新到 LINE。</p>
+    </div>
+  </div>
+</div>
+<%- include("_bottom") %>
