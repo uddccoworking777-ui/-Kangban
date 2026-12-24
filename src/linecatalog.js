@@ -170,7 +170,7 @@ function searchPrompt() {
   return [{ type: "text", text: "請輸入想找的商品名稱或關鍵字，例如「護膝」。" + (hot.length ? "\n也可以點下方的熱門搜尋。" : ""), quickReply: quick([...hot.map(qMsg), qPb("商品分類", "a=cat")]) }];
 }
 async function searchResults(base, customerId, q, page = 1) {
-  const query = cut(String(q || "").trim(), 40);
+  const query = cut(String(q || "").trim(), 30); // postback data 最多 300 字元（中文編碼後一字 9 字元）
   if (!query) return searchPrompt();
   const out = await productList(base, customerId, { q: query, page });
   if (!out) return null;

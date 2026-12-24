@@ -8,6 +8,7 @@ const path = require("path");
 const express = require("express");
 const { db, get, all, run, settings, saveSettings } = require("./db");
 const members = require("./members");
+const catalog = require("./linecatalog");
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS line_users (
@@ -183,10 +184,9 @@ function card(alt, title, lines, buttons) {
   };
 }
 const SOON = {
-  cat: "商品分類",
-  search: "商品搜尋",
   cart: "購物車",
   orders: "訂單查詢",
+  add: "加入購物車",
 };
 function welcome() {
   const name = settings().store_name || "康伴";
@@ -241,6 +241,16 @@ async function onPostback(event, u) {
     unlinkCustomer(u.user_id);
     return reply(event.replyToken, "已取消連結網站帳號。之後想再連結，點「會員中心」即可。");
   }
+  const base = siteBase();
+  const cid = u.customer_id || null;
+  if (a === "cat") return reply(event.replyToken, await catalog.categoryMessages(base));
+  if (a === "list") return reply(event.replyToken, await catalog.categoryProducts(base, cid, p.get("c"), Number(p.get("p")) || 1));
+  if (a === "detail") return reply(event.replyToken, await catalog.productDetail(base, cid, p.get("id")));
+  if (a === "search") {
+    run("UPDATE line_users SET state = 'search' WHERE user_id = ?", u.user_id);
+    return reply(event.replyToken, catalog.searchPrompt());
+  }
+  if (a === "find") return reply(event.replyToken, (await catalog.searchResults(base, cid, p.get("q"), Number(p.get("p")) || 1)) || catalog.notFound(p.get("q")));
   if (SOON[a]) return reply(event.replyToken, `「${SOON[a]}」建置中，很快就能使用！`);
   return reply(event.replyToken, welcome());
 }
@@ -276,7 +286,14 @@ async function handle(event) {
   if (event.type === "message") {
     if (u.mode === "human" && Number(u.human_until) > Date.now()) return; // 真人客服中，機器人不插話
     if (u.mode === "human") run("UPDATE line_users SET mode = 'bot', human_until = NULL WHERE user_id = ?", userId);
-    return reply(event.replyToken, "請點下方選單開始購物；有問題請點「客服中心」留言給客服。");
+    const text = event.message?.type === "text" ? String(event.message.text || "").trim() : "";
+    if (!text) return reply(event.replyToken, "請點下方選單開始購物；有問題請點「客服中心」留言給客服。");
+    // 打字就當作搜尋商品（按過「商品搜尋」或直接輸入都可以）
+    run("UPDATE line_users SET state = NULL WHERE user_id = ?", userId);
+    const found = await catalog.searchResults(siteBase(), u.customer_id || null, text);
+    if (found) return reply(event.replyToken, found);
+    if (u.state === "search") return reply(event.replyToken, catalog.notFound(text));
+    return reply(event.replyToken, [{ type: "text", text: "請點下方選單開始購物，或直接輸入商品名稱搜尋。\n有問題請點「客服中心」留言給客服。" }]);
   }
 }
 
@@ -312,6 +329,19 @@ router.post("/line/webhook", express.raw({ type: "*/*", limit: "1mb" }), (req, r
       }
     }
   })();
+});
+
+// LINE 只吃 JPEG／PNG：網站圖片轉檔後提供（公開商品圖，不需登入）
+router.get("/line/img", async (req, res) => {
+  try {
+    const file = await catalog.jpeg(String(req.query.u || ""));
+    if (!file) return res.status(404).end();
+    res.set("Cache-Control", "public, max-age=86400");
+    res.type("jpeg").sendFile(file);
+  } catch (e) {
+    console.error("LINE 圖片轉檔失敗：", e.message);
+    res.status(500).end();
+  }
 });
 
 // ---------- 網站帳號連結頁（掛在 session 之後） ----------
