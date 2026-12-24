@@ -459,6 +459,8 @@ function stats() {
 }
 
 linecart.init({ siteBase });
+// 有設定 LINE 才預先轉圖片
+if (config()) setTimeout(() => catalog.warm().then((n) => n && console.log(`LINE 商品圖片已預先轉好 ${n} 張`)).catch(() => {}), 3000).unref();
 
 module.exports = {
   router,

@@ -273,4 +273,28 @@ async function productDetail(base, customerId, id) {
   return out.slice(0, 5);
 }
 
-module.exports = { categoryMessages, categoryProducts, productDetail, searchPrompt, searchResults, notFound, jpeg, imgUrl, htmlToText };
+// 啟動後在背景把所有商品圖先轉好：免費主機 CPU 很慢，第一次看商品時才轉會卡好幾秒
+async function warm() {
+  if (!sharp) return;
+  const { all } = require("./db");
+  const srcs = new Set();
+  for (const r of all("SELECT image, images FROM products WHERE published = 1")) {
+    if (r.image) srcs.add(r.image);
+    try {
+      JSON.parse(r.images || "[]").forEach((x) => srcs.add(x));
+    } catch {}
+  }
+  for (const r of all("SELECT icon FROM categories WHERE published = 1")) if (r.icon) srcs.add(r.icon);
+  srcs.add("/img/logo.webp");
+  let n = 0;
+  for (const src of srcs) {
+    try {
+      if (await jpeg(src)) n++;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 50)); // 讓出 CPU，不影響網站回應
+  }
+  return n;
+}
+if (sharp) sharp.concurrency(1);
+
+module.exports = { warm, categoryMessages, categoryProducts, productDetail, searchPrompt, searchResults, notFound, jpeg, imgUrl, htmlToText };
