@@ -377,6 +377,8 @@ function changeOrder(req, o, { status = o.status, payment = o.payment_status, tr
   if (changes.length) log(req, '更新訂單', `${o.name} ${changes.join('；')}`);
   // 狀態有變就寄信通知顧客
   if (payment === 'paid' && o.payment_status !== 'paid' && !['cancelled', 'completed'].includes(status)) mailer.notify('order_paid', o.id);
+  // LINE 聊天室下的單：在聊天室通知顧客已確認收款
+  if (payment === 'paid' && o.payment_status !== 'paid' && status !== 'cancelled' && o.line_user_id) require('./linebot').notifyPaid(o.id).catch(() => {});
   if (status === 'shipped' && !['shipped', 'completed'].includes(o.status)) mailer.notify('order_shipped', o.id);
   if (status === 'cancelled' && o.status !== 'cancelled') mailer.notify('order_cancelled', o.id);
   if (payment === 'refunded' && o.payment_status !== 'refunded') mailer.notify('order_refunded', o.id);

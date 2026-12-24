@@ -10,6 +10,7 @@ const { db, get, all, run, settings, saveSettings } = require("./db");
 const members = require("./members");
 const catalog = require("./linecatalog");
 const linecart = require("./linecart");
+const lineorders = require("./lineorders");
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS line_users (
@@ -80,10 +81,10 @@ function verifySignature(rawBody, signature, secret) {
   return got.length === expected.length && crypto.timingSafeEqual(got, expected);
 }
 
-async function api(method, url, body, { contentType = "application/json", raw = false } = {}) {
+async function api(method, url, body, { contentType = "application/json", raw = false, headers: extra = {} } = {}) {
   const cfg = config();
   if (!cfg) throw new Error("尚未設定 LINE 官方帳號金鑰");
-  const headers = { Authorization: `Bearer ${cfg.token}` };
+  const headers = { Authorization: `Bearer ${cfg.token}`, ...extra };
   if (body !== undefined) headers["Content-Type"] = contentType;
   const res = await fetch(url, { method, headers, body: body === undefined ? undefined : raw ? body : JSON.stringify(body) });
   const text = await res.text();
@@ -188,9 +189,7 @@ function card(alt, title, lines, buttons) {
     },
   };
 }
-const SOON = {
-  orders: "訂單查詢",
-};
+const SOON = {};
 function welcome() {
   const name = settings().store_name || "康伴";
   return `歡迎來到 ${name}！\n請點下方選單開始：\n・商品分類、商品搜尋：逛逛我們的商品\n・購物車、訂單查詢\n・會員中心：連結網站帳號，享會員折扣\n・客服中心：留言給真人客服`;
@@ -231,7 +230,7 @@ async function onPostback(event, u) {
   const a = p.get("a");
   if (a !== "cs") run("UPDATE line_users SET mode = 'bot', human_until = NULL WHERE user_id = ?", u.user_id);
   // 離開結帳流程去做別的事：打字不再當成結帳資料（再按「結帳」會從中斷的地方繼續）
-  if (!/^co/.test(a || "")) run("UPDATE line_users SET state = NULL WHERE user_id = ?", u.user_id);
+  if (!/^(co|rep)/.test(a || "")) run("UPDATE line_users SET state = NULL WHERE user_id = ?", u.user_id);
   if (a === "cs") {
     run("UPDATE line_users SET mode = 'human', human_until = ? WHERE user_id = ?", Date.now() + HUMAN_HOURS * 3600 * 1000, u.user_id);
     const s = settings();
@@ -256,6 +255,8 @@ async function onPostback(event, u) {
     return reply(event.replyToken, catalog.searchPrompt());
   }
   if (a === "find") return reply(event.replyToken, (await catalog.searchResults(base, cid, p.get("q"), Number(p.get("p")) || 1)) || catalog.notFound(p.get("q")));
+  const orderMsgs = await lineorders.onPostback(u, a, p);
+  if (orderMsgs) return reply(event.replyToken, orderMsgs);
   const cartMsgs = await linecart.onPostback(base, u, a, p);
   if (cartMsgs) return reply(event.replyToken, cartMsgs);
   if (SOON[a]) return reply(event.replyToken, `「${SOON[a]}」建置中，很快就能使用！`);
@@ -295,6 +296,10 @@ async function handle(event) {
     if (u.mode === "human") run("UPDATE line_users SET mode = 'bot', human_until = NULL WHERE user_id = ?", userId);
     const text = event.message?.type === "text" ? String(event.message.text || "").trim() : "";
     if (!text) return reply(event.replyToken, "請點下方選單開始購物；有問題請點「客服中心」留言給客服。");
+    if (u.state === "rep") {
+      const rep = await lineorders.onText(u, text);
+      if (rep) return reply(event.replyToken, rep);
+    }
     if (u.state === "co") {
       const co = await linecart.onText(siteBase(), u, text);
       if (co) return reply(event.replyToken, co);
@@ -463,10 +468,19 @@ function stats() {
 }
 
 linecart.init({ siteBase });
+lineorders.init({
+  push: (to, messages, retryKey) => {
+    if (!config()) throw new Error("尚未設定 LINE 官方帳號金鑰");
+    return api("POST", `${API()}/v2/bot/message/push`, { to, messages }, { headers: { "X-Line-Retry-Key": retryKey } });
+  },
+});
+// 後台確認收款時呼叫（只有在 LINE 下的單才會通知）
+const notifyPaid = (orderId) => (config() ? lineorders.notifyPaid(orderId) : Promise.resolve(false));
 // 有設定 LINE 才預先轉圖片
 if (config()) setTimeout(() => catalog.warm().then((n) => n && console.log(`LINE 商品圖片已預先轉好 ${n} 張`)).catch(() => {}), 3000).unref();
 
 module.exports = {
+  notifyPaid,
   router,
   pages,
   ready,

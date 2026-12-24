@@ -441,12 +441,13 @@ function doneCard(o) {
             { type: "separator", margin: "md" },
             { type: "text", text: "匯款資訊", weight: "bold", size: "sm", margin: "md" },
             { type: "text", text: String(s.bank_info || "請聯絡客服取得匯款帳號"), size: "sm", wrap: true, color: "#333333" },
-            { type: "text", text: `請在 ${s.payment_deadline_days || 3} 天內匯款 ${money(o.total)}，我們確認入帳後就會出貨，並在這裡通知您。逾期未付款的訂單將會取消。`, size: "xs", color: "#666666", wrap: true, margin: "md" },
+            { type: "text", text: `請在 ${s.payment_deadline_days || 3} 天內匯款 ${money(o.total)}，匯款後請按下方「匯款後按這裡回報」，我們確認入帳後就會出貨，並在這裡通知您。逾期未付款的訂單將會取消。`, size: "xs", color: "#666666", wrap: true, margin: "md" },
             { type: "text", text: `訂單明細已寄到 ${o.email}。`, size: "xs", color: "#666666", wrap: true },
           ],
         },
+        footer: { type: "box", layout: "vertical", spacing: "sm", contents: [pb("匯款後按這裡回報", `a=rep&id=${o.id}`), pb("訂單明細", `a=od&id=${o.id}`, "secondary")] },
       },
-      quickReply: quick([qPb("繼續逛", "a=cat"), qPb("客服中心", "a=cs")]),
+      quickReply: quick([qPb("訂單查詢", "a=orders"), qPb("繼續逛", "a=cat"), qPb("客服中心", "a=cs")]),
     },
   ];
 }
