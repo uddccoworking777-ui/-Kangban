@@ -283,13 +283,15 @@ const DEFAULT_SETTINGS = {
   invoice_issue_on: 'paid', // paid 付款後自動開立／shipped 出貨時自動開立／manual 手動
   invoice_hash_key: '',
   invoice_hash_iv: '',
-  invoice_love_code: '',
-  invoice_love_name: '',
+  // 預設捐贈單位：可用環境變數先設定好（測試網站資料重置後也會自動帶入），之後在後台「發票設定」也能改
+  invoice_love_code: /^\d{3,7}$/.test(process.env.INVOICE_LOVE_CODE || '') ? process.env.INVOICE_LOVE_CODE : '',
+  invoice_love_name: String(process.env.INVOICE_LOVE_NAME || '').trim().slice(0, 40),
   invoice_member_carrier: '', // 會員載具類別號碼（向財政部申請）
   turnkey_token_hash: '',
   turnkey_last_seen: '',
   turnkey_agent: '',
-  bank_info: '銀行：【銀行名稱與代碼】\n帳號：【帳號】\n戶名：【戶名】',
+  // 匯款資訊：環境變數 BANK_INFO（用 \\n 換行）可預先設定
+  bank_info: process.env.BANK_INFO ? String(process.env.BANK_INFO).replace(/\\n/g, '\n') : '銀行：【銀行名稱與代碼】\n帳號：【帳號】\n戶名：【戶名】',
   low_stock_threshold: '5',
   review_moderation: '1', // 商品評價需要審核才公開
   oauth_google_id: '',
