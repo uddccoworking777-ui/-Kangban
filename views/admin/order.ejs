@@ -1,5 +1,6 @@
 <%- include('_top', { crumb: ['/admin/orders', '訂單'], title: '訂單 ' + o.name, actions: `<a class="btn" href="/admin/orders/print?ids=${o.id}" target="_blank">列印出貨單</a>` }) %>
 <% const flow = ['pending', 'paid', 'shipped', 'completed']; const idx = flow.indexOf(o.status); const cod = o.payment_method === 'cod'; const pinfo = payInfo(o); const rep = (() => { try { return JSON.parse(o.transfer_report || 'null') } catch { return null } })(); %>
+<% if (o.line_user_id) { %><p class="line-order-note small"><span class="lbl lbl-line">LINE</span> 這筆訂單是顧客在 LINE 聊天室下的。<%= o.line_paid_push && o.line_paid_push !== 'sending' ? `已在 ${o.line_paid_push} 用 LINE 通知顧客「已確認收款」。` : o.payment_status === 'paid' ? '' : '按「確認已收款」後，會自動在 LINE 聊天室通知顧客。' %></p><% } %>
 <div class="cols cols-wide">
   <div>
     <% if (o.status === 'cancelled') { const ri = (() => { try { return JSON.parse(o.refund_info || 'null') } catch { return null } })(); %>

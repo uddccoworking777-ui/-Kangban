@@ -462,3 +462,6 @@ details.card > summary::-webkit-details-marker { display: none; }
 .lb-menu-img { width: 100%; border-radius: 8px; border: 1px solid var(--line); }
 .lb-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 760px) { .lb-menu { grid-template-columns: 1fr; } }
+/* LINE 聊天室下的訂單 */
+.lbl.lbl-line { background: #06c755; color: #fff; }
+.line-order-note { margin: 0 0 12px; color: #555; }

@@ -33,7 +33,7 @@
       <% orders.forEach(o => { %>
         <tr class="row-link" data-href="/admin/orders/<%= o.id %>">
           <td class="chk"><input type="checkbox" name="ids" value="<%= o.id %>" aria-label="選取 <%= o.name %>"></td>
-          <td><a href="/admin/orders/<%= o.id %>"><b><%= o.name %></b></a></td>
+          <td><a href="/admin/orders/<%= o.id %>"><b><%= o.name %></b></a><% if (o.line_user_id) { %> <span class="lbl lbl-line" title="從 LINE 聊天室下單">LINE</span><% } %></td>
           <td class="nowrap muted"><%= o.created_at.slice(5, 16) %></td>
           <td><%= o.customer_name %><div class="faint small"><%= o.phone %></div></td>
           <td class="small"><%= SHIPPING[o.shipping_method] %><% if (o.tracking_number) { %><div class="faint"><%= CARRIERS[o.carrier] ? CARRIERS[o.carrier].name + ' ' : '' %><%= o.tracking_number %></div><% } %><% if (o.received_at) { %><span class="lbl lbl-ok">已確認收貨</span><% } %><% if (o.status === 'cancelled' && o.payment_status === 'paid') { %><span class="lbl lbl-warn">待退款</span><% } else if (o.cancelled_by === 'customer') { %><span class="lbl">顧客取消</span><% } %></td>
