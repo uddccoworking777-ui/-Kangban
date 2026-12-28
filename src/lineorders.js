@@ -22,7 +22,7 @@ const pb = (label, data, style = "primary") => ({ type: "button", style, height:
 const uriBtn = (label, uri) => ({ type: "button", style: "secondary", height: "sm", action: { type: "uri", label: cut(label, 20), uri } });
 const qPb = (label, data) => ({ type: "action", action: { type: "postback", label: cut(label, 20), data } });
 const quick = (items) => ({ items: items.filter(Boolean).slice(0, 13) });
-const text = (t, q) => ({ type: "text", text: cut(t, 4900), ...(q ? { quickReply: quick(q) } : {}) });
+const text = (t, q) => require("./lineui").say(t, q);
 const row = (label, value, opt = {}) => ({
   type: "box",
   layout: "baseline",

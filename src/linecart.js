@@ -43,7 +43,7 @@ const pb = (label, data, style = "primary") => ({ type: "button", style, height:
 const uriBtn = (label, uri, style = "primary") => ({ type: "button", style, height: "sm", ...(style === "primary" ? { color: BRAND } : {}), action: { type: "uri", label: cut(label, 20), uri } });
 const qPb = (label, data) => ({ type: "action", action: { type: "postback", label: cut(label, 20), data } });
 const quick = (items) => ({ items: items.filter(Boolean).slice(0, 13) });
-const text = (t, q) => ({ type: "text", text: cut(t, 4900), ...(q ? { quickReply: quick(q) } : {}) });
+const text = (t, q) => require("./lineui").say(t, q);
 const row = (label, value, opt = {}) => ({
   type: "box",
   layout: "baseline",
@@ -215,6 +215,20 @@ function prefill(u) {
   return out;
 }
 
+// 已有資料（連結的會員、上次在 LINE 下單）就直接帶入，不用再打字；配送方式每次都要選
+function autofill(d) {
+  const p = d.pre || {};
+  if (p.name && [...String(p.name)].length >= 2 && [...String(p.name)].length <= 20) d.name = p.name;
+  const ph = String(p.phone || "").replace(/[\s-]/g, "").replace(/^\+886/, "0");
+  if (/^09\d{8}$/.test(ph)) d.phone = ph;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email || "")) d.email = String(p.email).toLowerCase();
+  if (INV[p.inv]) {
+    const ok = p.inv === "member" || (p.inv === "mobile" && /^\/[0-9A-Z.+-]{7}$/.test(p.carrier || "")) || (p.inv === "company" && /^\d{8}$/.test(p.vat || "") && p.company) || (p.inv === "donate" && /^\d{3,7}$/.test(p.donate || ""));
+    if (ok) Object.assign(d, { inv: p.inv, carrier: p.carrier || "", vat: p.vat || "", company: p.company || "", donate: p.donate || "" });
+  }
+  d.autofilled = Boolean(d.name || d.phone || d.email);
+  return d;
+}
 const FIELDS = ["name", "phone", "email", "ship", "place", "inv", "invd"];
 function nextStep(d) {
   if (!d.name) return "name";
@@ -242,24 +256,40 @@ function parseAddress(s) {
 }
 const addrText = (d) => `${d.zip ? d.zip + " " : ""}${d.city || ""}${d.street || ""}`;
 
+// 問題卡片：選項做成卡片裡的按鈕（電腦版 LINE 不會顯示快速回覆按鈕，卡片按鈕手機、電腦都看得到）
+function ask(body, buttons = [], title = "") {
+  const contents = [];
+  if (title) contents.push({ type: "text", text: title, weight: "bold", size: "md", wrap: true });
+  contents.push({ type: "text", text: cut(body, 1800), size: "sm", color: "#333333", wrap: true });
+  const btns = buttons.filter(Boolean);
+  return {
+    type: "flex",
+    altText: cut((title ? title + "：" : "") + body, 400),
+    contents: { type: "bubble", body: { type: "box", layout: "vertical", spacing: "sm", contents }, ...(btns.length ? { footer: { type: "box", layout: "vertical", spacing: "sm", contents: btns } } : {}) },
+  };
+}
+const cancelBtn = () => pb("取消結帳", "a=co_cancel", "secondary");
+const filledText = (d) => [d.name && `收件人：${d.name}`, d.phone && `手機：${d.phone}`, d.email && `Email：${d.email}`].filter(Boolean).join("\n");
+
 async function prompt(base, u, d, note = "") {
   const step = nextStep(d);
   const pre = d.pre || {};
   const head = note ? note + "\n\n" : "";
   setState(u.user_id, step === "confirm" ? null : "co");
   saveDraft(u.user_id, { ...d, step });
-  const usePre = (f, label) => (pre[f] && !d["skip_" + f] ? qPb("使用 " + cut(label || pre[f], 16), `a=co_use&f=${f}`) : null);
-  if (step === "name") return [text(head + "結帳 1/5：請輸入收件人姓名（要和證件相同，取貨時會核對）。", [usePre("name"), cancelQ()])];
-  if (step === "phone") return [text(head + "結帳 2/5：請輸入收件人手機號碼，例如 0912345678。", [usePre("phone"), cancelQ()])];
-  if (step === "email") return [text(head + "結帳 3/5：請輸入 Email，訂單確認、收款和出貨通知會寄到這裡。", [usePre("email"), cancelQ()])];
+  const usePre = (f, label) => (pre[f] && !d["skip_" + f] ? pb("使用 " + cut(label || pre[f], 16), `a=co_use&f=${f}`) : null);
+  if (step === "name") return [ask(head + "請輸入收件人姓名（要和證件相同，取貨時會核對）。", [usePre("name"), cancelBtn()], "結帳 1/5")];
+  if (step === "phone") return [ask(head + "請輸入收件人手機號碼，例如 0912345678。", [usePre("phone"), cancelBtn()], "結帳 2/5")];
+  if (step === "email") return [ask(head + "請輸入 Email，訂單確認、收款和出貨通知會寄到這裡。", [usePre("email"), cancelBtn()], "結帳 3/5")];
   if (step === "ship") {
     const ship = shipOptions();
     const c = await cartLines(u.user_id);
     const after = c.subtotal - (memberOf(u, c.subtotal)?.discount || 0);
     const fee = (m) => (shippingFee(m, after) ? money(ship[m].fee) : "免運");
-    const items = logistics.brands().map((b) => qPb(`${b.name}（${fee("cvs")}）`, `a=co_ship&m=cvs&b=${b.code}`));
-    if (logistics.tcatOn() || !items.length) items.push(qPb(`宅配到府（${fee("home")}）`, "a=co_ship&m=home"));
-    return [text(head + "結帳 4/5：請選擇配送方式。", [...items, cancelQ()])];
+    const items = logistics.brands().map((b) => pb(`${b.name}（${fee("cvs")}）`, `a=co_ship&m=cvs&b=${b.code}`));
+    if (logistics.tcatOn() || !items.length) items.push(pb(`宅配到府（${fee("home")}）`, "a=co_ship&m=home"));
+    const filled = d.autofilled ? `已帶入您的資料：\n${filledText(d)}\n（要修改可以在確認訂單時按「修改資料」）\n\n` : "";
+    return [ask(head + filled + "請選擇配送方式。", [...items, cancelBtn()], "結帳 4/5")];
   }
   if (step === "cvs") {
     const brand = logistics.BRANDS[d.brand]?.name || "超商";
@@ -270,38 +300,20 @@ async function prompt(base, u, d, note = "") {
       token = crypto.randomBytes(10).toString("hex");
       run("INSERT INTO line_cvs_tokens (token, user_id, created_at) VALUES (?, ?, ?)", token, u.user_id, Date.now());
     }
-    return [
-      {
-        type: "flex",
-        altText: `選擇${brand}取貨門市`,
-        contents: {
-          type: "bubble",
-          body: {
-            type: "box",
-            layout: "vertical",
-            spacing: "sm",
-            contents: [
-              { type: "text", text: `選擇${brand}取貨門市`, weight: "bold", size: "md", wrap: true },
-              { type: "text", text: "1. 按「開啟門市地圖」選門市\n2. 選好後關閉地圖頁面\n3. 回到這裡按「選好了，下一步」", size: "sm", color: "#555555", wrap: true },
-            ],
-          },
-          footer: { type: "box", layout: "vertical", spacing: "sm", contents: [uriBtn("開啟門市地圖", `${base}/line/cvs?t=${token}`), pb("選好了，下一步", "a=co_cvs", "secondary")] },
-        },
-        quickReply: quick([qPb("換配送方式", "a=co_edit&f=ship"), cancelQ()]),
-      },
-    ];
+    const msg = ask(head + "1. 按「開啟門市地圖」選門市\n2. 選好後關閉地圖頁面\n3. 回到這裡按「選好了，下一步」", [uriBtn("開啟門市地圖", `${base}/line/cvs?t=${token}`), pb("選好了，下一步", "a=co_cvs"), pb("換配送方式", "a=co_edit&f=ship", "secondary"), cancelBtn()], `選擇${brand}取貨門市`);
+    return [msg];
   }
-  if (step === "addr") return [text(head + "請輸入收件地址（要有縣市），例如：\n100 臺北市中正區重慶南路一段122號", [pre.street && !d.skip_addr ? qPb("使用 " + cut(addrText(pre), 16), "a=co_use&f=addr") : null, qPb("換配送方式", "a=co_edit&f=ship"), cancelQ()])];
+  if (step === "addr") return [ask(head + "請輸入收件地址（要有縣市），例如：\n100 臺北市中正區重慶南路一段122號", [pre.street && !d.skip_addr ? pb("使用 " + cut(addrText(pre), 16), "a=co_use&f=addr") : null, pb("換配送方式", "a=co_edit&f=ship", "secondary"), cancelBtn()], "宅配地址")];
   if (step === "inv") {
-    return [text(head + "結帳 5/5：請選擇發票開立方式。", [pre.inv && !d.skip_inv ? qPb("使用 " + cut(INV[pre.inv] + (pre.inv === "mobile" ? " " + pre.carrier : pre.inv === "company" ? " " + pre.vat : ""), 16), "a=co_use&f=inv") : null, ...Object.entries(INV).map(([k, v]) => qPb(cut(v, 20), `a=co_inv&t=${k}`)), cancelQ()])];
-  }
-  if (step === "carrier") return [text(head + "請輸入手機條碼（/ 開頭共 8 碼，例如 /ABC1234）。", [qPb("改其他發票方式", "a=co_edit&f=inv"), cancelQ()])];
-  if (step === "vat") return [text(head + "請輸入統一編號（8 位數字）。", [qPb("改其他發票方式", "a=co_edit&f=inv"), cancelQ()])];
-  if (step === "company") return [text(head + "請輸入公司抬頭。", [qPb("改其他發票方式", "a=co_edit&f=inv"), cancelQ()])];
-  if (step === "donate") {
     const lc = loveCode();
-    return [text(head + "請輸入捐贈碼（3～7 位數字）。" + (lc ? `\n或按下方捐給「${settings().invoice_love_name || lc}」。` : ""), [lc ? qPb(cut(`捐給${settings().invoice_love_name || lc}`, 20), "a=co_love") : null, qPb("改其他發票方式", "a=co_edit&f=inv"), cancelQ()])];
+    const label = (k) => (k === "donate" && lc ? `捐贈發票（${cut(settings().invoice_love_name || lc, 8)}）` : INV[k]);
+    return [ask(head + "請選擇發票開立方式。", [pre.inv && !d.skip_inv ? pb("使用 " + cut(INV[pre.inv] + (pre.inv === "mobile" ? " " + pre.carrier : pre.inv === "company" ? " " + pre.vat : ""), 16), "a=co_use&f=inv") : null, ...Object.keys(INV).map((k) => pb(cut(label(k), 20), `a=co_inv&t=${k}`, pre.inv && !d.skip_inv ? "secondary" : "primary")), cancelBtn()], "結帳 5/5")];
   }
+  const backInv = () => pb("改其他發票方式", "a=co_edit&f=inv", "secondary");
+  if (step === "carrier") return [ask(head + "請輸入手機條碼：/ 加上 7 個英數字，共 8 碼，例如 /ABC1234。", [backInv(), cancelBtn()], "手機條碼載具")];
+  if (step === "vat") return [ask(head + "請輸入統一編號（8 位數字）。", [backInv(), cancelBtn()], "公司統編")];
+  if (step === "company") return [ask(head + "請輸入公司抬頭。", [backInv(), cancelBtn()], "公司統編")];
+  if (step === "donate") return [ask(head + "請輸入捐贈碼（3～7 位數字）。", [backInv(), cancelBtn()], "捐贈發票")];
   return confirmCard(base, u, d, note);
 }
 
@@ -461,7 +473,8 @@ async function onPostback(base, u, a, p) {
     const c = await cartLines(u.user_id);
     if (!c.lines.length) return [text("購物車是空的，去逛逛吧！", [qPb("商品分類", "a=cat")])];
     const old = draftOf(u.user_id);
-    return prompt(base, u, old && old.pre ? old : { pre: prefill(u) });
+    if (old && old.pre) return prompt(base, u, old);
+    return prompt(base, u, autofill({ pre: prefill(u) }));
   }
   const d = draftOf(u.user_id);
   if (a === "co_place") return place(base, u, p.get("t"));
@@ -484,7 +497,11 @@ async function onPostback(base, u, a, p) {
       const b = p.get("b");
       if (!logistics.brands().some((x) => x.code === b)) return prompt(base, u, d);
       Object.assign(d, { ship: "cvs", brand: b, cvs: null });
-    } else if (m === "home") Object.assign(d, { ship: "home", brand: null, cvs: null });
+    } else if (m === "home") {
+      Object.assign(d, { ship: "home", brand: null, cvs: null });
+      const pre = d.pre || {};
+      if (pre.street && pre.city && !d.skip_addr && !d.street) Object.assign(d, { zip: pre.zip || "", city: pre.city, street: pre.street });
+    }
     return prompt(base, u, d);
   }
   if (a === "co_cvs") {
@@ -495,6 +512,8 @@ async function onPostback(base, u, a, p) {
     const t = p.get("t");
     if (!INV[t]) return prompt(base, u, d);
     Object.assign(d, { inv: t, carrier: "", vat: "", company: "", donate: "" });
+    // 捐贈：直接捐給後台設定的單位，不用客人輸入
+    if (t === "donate" && loveCode()) d.donate = loveCode();
     return prompt(base, u, d);
   }
   if (a === "co_love") {

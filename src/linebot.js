@@ -11,6 +11,7 @@ const members = require("./members");
 const catalog = require("./linecatalog");
 const linecart = require("./linecart");
 const lineorders = require("./lineorders");
+const ui = require("./lineui");
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS line_users (
@@ -192,7 +193,10 @@ function card(alt, title, lines, buttons) {
 const SOON = {};
 function welcome() {
   const name = settings().store_name || "康伴";
-  return `歡迎來到 ${name}！\n請點下方選單開始：\n・商品分類、商品搜尋：逛逛我們的商品\n・購物車、訂單查詢\n・會員中心：連結網站帳號，享會員折扣\n・客服中心：留言給真人客服`;
+  return [
+    { type: "text", text: `歡迎來到 ${name}！\n請點下方選單開始：\n・商品分類、商品搜尋：逛逛我們的商品\n・購物車、訂單查詢\n・會員中心：連結網站帳號，享會員折扣\n・客服中心：留言給真人客服` },
+    ui.menuCard("用電腦版 LINE 看不到下方選單，可以按這裡，或直接打「選單」："),
+  ];
 }
 
 async function memberCard(event, u) {
@@ -234,7 +238,7 @@ async function onPostback(event, u) {
   if (a === "cs") {
     run("UPDATE line_users SET mode = 'human', human_until = ? WHERE user_id = ?", Date.now() + HUMAN_HOURS * 3600 * 1000, u.user_id);
     const s = settings();
-    return reply(event.replyToken, `請直接留言，客服人員會在營業時間回覆您。${s.service_hours ? `\n服務時間：${s.service_hours}` : ""}\n\n留言期間機器人不會插話；要繼續購物，點下方選單任一按鈕即可。`);
+    return reply(event.replyToken, `請直接留言，客服人員會在營業時間回覆您。${s.service_hours ? `\n服務時間：${s.service_hours}` : ""}\n\n留言期間機器人不會插話；要繼續購物，點下方選單任一按鈕，或打「選單」即可。`);
   }
   if (a === "member") return memberCard(event, u);
   if (a === "unlink") {
@@ -292,10 +296,18 @@ async function handle(event) {
   if (event.type === "accountLink") return onAccountLink(event, u);
   if (event.type === "postback") return onPostback(event, u);
   if (event.type === "message") {
-    if (u.mode === "human" && Number(u.human_until) > Date.now()) return; // 真人客服中，機器人不插話
-    if (u.mode === "human") run("UPDATE line_users SET mode = 'bot', human_until = NULL WHERE user_id = ?", userId);
     const text = event.message?.type === "text" ? String(event.message.text || "").trim() : "";
-    if (!text) return reply(event.replyToken, "請點下方選單開始購物；有問題請點「客服中心」留言給客服。");
+    const kw = ui.keyword(text);
+    // 真人客服中，機器人不插話（打「選單」可以叫回機器人，電腦版 LINE 沒有圖文選單可以按）
+    if (u.mode === "human" && Number(u.human_until) > Date.now() && kw !== "menu") return;
+    if (u.mode === "human") run("UPDATE line_users SET mode = 'bot', human_until = NULL WHERE user_id = ?", userId);
+    if (!text) return reply(event.replyToken, [ui.menuCard("請選擇要做什麼：")]);
+    // 打字也能操作：「選單」「購物車」「結帳」「訂單」等
+    if (kw === "menu") {
+      run("UPDATE line_users SET state = NULL WHERE user_id = ?", userId);
+      return reply(event.replyToken, [ui.menuCard("請選擇要做什麼：")]);
+    }
+    if (kw) return onPostback({ ...event, postback: { data: "a=" + kw } }, { ...u, mode: "bot" });
     if (u.state === "rep") {
       const rep = await lineorders.onText(u, text);
       if (rep) return reply(event.replyToken, rep);
@@ -309,7 +321,7 @@ async function handle(event) {
     const found = await catalog.searchResults(siteBase(), u.customer_id || null, text);
     if (found) return reply(event.replyToken, found);
     if (u.state === "search") return reply(event.replyToken, catalog.notFound(text));
-    return reply(event.replyToken, [{ type: "text", text: "請點下方選單開始購物，或直接輸入商品名稱搜尋。\n有問題請點「客服中心」留言給客服。" }]);
+    return reply(event.replyToken, [ui.menuCard(`找不到「${ui.cut(text, 20)}」相關的商品。\n可以換個商品名稱搜尋，或從下面選擇：`)]);
   }
 }
 
