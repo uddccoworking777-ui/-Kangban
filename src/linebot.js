@@ -195,7 +195,6 @@ function welcome() {
   const name = settings().store_name || "康伴";
   return [
     { type: "text", text: `歡迎來到 ${name}！\n請點下方選單開始：\n・商品分類、商品搜尋：逛逛我們的商品\n・購物車、訂單查詢\n・會員中心：連結網站帳號，享會員折扣\n・客服中心：留言給真人客服` },
-    ui.menuCard("用電腦版 LINE 看不到下方選單，可以按這裡，或直接打「選單」："),
   ];
 }
 

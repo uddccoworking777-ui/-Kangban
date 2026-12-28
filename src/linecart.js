@@ -288,8 +288,8 @@ async function prompt(base, u, d, note = "") {
     const fee = (m) => (shippingFee(m, after) ? money(ship[m].fee) : "免運");
     const items = logistics.brands().map((b) => pb(`${b.name}（${fee("cvs")}）`, `a=co_ship&m=cvs&b=${b.code}`));
     if (logistics.tcatOn() || !items.length) items.push(pb(`宅配到府（${fee("home")}）`, "a=co_ship&m=home"));
-    const filled = d.autofilled ? `已帶入您的資料：\n${filledText(d)}\n（要修改可以在確認訂單時按「修改資料」）\n\n` : "";
-    return [ask(head + filled + "請選擇配送方式。", [...items, cancelBtn()], "結帳 4/5")];
+    const filled = d.autofilled ? `已帶入您的資料：\n${filledText(d)}\n（要修改請按下方「修改資料」）\n\n` : "";
+    return [ask(head + filled + "請選擇配送方式。", [...items, d.autofilled ? pb("修改資料", "a=co_editmenu", "secondary") : null, cancelBtn()], "結帳 4/5")];
   }
   if (step === "cvs") {
     const brand = logistics.BRANDS[d.brand]?.name || "超商";
@@ -528,7 +528,7 @@ async function onPostback(base, u, a, p) {
         qPb("Email", "a=co_edit&f=email"),
         qPb("配送方式", "a=co_edit&f=ship"),
         qPb("發票", "a=co_edit&f=inv"),
-        qPb("回到確認訂單", "a=co_back"),
+        qPb(nextStep(d) === "confirm" ? "回到確認訂單" : "繼續結帳", "a=co_back"),
       ]),
     ];
   }

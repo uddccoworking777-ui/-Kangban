@@ -309,9 +309,9 @@ const DEFAULT_SETTINGS = {
   invoice_issue_on: 'paid', // paid 付款後自動開立／shipped 出貨時自動開立／manual 手動
   invoice_hash_key: '',
   invoice_hash_iv: '',
-  // 預設捐贈單位：可用環境變數先設定好（測試網站資料重置後也會自動帶入），之後在後台「發票設定」也能改
-  invoice_love_code: /^\d{3,7}$/.test(process.env.INVOICE_LOVE_CODE || '') ? process.env.INVOICE_LOVE_CODE : '',
-  invoice_love_name: String(process.env.INVOICE_LOVE_NAME || '').trim().slice(0, 40),
+  // 預設捐贈單位：沒設定環境變數時用創世基金會（捐贈碼 919）；可用環境變數先設定好（測試網站資料重置後也會自動帶入），之後在後台「發票設定」也能改
+  invoice_love_code: /^\d{3,7}$/.test(process.env.INVOICE_LOVE_CODE || '') ? process.env.INVOICE_LOVE_CODE : '919',
+  invoice_love_name: /^\d{3,7}$/.test(process.env.INVOICE_LOVE_CODE || '') ? String(process.env.INVOICE_LOVE_NAME || '').trim().slice(0, 40) : '創世基金會',
   invoice_member_carrier: '', // 會員載具類別號碼（向財政部申請）
   turnkey_token_hash: '',
   turnkey_last_seen: '',
