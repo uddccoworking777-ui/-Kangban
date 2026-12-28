@@ -9,11 +9,10 @@ const crypto = require("crypto");
 const store = require("./store");
 const reviews = require("./reviews");
 const members = require("./members");
-const { settings, DATA_DIR } = require("./db");
+const { settings, DATA_DIR, publicFile } = require("./db");
 
 const BRAND = "#2f6b55";
 const PRICE = "#c8402a";
-const PUBLIC = path.join(__dirname, "..", "public");
 const PER_PAGE = 10; // 一頁 10 個商品 + 1 張「看更多」
 const money = (n) => "NT$" + Math.round(Number(n) || 0).toLocaleString("en-US");
 const cut = (s, n) => {
@@ -26,10 +25,11 @@ const IMG_RE = /^\/(img|uploads)\/[A-Za-z0-9_./-]+\.(jpe?g|png|webp|gif)$/i;
 function imgUrl(base, src) {
   const s = String(src || "");
   if (/^https:\/\//i.test(s) && /\.(jpe?g|png)(\?|$)/i.test(s)) return s; // 外部 JPEG／PNG 直接用
-  const local = IMG_RE.test(s) && !s.includes("..") && fs.existsSync(path.join(PUBLIC, s)) ? s : "/img/logo.webp";
+  const f = IMG_RE.test(s) ? publicFile(s) : null;
+  const local = f && fs.existsSync(f) ? s : "/img/logo.webp";
   let v = "";
   try {
-    v = Math.round(fs.statSync(path.join(PUBLIC, local)).mtimeMs).toString(36);
+    v = Math.round(fs.statSync(publicFile(local)).mtimeMs).toString(36);
   } catch {}
   return `${base}/line/img?u=${encodeURIComponent(local)}&v=${v}`;
 }
@@ -43,8 +43,8 @@ try {
 // 轉成 JPEG（最大 1024×1024，白底），存在快取資料夾
 async function jpeg(src) {
   if (!IMG_RE.test(src) || src.includes("..")) return null;
-  const file = path.join(PUBLIC, src);
-  if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || !sharp) return null;
+  const file = publicFile(src);
+  if (!file || !fs.existsSync(file) || !sharp) return null;
   const key = crypto.createHash("sha1").update(src + "|" + fs.statSync(file).mtimeMs).digest("hex");
   const out = path.join(CACHE_DIR, key + ".jpg");
   if (fs.existsSync(out)) return out;

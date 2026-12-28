@@ -21,7 +21,7 @@ const router = express.Router();
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 // ---------- 圖片上傳 ----------
-const UPLOAD_DIR = path.join(__dirname, '..', 'public', 'uploads');
+const { UPLOAD_DIR } = require('./db');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 const IMG_EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
 const upload = multer({

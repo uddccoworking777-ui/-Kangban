@@ -55,6 +55,8 @@ if (process.env.NOINDEX === 'true') {
     next();
   });
 }
+// 後台上傳的圖片（存在資料資料夾，見 db.js 的 UPLOAD_DIR）
+app.use('/uploads', express.static(require('./db').UPLOAD_DIR, { maxAge: '7d', fallthrough: true }));
 app.use(
   express.static(PUBLIC, {
     setHeaders(res, file) {

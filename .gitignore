@@ -5,3 +5,4 @@ data/shop.db*
 public/uploads/*
 !public/uploads/.gitkeep
 data/line-img/
+data/uploads/

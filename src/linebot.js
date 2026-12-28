@@ -408,8 +408,8 @@ pages.post("/line/link/switch", (req, res) => {
 function menuImagePath() {
   const custom = settings().line_richmenu_image;
   if (custom) {
-    const p = path.join(__dirname, "..", "public", custom.replace(/^\/+/, ""));
-    if (p.startsWith(path.join(__dirname, "..", "public")) && fs.existsSync(p)) return p;
+    const p = require("./db").publicFile(custom);
+    if (p && fs.existsSync(p)) return p;
   }
   return DEFAULT_MENU_IMAGE;
 }

@@ -1,6 +1,8 @@
 # Render 一鍵部署設定（Blueprint）
 # 在 Render 選 New → Blueprint，連到這個 GitHub 倉庫就會照這裡建立網站。
 # 免費方案：閒置 15 分鐘會休眠；重新啟動或更新後，資料庫與上傳圖片會回到初始狀態，只適合預覽。
+# 正式營運：換付費方案，加永久磁碟（例如掛在 /var/data），再加環境變數 DATA_DIR=/var/data
+# （資料庫、後台上傳的圖片都存在 DATA_DIR）
 services:
   - type: web
     name: kangban-preview

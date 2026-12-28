@@ -7,6 +7,32 @@ const { DatabaseSync } = require('node:sqlite');
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const DB_FILE = process.env.DB_FILE || path.join(DATA_DIR, 'shop.db');
+// 後台上傳的圖片（商品圖、橫幅、圖文選單…）：存在資料資料夾，和資料庫放一起
+// 正式網站把 DATA_DIR 指到永久磁碟，更新程式時圖片才不會不見；網址一樣是 /uploads/檔名
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(DATA_DIR, 'uploads');
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+// 舊版存在 public/uploads 的圖片搬過來（只搬還沒有的檔案，不刪原檔）
+try {
+  const legacy = path.join(PUBLIC_DIR, 'uploads');
+  if (path.resolve(legacy) !== path.resolve(UPLOAD_DIR) && fs.existsSync(legacy)) {
+    for (const f of fs.readdirSync(legacy)) {
+      if (f.startsWith('.')) continue;
+      const to = path.join(UPLOAD_DIR, f);
+      if (!fs.existsSync(to) && fs.statSync(path.join(legacy, f)).isFile()) fs.copyFileSync(path.join(legacy, f), to);
+    }
+  }
+} catch (e) {
+  console.warn('搬移舊的上傳圖片失敗：', e.message);
+}
+// 網址（/img/…、/uploads/…）→ 實際檔案位置；不在允許的資料夾裡就回傳 null
+function publicFile(url) {
+  const u = String(url || '').split('?')[0];
+  if (!u.startsWith('/') || u.includes('..') || u.includes('\\')) return null;
+  const [root, rel] = u.startsWith('/uploads/') ? [UPLOAD_DIR, u.slice('/uploads/'.length)] : [PUBLIC_DIR, u.slice(1)];
+  const file = path.join(root, rel);
+  return file.startsWith(path.resolve(root) + path.sep) ? file : null;
+}
 
 const db = new DatabaseSync(DB_FILE);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
@@ -407,4 +433,4 @@ if (!get("SELECT 1 FROM settings WHERE key = 'update_line_testnotice_1'")) {
   settingsCache = null;
 }
 
-module.exports = { db, all, get, run, tx, hashPassword, checkPassword, settings, saveSettings, DATA_DIR };
+module.exports = { db, all, get, run, tx, hashPassword, checkPassword, settings, saveSettings, DATA_DIR, UPLOAD_DIR, publicFile };
