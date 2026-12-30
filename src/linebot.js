@@ -60,8 +60,19 @@ const parseIds = (v) =>
     .split(/[\s,，]+/)
     .map((s) => s.trim())
     .filter((s) => /^U[0-9a-f]{32}$/.test(s));
-// 環境變數 LINE_TESTERS 的名單：主機重新啟動、資料重置後也還在
-const envTesters = () => parseIds(process.env.LINE_TESTERS);
+// 固定的測試人員（LINE userId 不是金鑰，可以寫在程式裡）：資料重置後也還在
+const FIXED_TESTERS = [
+  "U282fb1abe657859f13f7e36e67762faa", // 李昱緯
+  "U2d7ef49c76b84184b10b695cf6ae7b7b",
+];
+// 注意：有測試名單時，機器人只回覆名單裡的人。所以固定名單只在測試網站（Render 服務 kangban-1）生效，
+// 正式網站不會套用，避免正式上線後機器人不理一般客人。本機測試可設 LINE_FIXED_TESTERS=on
+const isTestSite = () =>
+  process.env.LINE_FIXED_TESTERS === "on" ||
+  /^kangban-1$/.test(process.env.RENDER_SERVICE_NAME || "") ||
+  /^kangban-1\.onrender\.com$/.test(process.env.RENDER_EXTERNAL_HOSTNAME || "");
+// 環境變數 LINE_TESTERS 的名單＋固定名單（只有測試網站）：主機重新啟動、資料重置後也還在
+const envTesters = () => [...new Set([...(isTestSite() ? FIXED_TESTERS : []), ...parseIds(process.env.LINE_TESTERS)])];
 function testers() {
   return [...new Set([...envTesters(), ...parseIds(settings().line_testers)])];
 }
