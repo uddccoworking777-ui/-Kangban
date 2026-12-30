@@ -8,17 +8,21 @@
   <div class="card" id="ecpay-account">
     <h2>綠界帳號 <span class="small <%= hasKeys ? 'ok' : 'muted' %>"><%= hasKeys ? (lgStage || invStage ? '已設定（綠界測試帳號）' : '已設定') : '尚未設定（付款、物流、發票要「啟用」時才需要）' %></span></h2>
     <p class="small muted"><%= invSelf ? '付款和物流共用同一組帳號。' : '付款、物流、電子發票共用同一個特店編號。' %>申請綠界特約商店後，在綠界廠商後台「系統開發管理 → 系統介接設定」複製下面的值。</p>
+<% const envKeys = locals.ecpayEnv; %>
+    <% if (envKeys) { %><p class="small ecpay-env"><span class="lbl lbl-ok">已用環境變數設定</span> 特店編號 <%= String(s.ecpay_merchant_id).slice(0, 3) %>****、HashKey、HashIV 由主機的環境變數 <code>ECPAY_MERCHANT_ID</code>、<code>ECPAY_HASH_KEY</code>、<code>ECPAY_HASH_IV</code> 提供，這裡不能修改、也不會顯示內容。要更換請到 Render 的 Environment 修改。</p><% } %>
     <div class="grid2">
+<% if (!envKeys) { %>
       <label>特店編號 MerchantID<input name="ecpay_merchant_id" value="<%= s.ecpay_merchant_id %>" autocomplete="off" data-ec-id></label>
       <span></span>
       <label>HashKey（付款、物流）<input type="password" name="ecpay_hash_key" value="<%= s.ecpay_hash_key ? '__KEEP__' : '' %>" autocomplete="off" data-ec-key></label>
       <label>HashIV（付款、物流）<input type="password" name="ecpay_hash_iv" value="<%= s.ecpay_hash_iv ? '__KEEP__' : '' %>" autocomplete="off" data-ec-iv></label>
+<% } %>
 <% if (!invSelf) { %>
       <label>HashKey（電子發票）<span class="hint">綠界的電子發票金鑰和付款不同，在同一頁的「電子發票」那一組</span><input type="password" name="invoice_hash_key" value="<%= s.invoice_hash_key ? '__KEEP__' : '' %>" autocomplete="off" data-iv-key></label>
       <label>HashIV（電子發票）<span class="hint">&nbsp;</span><input type="password" name="invoice_hash_iv" value="<%= s.invoice_hash_iv ? '__KEEP__' : '' %>" autocomplete="off" data-iv-iv></label>
 <% } %>
     </div>
-    <p class="small" style="margin-top:8px">還沒申請？可以先 <button type="button" class="btn btn-sm" data-lg-test>填入綠界測試帳號</button>，再把物流<%= invSelf ? '' : '或發票' %>切到「啟用」，試用綠界測試環境的門市地圖、託運單<%= invSelf ? '' : '和電子發票' %>（不會真的出貨<%= invSelf ? '' : '，也不是正式發票' %>）。測試帳號不能收款，付款請維持「模擬」。</p>
+<% if (!envKeys) { %>    <p class="small" style="margin-top:8px">還沒申請？可以先 <button type="button" class="btn btn-sm" data-lg-test>填入綠界測試帳號</button>，再把物流<%= invSelf ? '' : '或發票' %>切到「啟用」，試用綠界測試環境的門市地圖、託運單<%= invSelf ? '' : '和電子發票' %>（不會真的出貨<%= invSelf ? '' : '，也不是正式發票' %>）。測試帳號不能收款，付款請維持「模擬」。</p><% } %>
   </div>
   <nav class="seg sec-tabs"><a href="#payments">付款</a><a href="#logistics">物流</a><a href="#invoice">電子發票</a></nav>
   <section id="payments" class="sec">

@@ -21,7 +21,7 @@ const router = express.Router();
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 // ---------- 圖片上傳 ----------
-const { UPLOAD_DIR } = require('./db');
+const { UPLOAD_DIR, ecpayFromEnv } = require('./db');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 const IMG_EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
 const upload = multer({
@@ -1365,6 +1365,7 @@ router.get('/payments', ownerOnly, (req, res) => {
   lgCounts.lg_tcat = get("SELECT COUNT(*) AS n FROM orders WHERE logistics_sub = 'TCAT'").n;
   const cfg = logistics.config();
   res.render('admin/payments', {
+    ecpayEnv: ecpayFromEnv(),
     title: '付款與物流',
     s: settings(),
     methods: PAY_METHODS,
@@ -1400,8 +1401,10 @@ router.get('/logistics', ownerOnly, (req, res) => res.redirect('/admin/payments#
 function savePayments(req, b) {
   const vals = {};
   for (const m of PAY_METHODS) vals['pay_' + m] = b['pay_' + m] ? '1' : '0';
-  vals.ecpay_merchant_id = String(b.ecpay_merchant_id || '').trim();
-  for (const k of ['ecpay_hash_key', 'ecpay_hash_iv']) if (b[k] !== '__KEEP__') vals[k] = String(b[k] || '').trim();
+  if (!ecpayFromEnv()) {
+    vals.ecpay_merchant_id = String(b.ecpay_merchant_id || '').trim();
+    for (const k of ['ecpay_hash_key', 'ecpay_hash_iv']) if (b[k] !== '__KEEP__') vals[k] = String(b[k] || '').trim();
+  }
   vals.bank_info = String(b.bank_info || '');
   vals.payment_deadline_days = String(Math.max(1, Math.min(60, Number(b.payment_deadline_days) || 3)));
   vals.pay_mode = b.pay_mode === 'live' ? 'live' : 'simulate';

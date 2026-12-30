@@ -7,6 +7,9 @@ const { DatabaseSync } = require('node:sqlite');
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const DB_FILE = process.env.DB_FILE || path.join(DATA_DIR, 'shop.db');
+// 綠界金鑰：有設定環境變數就用環境變數（不存進資料庫、後台也看不到內容），三個要一起設定
+const ECPAY_ENV = { ecpay_merchant_id: 'ECPAY_MERCHANT_ID', ecpay_hash_key: 'ECPAY_HASH_KEY', ecpay_hash_iv: 'ECPAY_HASH_IV' };
+const ecpayFromEnv = () => Object.values(ECPAY_ENV).every((k) => String(process.env[k] || '').trim());
 // 後台上傳的圖片（商品圖、橫幅、圖文選單…）：存在資料資料夾，和資料庫放一起
 // 正式網站把 DATA_DIR 指到永久磁碟，更新程式時圖片才不會不見；網址一樣是 /uploads/檔名
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -331,6 +334,7 @@ const DEFAULT_SETTINGS = {
   order_sheet_url: '',
 };
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) run('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', k, v);
+if (ecpayFromEnv()) run("UPDATE settings SET value = '' WHERE key IN ('ecpay_merchant_id', 'ecpay_hash_key', 'ecpay_hash_iv')");
 // Google 匯入改成貼網址就能讀，舊的金鑰不再使用，直接刪掉
 run("DELETE FROM settings WHERE key IN ('google_api_key', 'google_service_account', 'google_sheet_range')");
 // 舊版物流帳號另外存在 lg_*；現在付款和物流共用 ecpay_*，付款沒填時把物流那組搬過來
@@ -343,12 +347,15 @@ run("DELETE FROM settings WHERE key IN ('google_api_key', 'google_service_accoun
 
 let settingsCache = null;
 function settings() {
-  if (!settingsCache) settingsCache = Object.fromEntries(all('SELECT key, value FROM settings').map((r) => [r.key, r.value]));
+  if (!settingsCache) {
+    settingsCache = Object.fromEntries(all('SELECT key, value FROM settings').map((r) => [r.key, r.value]));
+    if (ecpayFromEnv()) for (const [k, e] of Object.entries(ECPAY_ENV)) settingsCache[k] = String(process.env[e]).trim();
+  }
   return settingsCache;
 }
 function saveSettings(vals) {
   tx(() => {
-    for (const [k, v] of Object.entries(vals)) run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, String(v ?? ''));
+    for (const [k, v] of Object.entries(vals)) if (!(ecpayFromEnv() && k in ECPAY_ENV)) run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, String(v ?? ''));
   });
   settingsCache = null;
 }
@@ -433,4 +440,4 @@ if (!get("SELECT 1 FROM settings WHERE key = 'update_line_testnotice_1'")) {
   settingsCache = null;
 }
 
-module.exports = { db, all, get, run, tx, hashPassword, checkPassword, settings, saveSettings, DATA_DIR, UPLOAD_DIR, publicFile };
+module.exports = { db, all, get, run, tx, hashPassword, checkPassword, settings, saveSettings, DATA_DIR, UPLOAD_DIR, publicFile, ecpayFromEnv };
