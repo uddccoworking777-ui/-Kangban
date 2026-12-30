@@ -68,6 +68,7 @@
         <% if (s.line_richmenu_image) { %><button class="btn btn-sm btn-ghost" formaction="/admin/line-bot/menu/image/reset?_csrf=<%= csrf %>" formnovalidate>改回預設圖片</button><% } %>
       </form>
       <p class="small muted">換圖片後要再按一次「套用」才會更新到 LINE。</p>
+      <% if (ready) { %><p class="small" style="margin-top:14px"><a class="btn btn-sm" href="/admin/line-bot/other-menus">檢查其他程式留下的選單（例如瓦器）</a></p><% } %>
     </div>
   </div>
 </div>

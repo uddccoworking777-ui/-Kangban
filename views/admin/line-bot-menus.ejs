@@ -1,0 +1,31 @@
+<%- include("_top", { crumb: ["/admin/line-bot", "LINE 官方帳號"], title: "其他程式留下的圖文選單" }) %>
+<div class="card">
+  <p>這裡列出這個官方帳號<b>用程式（Messaging API）建立</b>的所有圖文選單。之前瓦器的程式建立的選單也會出現在這裡。</p>
+  <p class="small muted">刪除後，好友<b>重新打開聊天室</b>就不會再看到（LINE 說明：最多約 1 分鐘）。在<b>官方帳號管理後台</b>建立的選單這裡看不到，要到管理後台的「圖文選單」處理。</p>
+  <% if (!ready) { %><p class="hint-warn">尚未設定 LINE 金鑰。</p>
+  <% } else if (error) { %><p class="hint-warn">讀取失敗：<%= error %></p>
+  <% } else { const others = data.menus.filter((m) => !m.isOurs); const ours = data.menus.filter((m) => m.isOurs); %>
+    <% if (data.managerDefault) { %><p class="hint-warn small">目前所有好友看到的預設選單，是在「官方帳號管理後台」設定的，要到管理後台停用。</p><% } %>
+    <h2 style="margin-top:18px">其他程式留下的選單（<%= others.length %> 個）</h2>
+    <% if (!others.length) { %><p class="muted">沒有，已經清乾淨了。</p><% } else { %>
+      <form method="post" action="/admin/line-bot/other-menus/delete" style="margin:8px 0 14px"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="all" value="1"><button class="btn btn-danger" data-confirm="刪除這 <%= others.length %> 個其他程式留下的選單？刪除後無法復原（康伴的選單不受影響）。">全部刪除（<%= others.length %> 個）</button></form>
+      <div class="lb-other-menus">
+      <% others.forEach((m) => { %>
+        <div class="lb-other-menu">
+          <img src="/admin/line-bot/other-menus/<%= m.id %>/image" alt="<%= m.name %>" loading="lazy">
+          <div>
+            <b><%= m.name || "（沒有名稱）" %></b>
+            <% if (m.isDefault) { %> <span class="lbl lbl-warn">所有好友目前看到的選單</span><% } %>
+            <div class="small muted">選單列文字：<%= m.chatBarText %>・<%= m.buttons %> 個按鈕・<%= m.size ? m.size.width + "×" + m.size.height : "" %><%= m.aliases.length ? "・別名 " + m.aliases.join("、") : "" %></div>
+            <form method="post" action="/admin/line-bot/other-menus/delete" class="inline-form" style="margin-top:6px"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="id" value="<%= m.id %>"><button class="btn btn-sm btn-ghost danger" data-confirm="刪除「<%= m.name || m.id %>」？刪除後無法復原。">刪除</button></form>
+          </div>
+        </div>
+      <% }) %>
+      </div>
+    <% } %>
+    <h2 style="margin-top:18px">康伴的選單（<%= ours.length %> 個，不會被刪除）</h2>
+    <% if (!ours.length) { %><p class="muted">還沒有套用。</p><% } else { %><ul class="small"><% ours.forEach((m) => { %><li><%= m.name %><%= m.isCurrent ? "（使用中）" : "（舊版，下次套用會自動清掉）" %><%= m.isDefault ? "・所有好友" : "" %></li><% }) %></ul><% } %>
+  <% } %>
+  <p style="margin-top:16px"><a href="/admin/line-bot">← 回 LINE 官方帳號</a></p>
+</div>
+<%- include("_bottom") %>

@@ -1166,6 +1166,38 @@ router.post('/line-bot/menu/remove', ownerOnly, ah(async (req, res) => {
   }
   res.redirect('/admin/line-bot');
 }));
+// 其他程式（例如瓦器）留下的圖文選單
+router.get('/line-bot/other-menus', ownerOnly, ah(async (req, res) => {
+  let data = null, error = '';
+  try {
+    data = await linebot.listMenus();
+  } catch (e) {
+    error = e.message;
+  }
+  res.render('admin/line-bot-menus', { title: '其他程式留下的圖文選單', data, error, ready: linebot.ready() });
+}));
+router.get('/line-bot/other-menus/:id/image', ownerOnly, ah(async (req, res) => {
+  const img = await linebot.menuImage(req.params.id).catch(() => null);
+  if (!img) return res.status(404).end();
+  res.set('Cache-Control', 'private, max-age=600').type(img.type).send(img.body);
+}));
+router.post('/line-bot/other-menus/delete', ownerOnly, ah(async (req, res) => {
+  const ids = req.body.all === '1' ? (await linebot.listMenus().catch(() => ({ menus: [] }))).menus.filter((m) => !m.isOurs).map((m) => m.id) : [String(req.body.id || '')];
+  const done = [], failed = [];
+  for (const id of ids) {
+    try {
+      const m = await linebot.deleteMenu(id);
+      done.push(m.name || m.chatBarText || id);
+    } catch (e) {
+      failed.push(e.message);
+    }
+  }
+  if (done.length) log(req, '刪除其他程式的 LINE 圖文選單', done.join('、'));
+  const ok = done.length ? `已刪除 ${done.length} 個選單：${done.join('、')}（好友重新打開聊天室後就不會再看到）` : '';
+  if (failed.length) flash(req, 'error', (ok ? ok + '。' : '') + '刪除失敗：' + failed.join('；'));
+  else flash(req, 'success', ok || '沒有其他程式留下的選單');
+  res.redirect('/admin/line-bot/other-menus');
+}));
 router.post('/line-bot/menu/image', ownerOnly, (req, res) => {
   lineMenuUpload.single('image')(req, res, (err) => {
     const f = req.file;

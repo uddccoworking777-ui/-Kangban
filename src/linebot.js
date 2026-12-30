@@ -418,7 +418,7 @@ function menuObject() {
   return {
     size: { width: MENU_W, height: MENU_H },
     selected: true,
-    name: "康伴商店選單",
+    name: OUR_MENU_NAME,
     chatBarText: "選單",
     areas: MENU_ITEMS.map((m, i) => {
       const col = i % 3;
@@ -449,6 +449,13 @@ async function applyMenu(scope) {
     throw e;
   }
   if (old && old !== richMenuId) await api("DELETE", `${API()}/v2/bot/richmenu/${old}`).catch((e) => console.error("刪除舊選單失敗：", e.message));
+  // 測試網站資料重置後，之前套用的康伴選單 ID 會不見；用名稱找出來一起清掉
+  try {
+    const { richmenus = [] } = await api("GET", `${API()}/v2/bot/richmenu/list`);
+    for (const m of richmenus) if (m.name === OUR_MENU_NAME && m.richMenuId !== richMenuId && m.richMenuId !== old) await api("DELETE", `${API()}/v2/bot/richmenu/${m.richMenuId}`).catch(() => {});
+  } catch (e) {
+    console.error("清理舊的康伴選單失敗：", e.message);
+  }
   saveSettings({ line_richmenu_id: richMenuId, line_richmenu_scope: scope, line_richmenu_at: new Date().toISOString() });
   return { richMenuId, count: scope === "all" ? null : list.length };
 }
@@ -459,6 +466,48 @@ async function removeMenu() {
     if (e.status !== 404) throw e;
   });
   saveSettings({ line_richmenu_id: "", line_richmenu_scope: "", line_richmenu_at: "" });
+}
+// ---------- 其他程式留下的圖文選單（例如瓦器的程式用 Messaging API 建立的） ----------
+// 官方帳號管理後台建立的選單用 API 看不到，要到管理後台處理
+const OUR_MENU_NAME = "康伴商店選單";
+async function listMenus() {
+  const [{ richmenus = [] }, def, aliases] = await Promise.all([
+    api("GET", `${API()}/v2/bot/richmenu/list`),
+    api("GET", `${API()}/v2/bot/user/all/richmenu`).then((r) => r.richMenuId, (e) => (e.status === 404 ? null : e.status === 403 ? "manager" : Promise.reject(e))),
+    api("GET", `${API()}/v2/bot/richmenu/alias/list`).then((r) => r.aliases || [], () => []),
+  ]);
+  const current = settings().line_richmenu_id;
+  const menus = richmenus.map((m) => ({
+    id: m.richMenuId,
+    name: m.name || "",
+    chatBarText: m.chatBarText || "",
+    size: m.size,
+    buttons: (m.areas || []).length,
+    isDefault: def === m.richMenuId,
+    isCurrent: m.richMenuId === current,
+    isOurs: m.richMenuId === current || m.name === OUR_MENU_NAME,
+    aliases: aliases.filter((a) => a.richMenuId === m.richMenuId).map((a) => a.richMenuAliasId),
+  }));
+  return { menus, managerDefault: def === "manager" };
+}
+async function deleteMenu(id) {
+  if (!/^richmenu-[0-9a-f]{32}$/.test(String(id || ""))) throw new Error("選單 ID 不正確");
+  if (id === settings().line_richmenu_id) throw new Error("這是康伴目前使用中的選單，請用「移除」");
+  const { menus } = await listMenus();
+  const m = menus.find((x) => x.id === id);
+  if (!m) throw new Error("找不到這個選單，可能已經刪除了");
+  if (m.isDefault) await api("DELETE", `${API()}/v2/bot/user/all/richmenu`);
+  for (const a of m.aliases) await api("DELETE", `${API()}/v2/bot/richmenu/alias/${encodeURIComponent(a)}`).catch((e) => console.error("刪除選單別名失敗：", e.message));
+  await api("DELETE", `${API()}/v2/bot/richmenu/${id}`);
+  return m;
+}
+async function menuImage(id) {
+  if (!/^richmenu-[0-9a-f]{32}$/.test(String(id || ""))) return null;
+  const cfg = config();
+  if (!cfg) return null;
+  const res = await fetch(`${DATA_API()}/v2/bot/richmenu/${id}/content`, { headers: { Authorization: `Bearer ${cfg.token}` } });
+  if (!res.ok) return null;
+  return { type: res.headers.get("content-type") || "image/jpeg", body: Buffer.from(await res.arrayBuffer()) };
 }
 async function botInfo() {
   return api("GET", `${API()}/v2/bot/info`);
@@ -496,6 +545,9 @@ module.exports = {
   pages,
   ready,
   testers,
+  listMenus,
+  deleteMenu,
+  menuImage,
   envTesters,
   applyMenu,
   removeMenu,
