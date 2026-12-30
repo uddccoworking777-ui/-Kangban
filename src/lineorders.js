@@ -193,9 +193,10 @@ function repPrompt(u, d, note = "") {
   run("UPDATE line_users SET state = 'rep' WHERE user_id = ?", u.user_id);
   saveRep(u.user_id, d);
   const head = (note ? note + "\n\n" : "") + `回報匯款：訂單 ${o.name}（應付 ${money(o.total)}）\n`;
-  if (!d.last5) return [text(head + "1/3 請輸入匯款帳號的後五碼（5 位數字）。", [cancelRep()])];
-  if (!d.amount) return [text(head + "2/3 請輸入匯款金額，或按下方按鈕。", [qPb(`${money(o.total)}（訂單金額）`, `a=rep_amt&v=${Math.round(o.total)}`), cancelRep()])];
-  return [text(head + "3/3 匯款日期？", [qPb(`今天 ${twDate(0).slice(5)}`, `a=rep_date&v=${twDate(0)}`), qPb(`昨天 ${twDate(1).slice(5)}`, `a=rep_date&v=${twDate(1)}`), qPb(`前天 ${twDate(2).slice(5)}`, `a=rep_date&v=${twDate(2)}`), cancelRep()])];
+  if (!d.last5) return [text(head + "1/2 請輸入匯款帳號的後五碼（5 位數字）。", [cancelRep()])];
+  if (!d.amount) return [text(head + "2/2 請輸入匯款金額，或按下方按鈕。", [qPb(`${money(o.total)}（訂單金額）`, `a=rep_amt&v=${Math.round(o.total)}`), cancelRep()])];
+  // 不問匯款日期：回報時間會記錄下來，後台對帳看後五碼和金額就夠了
+  return finishReport(u, d);
 }
 function startReport(u, id) {
   const o = store.getOrder(Number(id));
@@ -256,12 +257,7 @@ async function onText(u, input) {
     d.amount = Math.round(n);
     return repPrompt(u, d);
   }
-  const m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/) || t.match(/^(\d{1,2})[-/.](\d{1,2})$/);
-  if (!m) return repPrompt(u, d, "請按下方按鈕選日期，或輸入像 12/24 這樣的日期。");
-  const [y, mo, da] = m.length === 4 ? [m[1], m[2], m[3]] : [twDate(0).slice(0, 4), m[1], m[2]];
-  const date = `${y}-${String(mo).padStart(2, "0")}-${String(da).padStart(2, "0")}`;
-  if (Number.isNaN(Date.parse(date))) return repPrompt(u, d, "日期不正確，請再輸入一次。");
-  return finishReport(u, d, date);
+  return finishReport(u, d);
 }
 
 // ---------- 確認收款通知（主動推播，只發給在 LINE 下的單） ----------
