@@ -141,7 +141,7 @@ async function productList(base, customerId, { categoryId, q, page }) {
   const rating = reviews.summaries(r.items.map((p) => p.id));
   const bubbles = r.items.map((p) => productBubble(base, p, customerId, rating[p.id]));
   if (r.page < r.pages) {
-    const next = categoryId ? `a=list&c=${categoryId}&p=${r.page + 1}` : `a=find&q=${encodeURIComponent(q)}&p=${r.page + 1}`;
+    const next = categoryId ? `a=list&c=${categoryId}&p=${r.page + 1}` : q ? `a=find&q=${encodeURIComponent(q)}&p=${r.page + 1}` : `a=all&p=${r.page + 1}`;
     bubbles.push(moreBubble(`看下 ${Math.min(PER_PAGE, r.total - r.page * PER_PAGE)} 項`, next));
   }
   return { r, msg: carousel("商品列表", bubbles) };
@@ -155,6 +155,23 @@ async function categoryProducts(base, customerId, categoryId, page) {
   const { r, msg } = out;
   const head = `${cat.name}・共 ${r.total} 項${r.pages > 1 ? `（第 ${r.page}/${r.pages} 頁）` : ""}\n左右滑動看商品，點圖片看詳細介紹。`;
   return [{ type: "text", text: head }, { ...msg, quickReply: quick([qPb("回商品分類", "a=cat"), qPb("商品搜尋", "a=search"), qPb("購物車", "a=cart")]) }];
+}
+
+// 全部商品（歡迎卡片的「立即選購」）
+async function allProducts(base, customerId, page) {
+  const out = await productList(base, customerId, { page });
+  if (!out) return ["目前還沒有上架的商品，請稍後再來看看。"];
+  const { r, msg } = out;
+  const head = `全部商品・共 ${r.total} 項${r.pages > 1 ? `（第 ${r.page}/${r.pages} 頁）` : ""}\n左右滑動看商品，點圖片看詳細介紹。`;
+  return [{ type: "text", text: head }, { ...msg, quickReply: quick([qPb("商品分類", "a=cat"), qPb("商品搜尋", "a=search"), qPb("購物車", "a=cart")]) }];
+}
+// 熱門商品（和網站首頁「最受歡迎的健康好物」同一份）
+async function popularMessages(base, customerId) {
+  const list = await store.popularProducts(PER_PAGE);
+  if (!list.length) return ["目前還沒有上架的商品，請稍後再來看看。"];
+  const rating = reviews.summaries(list.map((p) => p.id));
+  const msg = carousel("熱門商品", list.map((p) => productBubble(base, p, customerId, rating[p.id])));
+  return [{ type: "text", text: "最受歡迎的健康好物\n左右滑動看商品，點圖片看詳細介紹。" }, { ...msg, quickReply: quick([qPb("商品分類", "a=cat"), qPb("商品搜尋", "a=search"), qPb("購物車", "a=cart")]) }];
 }
 
 // ---------- 搜尋 ----------
@@ -297,4 +314,4 @@ async function warm() {
 }
 if (sharp) sharp.concurrency(1);
 
-module.exports = { warm, categoryMessages, categoryProducts, productDetail, searchPrompt, searchResults, notFound, jpeg, imgUrl, htmlToText };
+module.exports = { warm, allProducts, popularMessages, categoryMessages, categoryProducts, productDetail, searchPrompt, searchResults, notFound, jpeg, imgUrl, htmlToText };

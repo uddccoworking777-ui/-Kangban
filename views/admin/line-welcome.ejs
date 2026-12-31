@@ -1,0 +1,36 @@
+<%- include("_top", { crumb: ["/admin/line-bot", "LINE 官方帳號"], title: "新好友歡迎訊息" }) %>
+<form method="post" enctype="multipart/form-data" action="/admin/line-bot/welcome?_csrf=<%= csrf %>" class="lw-form">
+  <div class="card">
+    <p class="small muted">好友加入（或封鎖後再加回來）時會收到：一句歡迎文字＋下面的卡片（左右滑動）。<%= w.custom ? "目前使用：自訂內容" : "目前使用：預設內容（還沒改過）" %></p>
+    <label>歡迎文字<textarea name="intro" rows="3" maxlength="500"><%= w.intro %></textarea></label>
+  </div>
+  <% for (let i = 0; i < MAX; i++) { const c = w.cards[i] || { image: "", title: "", text: "", buttons: [] }; %>
+  <div class="card lw-card">
+    <div class="card-head"><h2>第 <%= i + 1 %> 張卡片</h2><% if (!w.cards[i]) { %><span class="small muted">（選填：標題和說明都空白就不顯示）</span><% } %></div>
+    <div class="lw-grid">
+      <div>
+        <% if (c.image) { %><img src="<%= c.image %>" alt="" class="lw-img"><% } %>
+        <input type="hidden" name="image_<%= i %>" value="<%= c.image %>">
+        <label class="small">換圖片（JPG／PNG／WebP，建議橫的 3:2，例如 1200 × 800）<input type="file" name="image_file_<%= i %>" accept="image/jpeg,image/png,image/webp"></label>
+      </div>
+      <div>
+        <label>標題<input name="title_<%= i %>" value="<%= c.title %>" maxlength="40"></label>
+        <label>說明<textarea name="text_<%= i %>" rows="3" maxlength="120"><%= c.text %></textarea></label>
+        <% for (let j = 0; j < 2; j++) { const b = (c.buttons || [])[j] || { label: "", action: "", url: "" }; %>
+        <div class="lw-btn">
+          <label>按鈕 <%= j + 1 %> 文字<input name="btn_<%= i %>_<%= j %>_label" value="<%= b.label %>" maxlength="20" placeholder="例如：🛒 立即選購"></label>
+          <label>按了之後<select name="btn_<%= i %>_<%= j %>_action"><% Object.entries(ACTIONS).forEach(([k, a]) => { %><option value="<%= k %>" <%= b.action === k ? "selected" : "" %>><%= a.label %></option><% }) %></select></label>
+          <label>網址（選「自訂網址」才要填）<input name="btn_<%= i %>_<%= j %>_url" value="<%= b.url || "" %>" placeholder="https:// 或 /shop"></label>
+        </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+  <% } %>
+  <div class="lw-actions">
+    <button class="btn btn-primary">儲存</button>
+    <% if (w.custom) { %><button class="btn btn-ghost" name="reset" value="1" data-confirm="改回預設的歡迎訊息？目前的自訂內容會被清掉。" formnovalidate>改回預設</button><% } %>
+  </div>
+  <p class="small muted">按鈕文字最多 20 個字。圖片會自動轉成 LINE 能顯示的格式。存檔後，新加入的好友才會收到新內容。</p>
+</form>
+<%- include("_bottom") %>

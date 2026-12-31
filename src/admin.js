@@ -1166,6 +1166,44 @@ router.post('/line-bot/menu/remove', ownerOnly, ah(async (req, res) => {
   }
   res.redirect('/admin/line-bot');
 }));
+// 新好友歡迎訊息（卡片）
+const linewelcome = require('./linewelcome');
+router.get('/line-bot/welcome', ownerOnly, (req, res) => {
+  res.render('admin/line-welcome', { title: '新好友歡迎訊息', w: linewelcome.current(), ACTIONS: linewelcome.ACTIONS, MAX: linewelcome.MAX_CARDS });
+});
+router.post('/line-bot/welcome', ownerOnly, (req, res) => {
+  upload.any()(req, res, (err) => {
+    const files = req.files || [];
+    const drop = () => files.forEach((f) => fs.rmSync(f.path, { force: true }));
+    if (err) {
+      drop();
+      flash(req, 'error', err.code === 'LIMIT_FILE_SIZE' ? '圖片不能超過 5MB' : '上傳失敗：' + err.message);
+      return res.redirect('/admin/line-bot/welcome');
+    }
+    if (req.body.reset === '1') {
+      drop();
+      linewelcome.reset();
+      log(req, '還原 LINE 新好友歡迎訊息');
+      flash(req, 'success', '已改回預設的歡迎訊息');
+      return res.redirect('/admin/line-bot/welcome');
+    }
+    const b = { ...req.body };
+    for (const f of files) {
+      const m = /^image_file_(\d)$/.exec(f.fieldname);
+      if (m) b['image_' + m[1]] = fileUrl(f);
+      else fs.rmSync(f.path, { force: true });
+    }
+    try {
+      linewelcome.save(linewelcome.clean(b));
+      log(req, '修改 LINE 新好友歡迎訊息');
+      flash(req, 'success', '已儲存。新加入的好友（或封鎖後再加回來）會收到新的歡迎訊息');
+    } catch (e) {
+      drop();
+      flash(req, 'error', e.message);
+    }
+    res.redirect('/admin/line-bot/welcome');
+  });
+});
 // 其他程式（例如瓦器）留下的圖文選單
 router.get('/line-bot/other-menus', ownerOnly, ah(async (req, res) => {
   let data = null, error = '';

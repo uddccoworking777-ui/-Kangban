@@ -202,11 +202,9 @@ function card(alt, title, lines, buttons) {
   };
 }
 const SOON = {};
+// 加好友：歡迎文字＋可以左右滑動的卡片（內容在後台「LINE 官方帳號 → 新好友歡迎訊息」設定）
 function welcome() {
-  const name = settings().store_name || "康伴";
-  return [
-    { type: "text", text: `歡迎來到 ${name}！\n請點下方選單開始：\n・商品分類、商品搜尋：逛逛我們的商品\n・購物車、訂單查詢\n・會員中心：連結網站帳號，享會員折扣\n・客服中心：留言給真人客服` },
-  ];
+  return require("./linewelcome").messages(siteBase());
 }
 
 async function memberCard(event, u) {
@@ -262,6 +260,8 @@ async function onPostback(event, u) {
   const base = siteBase();
   const cid = u.customer_id || null;
   if (a === "cat") return reply(event.replyToken, await catalog.categoryMessages(base));
+  if (a === "all") return reply(event.replyToken, await catalog.allProducts(base, cid, Number(p.get("p")) || 1));
+  if (a === "hot") return reply(event.replyToken, await catalog.popularMessages(base, cid));
   if (a === "list") return reply(event.replyToken, await catalog.categoryProducts(base, cid, p.get("c"), Number(p.get("p")) || 1));
   if (a === "detail") return reply(event.replyToken, await catalog.productDetail(base, cid, p.get("id")));
   if (a === "search") {
