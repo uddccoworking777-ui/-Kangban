@@ -43,12 +43,8 @@
       <% if (p.id) { %><p class="hint">累計售出 <%= p.sales || 0 %> 件（不含已取消訂單）</p><% } %>
     </div>
     <div class="card">
-      <h2>醫療器材資訊</h2>
-      <p class="hint" style="margin:-6px 0 12px">依食藥署規定，網路販售醫療器材須在商品頁揭露品名、許可證字號、許可證所有人及製造業者。勾選後會顯示在商品頁「規格與許可證」分頁。</p>
-      <label class="inline check-line"><input type="checkbox" name="is_medical" value="1" <%= p.is_medical || p.license_no ? 'checked' : '' %>> 這是醫療器材</label>
+      <h2>製造與產地</h2>
       <div class="grid2">
-        <label>許可證字號<input name="license_no" value="<%= p.license_no || '' %>" placeholder="例：衛部醫器製壹字第000000號"><%- err('license_no') %></label>
-        <label>許可證所有人<input name="license_holder" value="<%= p.license_holder || '' %>"></label>
         <label>製造業者<input name="manufacturer" value="<%= p.manufacturer || '' %>"></label>
         <label>產地<input name="origin" value="<%= p.origin || '' %>" placeholder="台灣"></label>
       </div>

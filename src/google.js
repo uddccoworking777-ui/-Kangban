@@ -68,17 +68,15 @@ const COLUMNS = {
   brand: ['brand', '品牌'],
   description: ['description', '簡介', '說明', '商品說明', '描述'],
   images: ['image', 'images', '圖片', '圖片網址', '圖片連結'],
-  license_no: ['license', 'license_no', '許可證字號', '許可證'],
   published: ['published', '上架', '是否上架'],
   featured: ['featured', '熱門', '精選'],
   sequence: ['sequence', '排序'],
-  license_holder: ['license_holder', '許可證所有人'],
   manufacturer: ['manufacturer', '製造業者', '製造商'],
   origin: ['origin', '產地'],
   spec: ['spec', '規格'],
   precautions: ['precautions', '注意事項', '使用注意事項', '警語'],
 };
-const TEMPLATE_HEADER = ['貨號', '名稱', '價格', '原價', '庫存', '分類', '品牌', '簡介', '圖片網址', '許可證字號', '上架', '熱門', '排序', '許可證所有人', '製造業者', '產地', '規格', '注意事項'];
+const TEMPLATE_HEADER = ['貨號', '名稱', '價格', '原價', '庫存', '分類', '品牌', '簡介', '圖片網址', '上架', '熱門', '排序', '製造業者', '產地', '規格', '注意事項'];
 
 function mapHeader(header) {
   const map = {};
@@ -148,8 +146,6 @@ function rowsToProducts(rows) {
       brand: has('brand') ? String(col(r, 'brand')).trim() : undefined,
       description: has('description') ? String(col(r, 'description')).trim() : undefined,
       images: has('images') ? splitList(String(col(r, 'images')).replace(/\s+(?=https?:)/g, '\n')).map(normalizeImageUrl) : undefined,
-      license_no: has('license_no') ? String(col(r, 'license_no')).trim() : undefined,
-      license_holder: has('license_holder') ? String(col(r, 'license_holder')).trim() : undefined,
       manufacturer: has('manufacturer') ? String(col(r, 'manufacturer')).trim() : undefined,
       origin: has('origin') ? String(col(r, 'origin')).trim() : undefined,
       spec: has('spec') ? String(col(r, 'spec')).trim() : undefined,

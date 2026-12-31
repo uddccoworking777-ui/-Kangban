@@ -17,7 +17,7 @@
     <label class="check"><input type="checkbox" name="review_moderation" value="1" <%= needApproval ? 'checked' : '' %> onchange="this.form.submit()"> 新評價要審核後才公開（建議開啟）</label>
   </form>
   <% } %>
-  <p class="small muted">只有買過並收到商品（訂單已出貨或已完成）的會員可以評價，每人每項商品一則，可以修改。健康與醫療器材商品的評價若提到療效，可能違反廣告相關法規，公開前請先確認內容。</p>
+  <p class="small muted">只有買過並收到商品（訂單已出貨或已完成）的會員可以評價，每人每項商品一則，可以修改。健康商品的評價若提到療效，可能違反廣告相關法規，公開前請先確認內容。</p>
 </div>
 <% if (!rows.length) { %><div class="card"><p class="empty"><%= q ? '找不到符合的評價。' : status === 'pending' ? '沒有待審核的評價。' : '還沒有評價。' %></p></div><% } %>
 <% rows.forEach(r => { %>

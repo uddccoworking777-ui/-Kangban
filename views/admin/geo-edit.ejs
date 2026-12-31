@@ -24,12 +24,7 @@
         <label>規格<span class="hint">每行一項，格式「名稱：內容」，例如「材質：彈性布料」</span><textarea name="spec" rows="4"><%= v.spec || '' %></textarea></label>
       <% } %>
       <% if (has('medical')) { %>
-        <label class="inline check-line"><input type="checkbox" name="is_medical" value="1" <%= v.is_medical ? 'checked' : '' %>> 這是醫療器材</label>
-        <label>許可證字號<input name="license_no" value="<%= v.license_no || '' %>" placeholder="例：衛部醫器製壹字第000000號"><%- err('license_no') %></label>
-        <div class="grid2">
-          <label>許可證所有人<input name="license_holder" value="<%= v.license_holder || '' %>"></label>
-          <label>製造業者<input name="manufacturer" value="<%= v.manufacturer || '' %>"></label>
-        </div>
+        <label>製造業者<input name="manufacturer" value="<%= v.manufacturer || '' %>"></label>
       <% } %>
       <% if (has('categories')) { %>
         <label>分類<span class="hint">商品要放進正確的分類，AI 才知道它是什麼</span></label>
