@@ -165,13 +165,13 @@ async function allProducts(base, customerId, page) {
   const head = `全部商品・共 ${r.total} 項${r.pages > 1 ? `（第 ${r.page}/${r.pages} 頁）` : ""}\n左右滑動看商品，點圖片看詳細介紹。`;
   return [{ type: "text", text: head }, { ...msg, quickReply: quick([qPb("商品分類", "a=cat"), qPb("商品搜尋", "a=search"), qPb("購物車", "a=cart")]) }];
 }
-// 熱門商品（和網站首頁「最受歡迎的健康好物」同一份）
+// 熱門商品（和網站首頁「熱門商品」同一份）
 async function popularMessages(base, customerId) {
   const list = await store.popularProducts(PER_PAGE);
   if (!list.length) return ["目前還沒有上架的商品，請稍後再來看看。"];
   const rating = reviews.summaries(list.map((p) => p.id));
   const msg = carousel("熱門商品", list.map((p) => productBubble(base, p, customerId, rating[p.id])));
-  return [{ type: "text", text: "最受歡迎的健康好物\n左右滑動看商品，點圖片看詳細介紹。" }, { ...msg, quickReply: quick([qPb("商品分類", "a=cat"), qPb("商品搜尋", "a=search"), qPb("購物車", "a=cart")]) }];
+  return [{ type: "text", text: "熱門商品\n左右滑動看商品，點圖片看詳細介紹。" }, { ...msg, quickReply: quick([qPb("商品分類", "a=cat"), qPb("商品搜尋", "a=search"), qPb("購物車", "a=cart")]) }];
 }
 
 // ---------- 搜尋 ----------
