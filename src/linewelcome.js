@@ -65,7 +65,7 @@ function defaults() {
         ],
       },
       {
-        image: "/img/04_diverse-choices.webp",
+        image: "/img/line-welcome-member.jpg",
         title: "加入會員，購物享折扣",
         text: best ? `連結網站會員，消費累積升等，最高享 ${best}。訂單也能在這裡一起查。` : "連結網站會員，訂單、會員資料都能在這裡一起查。",
         buttons: [
