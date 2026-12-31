@@ -49,7 +49,7 @@ function defaults() {
         ],
       },
       {
-        image: "/img/line-welcome-hot.jpg",
+        image: "/img/prod_8.jpg",
         title: "熱門商品",
         text: "從日常保健到居家照護，這些是最多人選擇的好幫手。",
         buttons: [
