@@ -248,8 +248,6 @@ async function productDetail(base, customerId, id) {
   if (p.spec) rows.push(infoRow("規格", p.spec.replace(/\s*\n\s*/g, "、")));
   if (p.origin) rows.push(infoRow("產地", p.origin));
   if (p.manufacturer) rows.push(infoRow("製造商", p.manufacturer));
-  if (p.licenseNo) rows.push(infoRow("許可證字號", p.licenseNo));
-  if (p.licenseHolder) rows.push(infoRow("許可證持有", p.licenseHolder));
   rows.push(infoRow("庫存", p.soldOut ? "已售完" : "現貨供應"));
   body.push({ type: "separator", margin: "md" }, { type: "box", layout: "vertical", spacing: "xs", margin: "md", contents: rows });
   const top = reviews.list(p.id, { limit: 2 });
