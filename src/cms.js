@@ -265,7 +265,7 @@ function seedMenus() {
 const SYS_SECTIONS = {
   promos: '首頁：促銷卡片',
   cats: '首頁：分類捷徑',
-  popular: '首頁：最受歡迎的健康好物',
+  popular: '首頁：熱門商品',
   explore: '首頁：探索健康生活好物',
   values: '首頁：以專業 守護健康生活',
   brands: '首頁：精選合作品牌',
