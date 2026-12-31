@@ -228,7 +228,7 @@ p { margin: 0 0 1em; }
 /* ---------- 服務列、頁尾 ---------- */
 .service-strip { border-top: 1px solid var(--line); background: var(--brand-xl); }
 .service-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 24px 20px; }
-.service-grid > div { display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; }
+.service-grid > div { display: grid; grid-template-columns: 40px auto; justify-content: center; grid-template-rows: auto auto; column-gap: 12px; align-items: center; }
 .service-grid svg { grid-row: span 2; width: 34px; height: 34px; color: var(--brand); }
 .service-grid b { font-size: .98rem; }
 .service-grid span { font-size: .82rem; color: var(--muted); }
@@ -452,7 +452,7 @@ legend { padding: 0 .4em; font-weight: 700; }
   .filters.show { display: block; }
   .summary { position: static; }
   .values, .features { grid-template-columns: repeat(2, 1fr); }
-  .service-grid { grid-template-columns: repeat(2, 1fr); }
+  .service-grid { grid-template-columns: repeat(3, 1fr); }
   .rail-btn { display: none !important; }
   /* 手機：有公告就顯示公告（連結在側邊選單裡都有）；沒有公告才顯示連結 */
   .util-inner { justify-content: center; height: auto; min-height: 34px; padding-top: 6px; padding-bottom: 6px; }
@@ -491,8 +491,8 @@ legend { padding: 0 .4em; font-weight: 700; }
   .value > div { padding: 10px 12px; }
   .value p { font-size: .82rem; }
   .service-grid { gap: 14px 10px; padding: 18px 14px; }
-  .service-grid > div { grid-template-columns: 30px 1fr; column-gap: 8px; }
-  .service-grid svg { width: 26px; height: 26px; }
+  .service-grid > div { grid-template-columns: 1fr; justify-items: center; text-align: center; row-gap: 4px; }
+  .service-grid svg { grid-row: auto; width: 26px; height: 26px; }
   .footer-grid { grid-template-columns: 1fr 1fr; gap: 20px; padding: 28px 14px 20px; }
   .fields { grid-template-columns: 1fr; }
   .float-line span { display: none; }
