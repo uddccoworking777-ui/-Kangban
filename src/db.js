@@ -243,9 +243,9 @@ const DEFAULT_SETTINGS = {
   store_name: '康伴',
   company_name: '【公司全名】',
   founded_year: '【年份】',
-  tax_id: '【統一編號】',
+  tax_id: '00237114',
   license_no: '【執照字號】',
-  address: '【地址】',
+  address: '臺北市中正區重慶南路1段83號6樓',
   phone: '【電話】',
   email: '【Email】',
   line_id: '【@LINE ID】',
@@ -334,6 +334,8 @@ const DEFAULT_SETTINGS = {
   order_sheet_url: '',
 };
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) run('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', k, v);
+// 舊資料庫還是預留文字的，換成正式資料（店家自己改過的不動）
+for (const [k, old] of [['tax_id', '【統一編號】'], ['address', '【地址】']]) run('UPDATE settings SET value = ? WHERE key = ? AND value = ?', DEFAULT_SETTINGS[k], k, old);
 if (ecpayFromEnv()) run("UPDATE settings SET value = '' WHERE key IN ('ecpay_merchant_id', 'ecpay_hash_key', 'ecpay_hash_iv')");
 // Google 匯入改成貼網址就能讀，舊的金鑰不再使用，直接刪掉
 run("DELETE FROM settings WHERE key IN ('google_api_key', 'google_service_account', 'google_sheet_range')");
