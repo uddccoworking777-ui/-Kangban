@@ -26,7 +26,7 @@
         <tr class="row-link" data-href="/admin/products/<%= p.id %>">
           <td class="chk"><input type="checkbox" name="ids" value="<%= p.id %>" aria-label="選取 <%= p.name %>"></td>
           <td class="thumb"><img src="<%= p.image %>" alt="" loading="lazy"></td>
-          <td><a href="/admin/products/<%= p.id %>"><%= p.name %></a><div class="faint small"><%= p.sku || '無貨號' %><% if (p.licenseNo) { %>・醫療器材<% } %><% if (p.popular) { %>・熱門<% } %></div></td>
+          <td><a href="/admin/products/<%= p.id %>"><%= p.name %></a><div class="faint small"><%= p.sku || '無貨號' %><% if (p.popular) { %>・熱門<% } %></div></td>
           <td class="small muted"><%= p.categoryIds.map(id => (cats.find(c => c.id === id) || {}).name).filter(Boolean).join('、') %></td>
           <td class="r nowrap num"><%= money(p.price) %></td>
           <td class="r"><% if (!p.trackStock) { %><span class="faint small">不追蹤</span><% } else { %><input type="number" class="stock-input num <%= p.stock <= 0 ? 'neg' : p.stock <= Number(settings.low_stock_threshold) ? 'warn' : '' %>" value="<%= p.stock %>" data-stock="<%= p.id %>" aria-label="<%= p.name %> 庫存"><% } %></td>

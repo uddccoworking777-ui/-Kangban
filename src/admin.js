@@ -615,9 +615,9 @@ router.post(['/products/new', '/products/:id'], upload.array('image_files', 12),
     brand_id: intOrNull(b.brand_id),
     description: b.description || '',
     description_html: b.description_html || '',
-    license_no: b.license_no || '',
-    is_medical: b.is_medical ? 1 : 0,
-    license_holder: b.license_holder || '',
+    license_no: '',
+    is_medical: 0,
+    license_holder: '',
     manufacturer: b.manufacturer || '',
     origin: b.origin || '',
     spec: b.spec || '',
@@ -637,7 +637,6 @@ router.post(['/products/new', '/products/:id'], upload.array('image_files', 12),
   if (!v.name) errors.name = '請填寫商品名稱';
   if (!Number.isFinite(v.price) || v.price < 0) errors.price = '請填寫正確的價格';
   if (v.sku && get('SELECT id FROM products WHERE sku = ? AND id IS NOT ?', v.sku, id)) errors.sku = '這個貨號已被其他商品使用';
-  if (v.is_medical && !v.license_no) errors.license_no = '醫療器材必須填寫許可證字號（依法須在商品頁揭露）';
   if (Object.keys(errors).length) return productForm(res.status(400), { ...v, faq: b.faq || '', id, images, categoryIds }, errors);
   let pid = id;
   tx(() => {
@@ -682,14 +681,14 @@ router.get('/products.csv', (req, res) => {
   const rows = all(`${PRODUCT_SQL} ORDER BY p.sequence, p.id`).map(toProduct);
   const cats = Object.fromEntries(all('SELECT id, name FROM categories').map((c) => [c.id, c.name]));
   const brands = Object.fromEntries(all('SELECT id, name FROM brands').map((c) => [c.id, c.name]));
-  const raw = Object.fromEntries(all('SELECT id, compare_price, published, license_holder, manufacturer, origin, spec, precautions FROM products').map((r) => [r.id, r]));
+  const raw = Object.fromEntries(all('SELECT id, compare_price, published, manufacturer, origin, spec, precautions FROM products').map((r) => [r.id, r]));
   const data = [
     google.TEMPLATE_HEADER,
     ...rows.map((p) => [
       p.sku, p.name, p.price, raw[p.id].compare_price ?? '', p.trackStock ? p.stock : '', p.categoryIds.map((c) => cats[c]).join('、'),
       brands[p.brandIds[0]] || '', p.description, [p.image, ...p.images].filter((u) => u && !u.endsWith('logo.webp')).map((u) => (u.startsWith('/') ? `${req.protocol}://${req.get('host')}${u}` : u)).join('\n'),
-      p.licenseNo, raw[p.id].published ? '是' : '否', p.popular ? '是' : '否', p.sequence,
-      raw[p.id].license_holder || '', raw[p.id].manufacturer || '', raw[p.id].origin || '', raw[p.id].spec || '', raw[p.id].precautions || '',
+      raw[p.id].published ? '是' : '否', p.popular ? '是' : '否', p.sequence,
+      raw[p.id].manufacturer || '', raw[p.id].origin || '', raw[p.id].spec || '', raw[p.id].precautions || '',
     ]),
   ];
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -890,7 +889,7 @@ router.get('/import', (req, res) => renderImport(res));
 router.get('/import/template.csv', (req, res) => {
   const data = [
     google.TEMPLATE_HEADER,
-    ['FS-001', '量子訊息多那之護膝', '2800', '3200', '50', '身體護具與支撐', '愛放鬆 fun song', '商品簡介…', 'https://example.com/a.jpg', '衛部醫器製壹字第000000號', '是', '是', '1'],
+    ['FS-001', '量子訊息多那之護膝', '2800', '3200', '50', '身體護具與支撐', '愛放鬆 fun song', '商品簡介…', 'https://example.com/a.jpg', '是', '是', '1'],
   ];
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="product-template.csv"');
@@ -1036,10 +1035,10 @@ router.post('/import/orders/confirm', (req, res) => {
 const SETTING_GROUPS = [
   ['商店資訊', [
     ['store_name', '商店名稱'], ['company_name', '公司全名'], ['founded_year', '成立年份'], ['tax_id', '統一編號'],
-    ['license_no', '醫療器材販賣業藥商許可執照字號'], ['address', '公司地址'], ['phone', '客服電話'], ['email', '客服信箱'],
+    ['address', '公司地址'], ['phone', '客服電話'], ['email', '客服信箱'],
     ['service_hours', '客服時間'], ['reply_days', '客服回覆天數（工作天）'], ['partner_brands_text', '關於我們頁的合作品牌文字'],
   ]],
-  ['網站公告', [['announcement', '頁面最上方公告列文字（留空 = 不顯示）'], ['hot_keywords', '熱門搜尋關鍵字（逗號分隔，顯示在搜尋框下方）'], ['fda_lookup_url', '食藥署許可證查詢網址']]],
+  ['網站公告', [['announcement', '頁面最上方公告列文字（留空 = 不顯示）'], ['hot_keywords', '熱門搜尋關鍵字（逗號分隔，顯示在搜尋框下方）']]],
   ['社群連結', [['line_id', 'LINE 官方帳號 ID'], ['line_url', 'LINE 加好友網址'], ['facebook_url', 'Facebook 網址'], ['instagram_url', 'Instagram 網址']]],
   ['運費與出貨', [
     ['shipping_home', '宅配運費（元）', 'number'], ['shipping_cvs', '超商取貨運費（元）', 'number'], ['free_shipping_threshold', '免運門檻（元）', 'number'],
@@ -1540,8 +1539,7 @@ router.post('/geo/edit/:kind/:id', (req, res, next) => {
   if (has('description')) set.description = String(b.description || '');
   if (has('spec')) set.spec = String(b.spec || '');
   if (has('medical')) {
-    Object.assign(set, { is_medical: b.is_medical ? 1 : 0, license_no: String(b.license_no || '').trim(), license_holder: String(b.license_holder || ''), manufacturer: String(b.manufacturer || '') });
-    if (set.is_medical && !set.license_no) errors.license_no = '醫療器材必須填寫許可證字號（依法須在商品頁揭露）';
+    Object.assign(set, { manufacturer: String(b.manufacturer || '') });
   }
   if (has('summary')) set.summary = String(b.summary || '').trim();
   if (has('faq')) set.faq = JSON.stringify(geo.faqFromText(b.faq));
