@@ -486,11 +486,23 @@ function promosV2() {
   saveContent({ 'home.promos_v2': '1' });
 }
 
+// 首頁拿掉「促銷卡片」和「分類圖示」兩塊（只做一次）；之後店家可以從「＋新增區塊 → 加回首頁內建區塊」加回來
+function removePromosCats() {
+  if (content()['home.no_promos_cats_v1']) return;
+  const home = getPage('home', true);
+  if (home) {
+    const blocks = home.blocks.filter((b) => !(b.type === 'sys' && b.data && ['promos', 'cats'].includes(b.data.id)));
+    if (blocks.length !== home.blocks.length) run("UPDATE pages SET blocks = ? WHERE slug = 'home'", JSON.stringify(blocks));
+  }
+  saveContent({ 'home.no_promos_cats_v1': '1' });
+}
+
 function init(viewsDir) {
   if (!get("SELECT id FROM pages WHERE slug = 'home'")) run("INSERT INTO pages (slug, title, blocks, system) VALUES ('home', '首頁', '[]', 1)");
   migrateHome();
   dedupeHome();
   promosV2();
+  removePromosCats();
   seedMenus();
   seedBuiltinPages(viewsDir);
 }
