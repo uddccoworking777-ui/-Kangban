@@ -227,7 +227,7 @@ p { margin: 0 0 1em; }
 
 /* ---------- 服務列、頁尾 ---------- */
 .service-strip { border-top: 1px solid var(--line); background: var(--brand-xl); }
-.service-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 24px 20px; }
+.service-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 24px 20px; }
 .service-grid > div { display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; }
 .service-grid svg { grid-row: span 2; width: 34px; height: 34px; color: var(--brand); }
 .service-grid b { font-size: .98rem; }
