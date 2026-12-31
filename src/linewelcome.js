@@ -3,9 +3,16 @@
 const { settings, saveSettings } = require("./db");
 const members = require("./members");
 const { imgUrl } = require("./linecatalog");
+const store = require("./store");
 
 const BRAND = "#2f6b55";
 const MAX_CARDS = 5;
+// 圖片設成這個值 = 每次送出時，自動用「目前銷量第一名」商品的照片（排名變了就跟著換）
+const AUTO_HOT = "auto:hot";
+async function topProduct() {
+  const [p] = await store.popularProducts(1);
+  return p || null;
+}
 const cut = (s, n) => {
   const a = [...String(s || "")];
   return a.length > n ? a.slice(0, n - 1).join("") + "…" : a.join("");
@@ -49,7 +56,7 @@ function defaults() {
         ],
       },
       {
-        image: "/img/prod_8.jpg",
+        image: AUTO_HOT,
         title: "熱門商品",
         text: "從日常保健到居家照護，這些是最多人選擇的好幫手。",
         buttons: [
@@ -85,7 +92,8 @@ function clean(body) {
   for (let i = 0; i < MAX_CARDS; i++) {
     const title = String(body[`title_${i}`] || "").trim().slice(0, 40);
     const text = String(body[`text_${i}`] || "").trim().slice(0, 120);
-    const image = String(body[`image_${i}`] || "").trim();
+    const auto = body[`auto_${i}`] === "1" && !body[`image_uploaded_${i}`];
+    const image = auto ? AUTO_HOT : String(body[`image_${i}`] || "").trim();
     if (!title && !text) continue;
     const buttons = [];
     for (let j = 0; j < 2; j++) {
@@ -96,7 +104,7 @@ function clean(body) {
       if (action === "url" && !/^https:\/\/\S+$/i.test(url) && !/^\/[^\s/]\S*$/.test(url)) throw new Error(`第 ${i + 1} 張卡片「${label}」的網址要用 https:// 開頭，或網站內的路徑（例如 /shop）`);
       buttons.push({ label: cut(label, 20), action, ...(action === "url" ? { url } : {}) });
     }
-    cards.push({ image: /^(\/(img|uploads)\/\S+|https:\/\/\S+\.(jpe?g|png))$/i.test(image) ? image : "/img/logo.webp", title: title || "　", text, buttons });
+    cards.push({ image: image === AUTO_HOT ? AUTO_HOT : /^(\/(img|uploads)\/\S+|https:\/\/\S+\.(jpe?g|png))$/i.test(image) ? image : "/img/logo.webp", title: title || "　", text, buttons });
   }
   if (!cards.length) throw new Error("至少要有一張卡片（標題或說明要填）");
   return { intro: String(body.intro || "").trim().slice(0, 500), cards };
@@ -115,26 +123,29 @@ function action(base, b) {
   return { type: "postback", label: cut(b.label, 20), data: a.data, ...(a.keyboard ? { inputOption: "openKeyboard" } : {}) };
 }
 
-function bubble(base, c) {
+function bubble(base, c, hot) {
   const body = [{ type: "text", text: cut(c.title, 40), weight: "bold", size: "lg", wrap: true, color: "#222222" }];
   if (c.text) body.push({ type: "text", text: cut(c.text, 120), size: "sm", color: "#555555", wrap: true, margin: "md" });
   const buttons = (c.buttons || []).map((b) => action(base, b)).filter(Boolean).map((act) => ({ type: "button", style: "link", height: "sm", color: BRAND, action: act }));
   return {
     type: "bubble",
-    hero: { type: "image", url: imgUrl(base, c.image), size: "full", aspectRatio: "3:2", aspectMode: "cover" },
+    hero: c.image === AUTO_HOT
+      ? { type: "image", url: imgUrl(base, hot ? hot.image : "/img/hero.jpg", { wide: true }), size: "full", aspectRatio: "3:2", aspectMode: "cover" }
+      : { type: "image", url: imgUrl(base, c.image), size: "full", aspectRatio: "3:2", aspectMode: "cover" },
     body: { type: "box", layout: "vertical", contents: body },
     ...(buttons.length ? { footer: { type: "box", layout: "vertical", spacing: "none", contents: buttons } } : {}),
   };
 }
 
 // 加好友時回覆的訊息（最多 5 則；這裡用 2 則）
-function messages(base) {
+async function messages(base) {
   const c = current();
-  const cards = c.cards.slice(0, MAX_CARDS).map((x) => bubble(base, x));
+  const hot = c.cards.some((x) => x.image === AUTO_HOT) ? await topProduct() : null;
+  const cards = c.cards.slice(0, MAX_CARDS).map((x) => bubble(base, x, hot));
   const out = [];
   if (c.intro) out.push({ type: "text", text: cut(c.intro, 4900) });
   out.push({ type: "flex", altText: cut(c.intro || c.cards[0].title, 400) || "歡迎加入", contents: { type: "carousel", contents: cards } });
   return out;
 }
 
-module.exports = { ACTIONS, MAX_CARDS, current, defaults, clean, save, reset, messages };
+module.exports = { ACTIONS, MAX_CARDS, AUTO_HOT, topProduct, current, defaults, clean, save, reset, messages };

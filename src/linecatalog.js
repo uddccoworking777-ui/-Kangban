@@ -22,7 +22,8 @@ const cut = (s, n) => {
 
 // ---------- 圖片 ----------
 const IMG_RE = /^\/(img|uploads)\/[A-Za-z0-9_./-]+\.(jpe?g|png|webp|gif)$/i;
-function imgUrl(base, src) {
+// wide：做成 3:2 橫圖（商品照放中間、淺色底，不會被裁掉），給歡迎卡片用
+function imgUrl(base, src, { wide = false } = {}) {
   const s = String(src || "");
   if (/^https:\/\//i.test(s) && /\.(jpe?g|png)(\?|$)/i.test(s)) return s; // 外部 JPEG／PNG 直接用
   const f = IMG_RE.test(s) ? publicFile(s) : null;
@@ -31,7 +32,7 @@ function imgUrl(base, src) {
   try {
     v = Math.round(fs.statSync(publicFile(local)).mtimeMs).toString(36);
   } catch {}
-  return `${base}/line/img?u=${encodeURIComponent(local)}&v=${v}`;
+  return `${base}/line/img?u=${encodeURIComponent(local)}&v=${v}${wide ? "&w=1" : ""}`;
 }
 const CACHE_DIR = path.join(DATA_DIR, "line-img");
 let sharp = null;
@@ -41,15 +42,19 @@ try {
   console.warn("沒有安裝 sharp，LINE 商品圖片無法轉檔");
 }
 // 轉成 JPEG（最大 1024×1024，白底），存在快取資料夾
-async function jpeg(src) {
+async function jpeg(src, wide = false) {
   if (!IMG_RE.test(src) || src.includes("..")) return null;
   const file = publicFile(src);
   if (!file || !fs.existsSync(file) || !sharp) return null;
-  const key = crypto.createHash("sha1").update(src + "|" + fs.statSync(file).mtimeMs).digest("hex");
+  const key = crypto.createHash("sha1").update(src + "|" + fs.statSync(file).mtimeMs + (wide ? "|wide2" : "")).digest("hex");
   const out = path.join(CACHE_DIR, key + ".jpg");
   if (fs.existsSync(out)) return out;
   fs.mkdirSync(CACHE_DIR, { recursive: true });
-  const buf = await sharp(file).rotate().resize(1024, 1024, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#ffffff" }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+  const buf = wide
+    ? await sharp({ create: { width: 1020, height: 680, channels: 3, background: "#ffffff" } })
+        .composite([{ input: await sharp(file).rotate().resize(680, 680, { fit: "contain", background: "#ffffff" }).flatten({ background: "#ffffff" }).png().toBuffer(), gravity: "center" }])
+        .jpeg({ quality: 84, mozjpeg: true }).toBuffer()
+    : await sharp(file).rotate().resize(1024, 1024, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#ffffff" }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
   fs.writeFileSync(out + ".tmp", buf);
   fs.renameSync(out + ".tmp", out);
   return out;

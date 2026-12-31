@@ -471,6 +471,8 @@ details.card > summary::-webkit-details-marker { display: none; }
 @media (max-width: 640px) { .lb-other-menu { grid-template-columns: 1fr; } }
 .lw-grid { display: grid; grid-template-columns: 260px 1fr; gap: 18px; }
 .lw-img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 8px; background: #f3f3f3; display: block; margin-bottom: 8px; }
+.lw-img-contain { object-fit: contain; background: #fff; border: 1px solid #eee; }
+.lw-auto-note { margin: -2px 0 8px; }
 .lw-btn { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 6px; }
 .lw-actions { display: flex; gap: 8px; margin: 12px 0; }
 @media (max-width: 760px) { .lw-grid, .lw-btn { grid-template-columns: 1fr; } }

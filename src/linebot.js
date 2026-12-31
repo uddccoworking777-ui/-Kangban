@@ -203,7 +203,7 @@ function card(alt, title, lines, buttons) {
 }
 const SOON = {};
 // 加好友：歡迎文字＋可以左右滑動的卡片（內容在後台「LINE 官方帳號 → 新好友歡迎訊息」設定）
-function welcome() {
+async function welcome() {
   return require("./linewelcome").messages(siteBase());
 }
 
@@ -274,7 +274,7 @@ async function onPostback(event, u) {
   const cartMsgs = await linecart.onPostback(base, u, a, p);
   if (cartMsgs) return reply(event.replyToken, cartMsgs);
   if (SOON[a]) return reply(event.replyToken, `「${SOON[a]}」建置中，很快就能使用！`);
-  return reply(event.replyToken, welcome());
+  return reply(event.replyToken, await welcome());
 }
 
 async function onAccountLink(event, u) {
@@ -302,7 +302,7 @@ async function handle(event) {
   touch(userId);
   if (isNew || !u.display_name) fetchName(userId);
   if (!allowed(userId)) return; // 測試期間：不在測試名單的人不回覆
-  if (event.type === "follow") return reply(event.replyToken, welcome());
+  if (event.type === "follow") return reply(event.replyToken, await welcome());
   if (event.type === "accountLink") return onAccountLink(event, u);
   if (event.type === "postback") return onPostback(event, u);
   if (event.type === "message") {
@@ -373,7 +373,7 @@ router.post("/line/webhook", express.raw({ type: "*/*", limit: "1mb" }), (req, r
 // LINE 只吃 JPEG／PNG：網站圖片轉檔後提供（公開商品圖，不需登入）
 router.get("/line/img", async (req, res) => {
   try {
-    const file = await catalog.jpeg(String(req.query.u || ""));
+    const file = await catalog.jpeg(String(req.query.u || ""), req.query.w === "1");
     if (!file) return res.status(404).end();
     res.set("Cache-Control", "public, max-age=86400");
     res.type("jpeg").sendFile(file);

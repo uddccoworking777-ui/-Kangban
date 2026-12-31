@@ -9,8 +9,10 @@
     <div class="card-head"><h2>第 <%= i + 1 %> 張卡片</h2><% if (!w.cards[i]) { %><span class="small muted">（選填：標題和說明都空白就不顯示）</span><% } %></div>
     <div class="lw-grid">
       <div>
-        <% if (c.image) { %><img src="<%= c.image %>" alt="" class="lw-img"><% } %>
-        <input type="hidden" name="image_<%= i %>" value="<%= c.image %>">
+        <% const auto = c.image === AUTO_HOT; %>
+        <% if (auto) { %><img src="<%= hot ? hot.image : '/img/hero.jpg' %>" alt="" class="lw-img lw-img-contain"><p class="small muted lw-auto-note">自動：目前銷量第一名<%= hot ? "「" + hot.name + "」" : "（還沒有商品）" %></p><% } else if (c.image) { %><img src="<%= c.image %>" alt="" class="lw-img"><% } %>
+        <input type="hidden" name="image_<%= i %>" value="<%= auto ? (hot ? hot.image : '') : c.image %>">
+        <label class="inline check-line small"><input type="checkbox" name="auto_<%= i %>" value="1" <%= auto ? 'checked' : '' %>> 自動用目前最暢銷商品的照片（銷量排名變了會跟著換）</label>
         <label class="small">換圖片（JPG／PNG／WebP，建議橫的 3:2，例如 1200 × 800）<input type="file" name="image_file_<%= i %>" accept="image/jpeg,image/png,image/webp"></label>
       </div>
       <div>

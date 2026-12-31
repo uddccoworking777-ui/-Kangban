@@ -1167,8 +1167,8 @@ router.post('/line-bot/menu/remove', ownerOnly, ah(async (req, res) => {
 }));
 // 新好友歡迎訊息（卡片）
 const linewelcome = require('./linewelcome');
-router.get('/line-bot/welcome', ownerOnly, (req, res) => {
-  res.render('admin/line-welcome', { title: '新好友歡迎訊息', w: linewelcome.current(), ACTIONS: linewelcome.ACTIONS, MAX: linewelcome.MAX_CARDS });
+router.get('/line-bot/welcome', ownerOnly, async (req, res) => {
+  res.render('admin/line-welcome', { title: '新好友歡迎訊息', w: linewelcome.current(), AUTO_HOT: linewelcome.AUTO_HOT, hot: await linewelcome.topProduct(), ACTIONS: linewelcome.ACTIONS, MAX: linewelcome.MAX_CARDS });
 });
 router.post('/line-bot/welcome', ownerOnly, (req, res) => {
   upload.any()(req, res, (err) => {
@@ -1189,7 +1189,7 @@ router.post('/line-bot/welcome', ownerOnly, (req, res) => {
     const b = { ...req.body };
     for (const f of files) {
       const m = /^image_file_(\d)$/.exec(f.fieldname);
-      if (m) b['image_' + m[1]] = fileUrl(f);
+      if (m) (b['image_' + m[1]] = fileUrl(f)), (b['image_uploaded_' + m[1]] = '1');
       else fs.rmSync(f.path, { force: true });
     }
     try {
