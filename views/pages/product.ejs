@@ -8,7 +8,7 @@
   image: [product.image, ...product.images].map(absImg), description: product.metaDescription || product.description,
   countryOfOrigin: product.origin || undefined,
   manufacturer: product.manufacturer ? { '@type': 'Organization', name: product.manufacturer } : undefined,
-  additionalProperty: product.spec.split('\n').filter(l => /[:：]/.test(l)).map(l => { const i = l.search(/[:：]/); return { '@type': 'PropertyValue', name: l.slice(0, i).trim(), value: l.slice(i + 1).trim() }; }).concat(product.licenseNo ? [{ '@type': 'PropertyValue', name: '醫療器材許可證字號', value: product.licenseNo }] : []),
+  additionalProperty: product.spec.split('\n').filter(l => /[:：]/.test(l)).map(l => { const i = l.search(/[:：]/); return { '@type': 'PropertyValue', name: l.slice(0, i).trim(), value: l.slice(i + 1).trim() }; }),
   brand: productBrands[0] ? { '@type': 'Brand', name: productBrands[0].name } : undefined,
   aggregateRating: rv.summary.count ? { '@type': 'AggregateRating', ratingValue: rv.summary.avg, reviewCount: rv.summary.count, bestRating: 5, worstRating: 1 } : undefined,
   review: rv.summary.count ? rv.list.slice(0, 5).map(r => ({ '@type': 'Review', reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5 }, author: { '@type': 'Person', name: r.author }, datePublished: String(r.published_at || r.created_at).slice(0, 10), reviewBody: r.body })) : undefined,
@@ -35,9 +35,6 @@
       <% if (productBrands.length) { %><a href="/shop?brand=<%= productBrands[0].id %>" class="brand-link"><%= productBrands[0].name %></a><% } %>
       <h1><%= product.name %></h1>
       <% if (rv.summary.count) { %><a href="#reviews" class="rating-line" data-goto-tab="reviews"><span class="stars" style="--r:<%= rv.summary.avg %>" aria-hidden="true">★★★★★</span> <b><%= rv.summary.avg.toFixed(1) %></b> <span class="muted">（<%= rv.summary.count %> 則評價）</span></a><% } %>
-      <% if (product.licenseNo) { %>
-        <p class="license-line"><span class="lic-badge">衛福部許可證</span><%= product.licenseNo %> <a href="<%= settings.fda_lookup_url %>" target="_blank" rel="noopener" class="small">查詢 ↗</a></p>
-      <% } %>
       <div class="price big"><%= money(product.price) %><% if (product.comparePrice) { %> <s class="was"><%= money(product.comparePrice) %></s> <span class="save">省 <%= money(product.comparePrice - product.price) %></span><% } %></div>
       <p class="stock-line <%= product.soldOut ? 'stock-out' : lowStock ? 'stock-low' : 'stock-ok' %>">
         <%= product.soldOut ? '已售完' : lowStock ? `庫存剩 ${product.stock} 件` : '現貨供應' %>
@@ -74,7 +71,7 @@
   <section class="tabs-wrap" data-tabs>
     <div class="ptabs" role="tablist">
       <button role="tab" aria-selected="true" data-tab="intro">商品介紹</button>
-      <button role="tab" aria-selected="false" data-tab="spec">規格與許可證</button>
+      <button role="tab" aria-selected="false" data-tab="spec">規格</button>
       <% if (product.sizeChart) { %><button role="tab" aria-selected="false" data-tab="size">尺寸對照表</button><% } %>
       <% if (showFaq) { %><button role="tab" aria-selected="false" data-tab="faq">常見問答</button><% } %>
       <button role="tab" aria-selected="false" data-tab="notice">使用注意事項</button>
@@ -93,12 +90,8 @@
         <% product.spec.split('\n').filter(Boolean).filter(l => !(product.origin && /^產地[:：]/.test(l))).forEach(line => { const i = line.search(/[:：]/); %>
           <tr><th><%= i > 0 ? line.slice(0, i) : '規格' %></th><td><%= i > 0 ? line.slice(i + 1).trim() : line %></td></tr>
         <% }) %>
-        <% if (product.licenseNo) { %>
-          <tr><th>醫療器材許可證字號</th><td><%= product.licenseNo %>（<a href="<%= settings.fda_lookup_url %>" target="_blank" rel="noopener">食藥署許可證查詢</a>）</td></tr>
-          <% if (product.licenseHolder) { %><tr><th>許可證所有人</th><td><%= product.licenseHolder %></td></tr><% } %>
-          <% if (product.manufacturer) { %><tr><th>製造業者</th><td><%= product.manufacturer %></td></tr><% } %>
-        <% } %>
-        <tr><th>販售業者</th><td><%= seller %><br><span class="muted small">醫療器材販賣業藥商許可執照 <%= settings.license_no %>・<%= settings.address %></span></td></tr>
+        <% if (product.manufacturer) { %><tr><th>製造業者</th><td><%= product.manufacturer %></td></tr><% } %>
+        <tr><th>販售業者</th><td><%= seller %><br><span class="muted small"><%= settings.address %></span></td></tr>
         <tr><th>消費者諮詢專線</th><td><%= settings.phone %>（<%= settings.service_hours %>）</td></tr>
       </table>
     </div>

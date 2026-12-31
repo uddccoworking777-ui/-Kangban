@@ -89,7 +89,7 @@ function genProductMeta(p) {
   const { cats, brand } = productContext(p);
   const lead = clip(p.description, 80);
   const base = `${p.name}${brand ? `（${brand}）` : ''}${cats.length ? `｜${cats[0]}` : ''}。${lead}`;
-  const tail = ` 售價 ${money(p.price)}，滿 ${money(s.free_shipping_threshold)} 免運${p.license_no ? '，衛福部醫療器材許可證可查詢' : ''}。`;
+  const tail = ` 售價 ${money(p.price)}，滿 ${money(s.free_shipping_threshold)} 免運。`;
   return clip(base + tail, num('aio_meta_len', 150));
 }
 function genProductSummary(p) {
@@ -102,7 +102,6 @@ function genProductSummary(p) {
   if (suit && suit !== first) lines.push(suit.replace(/[。！？]$/, ''));
   if (spec.length) lines.push(spec.slice(0, 2).join('；'));
   if (brand || cats.length) lines.push([brand && `品牌：${brand}`, cats.length && `分類：${cats.join('、')}`].filter(Boolean).join('｜'));
-  if (p.license_no) lines.push(`醫療器材許可證字號：${p.license_no}`);
   lines.push(`售價 ${money(p.price)}，單筆滿 ${money(s.free_shipping_threshold)} 免運，付款後 ${s.ship_days} 個工作天出貨`);
   return lines.slice(0, 5).join('\n');
 }
@@ -113,7 +112,6 @@ function genProductFaq(p) {
   const faq = [];
   if (suit) faq.push({ q: `${p.name}適合哪些人使用？`, a: suit });
   faq.push({ q: `${p.name}多少錢？有免運嗎？`, a: `售價 ${money(p.price)}。全館單筆滿 ${money(s.free_shipping_threshold)} 免運，未滿額宅配運費 ${money(s.shipping_home)}、超商取貨 ${money(s.shipping_cvs)}。` });
-  if (p.license_no) faq.push({ q: `${p.name}是合法的醫療器材嗎？`, a: `是。本商品領有衛生福利部醫療器材許可證，字號為「${p.license_no}」，可至食藥署醫療器材許可證查詢系統核對。使用前請詳閱說明書及注意事項。` });
   if (spec.length) faq.push({ q: `${p.name}的規格與材質是什麼？`, a: spec.join('；') + '。' });
   if (p.size_chart) faq.push({ q: `${p.name}要怎麼選尺寸？`, a: '請參考商品頁的「尺寸對照表」，依表中標示的位置量測周長。若剛好介於兩個尺碼之間，歡迎聯絡客服協助選擇。' });
   faq.push({ q: '下單後多久會出貨？', a: `付款完成後 ${s.ship_days} 個工作天內出貨（不含例假日），宅配一般出貨後 ${s.delivery_days} 天送達。` });
@@ -124,7 +122,7 @@ function genCategoryIntro(c) {
   const prods = all('SELECT p.name FROM products p JOIN product_categories pc ON pc.product_id = p.id WHERE pc.category_id = ? AND p.published = 1 ORDER BY p.sold_count DESC, p.sequence LIMIT 4', c.id).map((r) => r.name);
   const n = get('SELECT COUNT(*) AS n FROM product_categories pc JOIN products p ON p.id = pc.product_id AND p.published = 1 WHERE pc.category_id = ?', c.id).n;
   const desc = c.description ? `，主要提供${c.description.replace(/[。]$/, '')}的相關用品` : '';
-  return `${c.name}${desc}。目前共有 ${n} 項商品${prods.length ? `，熱門商品包括${prods.join('、')}` : ''}。醫療器材類商品皆標示衛福部許可證字號，單筆滿 ${money(settings().free_shipping_threshold)} 免運。`;
+  return `${c.name}${desc}。目前共有 ${n} 項商品${prods.length ? `，熱門商品包括${prods.join('、')}` : ''}。單筆滿 ${money(settings().free_shipping_threshold)} 免運。`;
 }
 function genPageMeta(page) {
   const s = settings();
@@ -148,7 +146,7 @@ function siteSummary() {
   const s = settings();
   if (s.llms_summary && s.llms_summary.trim()) return s.llms_summary.trim();
   const cats = all('SELECT name FROM categories WHERE published = 1 AND parent_id IS NULL ORDER BY sequence').map((r) => r.name);
-  return `${s.store_name}是台灣的健康照護與居家保健用品網路商店，提供${cats.join('、')}等商品。醫療器材類商品皆領有衛生福利部醫療器材許可證；單筆滿 ${money(s.free_shipping_threshold)} 免運，到貨享 7 天鑑賞期。`;
+  return `${s.store_name}是台灣的健康照護與居家保健用品網路商店，提供${cats.join('、')}等商品；單筆滿 ${money(s.free_shipping_threshold)} 免運，到貨享 7 天鑑賞期。`;
 }
 
 // ---------- 健檢 ----------
@@ -163,8 +161,8 @@ const CATS = {
     what: '越來越多人不再用 Google 一頁頁找，而是直接問 ChatGPT 這類 AI：「推薦一個護膝」。AI 會先上網找資料，整理成一段回答，並在旁邊附上參考來源。GEO 就是讓你的網站成為 AI 找得到、看得懂、願意引用的來源。',
     where: ['ChatGPT（含 ChatGPT 搜尋）', 'Perplexity', 'Claude', 'Google Gemini', 'Microsoft Copilot'],
     example: { q: '顧客問 ChatGPT：「久坐腰痠，有推薦的護腰嗎？」', a: 'ChatGPT 回答時列出幾款護腰，其中提到「康伴的拉繩式量子訊息護腰，可依腰圍調整鬆緊…」，並附上你商品頁的連結。' },
-    done: ['允許 AI 回答用爬蟲來讀網站（robots.txt）', '商品頁清楚列出規格、許可證字號、價格與出貨資訊', '分類頁有介紹段落，讓 AI 知道這類商品是什麼', '提供 llms.txt 網站摘要（目前效果很小）'],
-    todo: ['商品說明寫具體：用途、適合誰、材質、尺寸，避免空泛的形容詞', '補齊公司名稱、地址、電話、藥商執照，AI 會依此判斷可信度', '讓其他網站提到你：部落客開箱、新聞、PTT、Dcard、電商評價，這是影響最大的因素'],
+    done: ['允許 AI 回答用爬蟲來讀網站（robots.txt）', '商品頁清楚列出規格、價格與出貨資訊', '分類頁有介紹段落，讓 AI 知道這類商品是什麼', '提供 llms.txt 網站摘要（目前效果很小）'],
+    todo: ['商品說明寫具體：用途、適合誰、材質、尺寸，避免空泛的形容詞', '補齊公司名稱、地址、電話，AI 會依此判斷可信度', '讓其他網站提到你：部落客開箱、新聞、PTT、Dcard、電商評價，這是影響最大的因素'],
   },
   aeo: {
     name: 'AEO', full: '答案引擎優化', en: 'Answer Engine Optimization',
@@ -207,7 +205,6 @@ function audit() {
     push('geo', base, [
       { w: 2, ok: strip(p.description).length >= 60, msg: '商品說明太短（建議 60 字以上，寫清楚用途、適合對象）' },
       { w: 1, ok: !!(p.spec || '').trim(), msg: '缺少規格（材質、尺寸、內容量等具體資訊）' },
-      { w: 2, ok: !p.is_medical || !!p.license_no, msg: '醫療器材缺少許可證字號' },
       { w: 1, ok: !!get('SELECT 1 FROM product_categories WHERE product_id = ?', p.id), msg: '沒有分類' },
     ]);
     push('aeo', base, [
@@ -243,7 +240,6 @@ function audit() {
     { ok: answerOk, msg: '允許 AI 回答用爬蟲讀取網站（被引用的前提）', fix: '下方設定「回答用爬蟲」選允許' },
     { ok: !placeholder(s.company_name), msg: '公司全名已填寫（AI 判斷可信度）', fix: '商店設定 → 公司全名' },
     { ok: !placeholder(s.phone) && !placeholder(s.address), msg: '電話與地址已填寫', fix: '商店設定 → 客服電話、公司地址' },
-    { ok: !placeholder(s.license_no), msg: '藥商許可執照字號已填寫', fix: '商店設定 → 藥商許可執照字號' },
   ];
   out.aeo.site = [
     { ok: s.aeo_show_summary === '1', msg: '商品頁顯示重點摘要', fix: '下方設定開啟' },
@@ -323,7 +319,6 @@ function llmsTxt(base, full = false) {
   const L = [];
   L.push(`# ${s.store_name}`, '', `> ${siteSummary()}`, '');
   if (!placeholder(s.company_name)) L.push(`- 公司：${s.company_name}${placeholder(s.tax_id) ? '' : `（統一編號 ${s.tax_id}）`}`);
-  if (!placeholder(s.license_no)) L.push(`- 醫療器材販賣業藥商許可執照：${s.license_no}`);
   if (!placeholder(s.phone)) L.push(`- 客服電話：${s.phone}（${s.service_hours}）`);
   if (!placeholder(s.address)) L.push(`- 地址：${s.address}`);
   L.push(`- 運費：宅配 ${money(s.shipping_home)}、超商取貨 ${money(s.shipping_cvs)}；單筆滿 ${money(s.free_shipping_threshold)} 免運`, `- 出貨：付款後 ${s.ship_days} 個工作天內出貨`, '- 退換貨：到貨 7 天鑑賞期（已拆封個人衛生用品除外）', '');
@@ -331,7 +326,7 @@ function llmsTxt(base, full = false) {
   for (const c of cats) L.push(`- [${c.name}](${base}/shop/category/${encodeURIComponent(c.name)}-${c.id})${c.seo_intro || c.description ? '：' + clip(c.seo_intro || c.description, 120) : ''}`);
   L.push('', '## 商品', '');
   for (const p of prods) {
-    L.push(`- [${p.name}](${base}${prodUrl(p)})：${money(p.price)}。${clip(p.meta_description || p.description, full ? 300 : 110)}${p.license_no ? `（許可證：${p.license_no}）` : ''}`);
+    L.push(`- [${p.name}](${base}${prodUrl(p)})：${money(p.price)}。${clip(p.meta_description || p.description, full ? 300 : 110)}`);
     if (full) {
       if (p.summary) L.push(...p.summary.split('\n').map((x) => `  - ${x}`));
       for (const f of parseFaq(p.faq)) L.push(`  - 問：${f.q} 答：${f.a}`);

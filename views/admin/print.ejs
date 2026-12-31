@@ -33,7 +33,7 @@ footer{margin-top:12px;font-size:11px;color:#555}
     <tfoot><tr><td colspan="5" class="r">運費</td><td class="r"><%= money(o.shipping_fee) %></td></tr><tr><td colspan="5" class="r"><b>總計</b></td><td class="r"><b><%= money(o.total) %></b></td></tr></tfoot>
   </table>
   <% if (o.note) { %><div class="note">顧客備註：<%= o.note %></div><% } %>
-  <footer><%= settings.company_name %>・客服 <%= settings.phone %>・<%= settings.email %><br>醫療器材使用前請詳閱說明書。到貨 7 天內享鑑賞期，退換貨請聯繫客服並提供訂單編號。</footer>
+  <footer><%= settings.company_name %>・客服 <%= settings.phone %>・<%= settings.email %><br>商品使用前請詳閱說明書。到貨 7 天內享鑑賞期，退換貨請聯繫客服並提供訂單編號。</footer>
 </section>
 <% }) %>
 <script>if (location.hash !== '#noprint') setTimeout(() => print(), 400);</script>
