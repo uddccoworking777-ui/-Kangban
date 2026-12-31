@@ -28,7 +28,7 @@ let siteBase = () => "";
 const init = (o) => (siteBase = o.siteBase);
 const BRAND = "#2f6b55";
 const PRICE = "#c8402a";
-const MAX_LINES = 11; // 購物車輪播：11 個商品 + 1 張結帳
+const MAX_LINES = 10; // 購物車是一張卡片（LINE 限制一張 30 KB 以內），最多 10 種商品
 const MAX_QTY = 99;
 const PAY = "atm";
 const INV = { member: "會員載具（寄到 Email）", mobile: "手機條碼載具", company: "公司統編", donate: "捐贈發票" };
@@ -119,56 +119,79 @@ async function cartView(u, note = "") {
   const base = siteBase();
   const c = await cartLines(u.user_id);
   if (!c.lines.length) return [text((note ? note + "\n" : "") + "購物車是空的，去逛逛吧！", [qPb("商品分類", "a=cat"), qPb("商品搜尋", "a=search")])];
-  const bubbles = c.lines.slice(0, MAX_LINES).map((l) => ({
-    type: "bubble",
-    size: "kilo",
-    body: {
-      type: "box",
-      layout: "horizontal",
-      spacing: "md",
-      contents: [
-        { type: "image", url: imgUrl(base, l.product.image), size: "sm", aspectMode: "cover", aspectRatio: "1:1", flex: 0 },
-        {
-          type: "box",
-          layout: "vertical",
-          spacing: "xs",
-          contents: [
-            { type: "text", text: l.product.name, size: "sm", weight: "bold", wrap: true, maxLines: 2 },
-            { type: "text", text: `${money(l.product.price)} × ${l.qty}`, size: "xs", color: "#666666" },
-            { type: "text", text: money(l.subtotal), size: "sm", color: PRICE, weight: "bold" },
-          ],
-        },
-      ],
-    },
-    footer: {
-      type: "box",
-      layout: "horizontal",
-      spacing: "sm",
-      contents: [pb("－", `a=qty&id=${l.product.id}&d=-1`, "secondary"), pb("＋", `a=qty&id=${l.product.id}&d=1`, "secondary"), pb("移除", `a=qty&id=${l.product.id}&d=0`, "secondary")],
-    },
-  }));
+  // 一張卡片列出所有商品：小圖、名稱、單價 × 數量、金額，下面是 －數量＋ 和「移除」
+  const qtyBtn = (label, data) => ({ type: "box", layout: "vertical", width: "34px", height: "30px", justifyContent: "center", action: { type: "postback", label, data }, contents: [{ type: "text", text: label, align: "center", size: "md", color: "#333333" }] });
+  const items = [];
+  c.lines.slice(0, MAX_LINES).forEach((l) => {
+    const id = l.product.id;
+    items.push(
+      {
+        type: "box",
+        layout: "horizontal",
+        spacing: "md",
+        margin: "lg",
+        contents: [
+          { type: "box", layout: "vertical", width: "60px", height: "60px", cornerRadius: "8px", flex: 0, contents: [{ type: "image", url: imgUrl(base, l.product.image), size: "full", aspectMode: "cover", aspectRatio: "1:1" }] },
+          {
+            type: "box",
+            layout: "vertical",
+            flex: 1,
+            contents: [
+              { type: "text", text: l.product.name, size: "sm", weight: "bold", wrap: true, maxLines: 2, color: "#222222" },
+              { type: "text", text: `${money(l.product.price)} × ${l.qty}`, size: "xs", color: "#888888", margin: "xs" },
+            ],
+          },
+          { type: "text", text: money(l.subtotal), size: "sm", weight: "bold", color: "#222222", flex: 0, align: "end" },
+        ],
+      },
+      {
+        type: "box",
+        layout: "horizontal",
+        margin: "md",
+        alignItems: "center",
+        paddingStart: "72px",
+        contents: [
+          {
+            type: "box",
+            layout: "horizontal",
+            flex: 0,
+            borderWidth: "1px",
+            borderColor: "#d6d6d6",
+            cornerRadius: "8px",
+            contents: [
+              qtyBtn("－", `a=qty&id=${id}&d=-1`),
+              { type: "box", layout: "vertical", width: "30px", height: "30px", justifyContent: "center", borderWidth: "1px", borderColor: "#d6d6d6", contents: [{ type: "text", text: String(l.qty), align: "center", size: "sm", weight: "bold" }] },
+              qtyBtn("＋", `a=qty&id=${id}&d=1`),
+            ],
+          },
+          { type: "box", layout: "vertical", flex: 1, alignItems: "flex-end", paddingAll: "6px", action: { type: "postback", label: "移除", data: `a=qty&id=${id}&d=0` }, contents: [{ type: "text", text: "移除", size: "sm", color: "#c0392b" }] },
+        ],
+      },
+      { type: "separator", margin: "lg" }
+    );
+  });
   const m = memberOf(u, c.subtotal);
   const after = c.subtotal - (m?.discount || 0);
   const ship = shipOptions();
   const free = freeShip();
-  const feeNote = shippingFee("cvs", after) === 0 && shippingFee("home", after) === 0 ? "免運費" : `超商 ${money(ship.cvs.fee)}／宅配 ${money(ship.home.fee)}${free > 0 ? `\n滿 ${money(free)} 免運（還差 ${money(free - after)}）` : ""}`;
-  const sum = [
-    { type: "text", text: "購物車", weight: "bold", size: "lg" },
-    { type: "text", text: `共 ${c.count} 件`, size: "xs", color: "#888888" },
+  const feeText = shippingFee("cvs", after) === 0 && shippingFee("home", after) === 0 ? "免運費" : `超商 ${money(ship.cvs.fee)}／宅配 ${money(ship.home.fee)}`;
+  const contents = [
+    { type: "text", text: "購物車", weight: "bold", size: "lg", color: "#222222" },
+    { type: "text", text: `${c.lines.length} 項商品・共 ${c.count} 件`, size: "xs", color: "#888888", margin: "xs" },
     { type: "separator", margin: "md" },
-    { type: "box", layout: "vertical", spacing: "xs", margin: "md", contents: [amountRow("小計", money(c.subtotal)), ...(m ? [amountRow(`${m.name}折扣`, "-" + money(m.discount), { color: BRAND })] : [])] },
-    { type: "text", text: "運費：" + feeNote, size: "xs", color: "#666666", wrap: true, margin: "md" },
+    ...items,
+    { type: "box", layout: "vertical", spacing: "xs", margin: "lg", contents: [amountRow("小計", money(c.subtotal), { bold: true }), ...(m ? [amountRow(`${m.name}折扣`, "-" + money(m.discount), { color: BRAND })] : []), amountRow("運費", feeText)] },
   ];
-  if (!u.customer_id && members.enabled()) sum.push({ type: "text", text: "連結網站會員可享會員折扣（點選單「會員中心」）", size: "xxs", color: "#888888", wrap: true, margin: "sm" });
-  bubbles.push({
+  if (free > 0 && feeText !== "免運費") contents.push({ type: "text", text: `滿 ${money(free)} 免運（還差 ${money(free - after)}）`, size: "xs", color: "#888888", wrap: true, margin: "sm" });
+  if (!u.customer_id && members.enabled()) contents.push({ type: "text", text: "連結網站會員可享會員折扣（點選單「會員中心」）", size: "xs", color: "#888888", wrap: true, margin: "sm" });
+  const bubble = {
     type: "bubble",
-    size: "kilo",
-    body: { type: "box", layout: "vertical", contents: sum },
+    body: { type: "box", layout: "vertical", contents },
     footer: { type: "box", layout: "vertical", spacing: "sm", contents: [pb("結帳", "a=co"), pb("繼續購物", "a=cat", "secondary")] },
-  });
+  };
   const out = [];
   if (note) out.push(text(note));
-  out.push({ type: "flex", altText: `購物車：${c.count} 件，小計 ${money(c.subtotal)}`, contents: { type: "carousel", contents: bubbles }, quickReply: quick([qPb("結帳", "a=co"), qPb("繼續逛", "a=cat")]) });
+  out.push({ type: "flex", altText: `購物車：${c.count} 件，小計 ${money(c.subtotal)}`, contents: bubble, quickReply: quick([qPb("結帳", "a=co"), qPb("繼續逛", "a=cat")]) });
   return out;
 }
 
